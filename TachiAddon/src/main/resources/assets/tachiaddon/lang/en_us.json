@@ -1,0 +1,13 @@
+{
+  "itemGroup.tachiaddon": "Tachi Addon",
+  "item.tachiaddon.s_wooden_tachi": "Reinforced Wooden Tachi",
+  "item.tachiaddon.s_stone_tachi": "Reinforced Stone Tachi",
+  "item.tachiaddon.s_iron_tachi": "Reinforced Iron Tachi",
+  "item.tachiaddon.s_golden_tachi": "Reinforced Golden Tachi",
+  "item.tachiaddon.s_diamond_tachi": "Reinforced Diamond Tachi",
+  "item.tachiaddon.s_netherite_tachi": "Reinforced Netherite Tachi",
+  "skill.tachiaddon.tachi_combo": "Tachi Combo",
+  "skill.tachiaddon.tachi_combo.tooltip": "Left Click (tap): basic combo (sprint: dash slash / airborne: air slash)\nLeft Click (hold ~0.5s): original Lethal Slicing\nSide Button: sheath stance, press again to stand\nLeft Click while sheathed: Battojutsu (dash 5 blocks)",
+  "key.tachiaddon.category": "Tachi Addon",
+  "key.tachiaddon.sheath": "Sheath / Unsheathe"
+}

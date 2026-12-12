@@ -1,0 +1,274 @@
+package com.example.isekai_life.skill;
+
+import com.example.isekai_life.oath.BloodOath;
+
+import java.util.Set;
+
+/**
+ * 技能树的规则层：<b>能不能学</b>，以及为什么不能。零 MC 依赖，{@code selfCheck} 直接跑。
+ *
+ * <h2>点数与互斥（本模组的最小可用方案）</h2>
+ * <ul>
+ *   <li>新玩家起始 <b>{@value #DEFAULT_TREE_POINTS} 点</b>技能点（配置项 {@code startingTreePoints}）；</li>
+ *   <li>每个节点 <b>1 点</b>；互斥后一条完整分支最多 3 点（根 + 分支 + 终端），正好花完；</li>
+ *   <li>只有「已学根节点」才解锁它下面的两个分支，两个分支<b>同属互斥组</b> {@code berserker_path}，
+ *       学了一个之后另一个永久不可学（想换只能控制台洗点，1.0 不做洗点）；</li>
+ *   <li>每个终端节点再要求它那条分支已经学过。</li>
+ * </ul>
+ *
+ * <h2>为什么判定顺序是「前置 → 互斥 → 点数」</h2>
+ * 同一个节点可能同时踩两三条限制。先报最根本的那条，玩家才知道下一步该做什么：
+ * 「先学铁皮」比「点数不足」有用；而「点数不足」永远放最后——它是唯一一条靠升级能自己消失的。
+ */
+public final class SkillTreeRules {
+
+    /** 新玩家起始技能点。默认 3：一条完整分支（根 + 分支 + 终端）刚好花完。 */
+    public static final int DEFAULT_TREE_POINTS = 3;
+
+    /** 判定结果。{@link #NONE} 表示可以学。 */
+    public enum Failure {
+        /** 可以学。 */
+        NONE,
+        /** 这个节点不属于该职业的树，或该职业的技能树还没开放（筹备中）。 */
+        WRONG_JOB,
+        /** 已经学过了。 */
+        ALREADY_LEARNED,
+        /** 前置没学。 */
+        MISSING_PREREQUISITE,
+        /** 同组的另一个分支已经学过。 */
+        EXCLUSIVE_CONFLICT,
+        /** 点数不够。 */
+        NOT_ENOUGH_POINTS
+    }
+
+    /**
+     * 界面状态：把 6 种失败原因归并成 4 类视觉。
+     *
+     * <p><b>互斥与「缺前置」在界面上完全同态</b>：两者都落到 {@link #LOCKED}，用同一种灰框、
+     * 同一句「未解锁」，不再用红框 + 「已选另一分支」单独区分。原因写在详情区的说明行里，
+     * 不靠颜色区分——玩家在混战里分不清红框和暗红框的区别。</p>
+     */
+    public enum DisplayState {
+        /** 已学。 */
+        LEARNED,
+        /** 可学。 */
+        LEARNABLE,
+        /** 未解锁：缺前置 / 互斥冲突 / 职业未开放，三者同态。 */
+        LOCKED,
+        /** 点数不足。 */
+        NO_POINTS
+    }
+
+    /**
+     * 一次判定的结果。
+     *
+     * @param failure 失败原因（{@link Failure#NONE} = 成功）
+     * @param other   相关的另一个节点：前置没学时是那个前置，互斥冲突时是已学的那个分支
+     */
+    public record Check(Failure failure, SkillNode other) {
+
+        public boolean ok() {
+            return this.failure == Failure.NONE;
+        }
+
+        static Check pass() {
+            return new Check(Failure.NONE, null);
+        }
+
+        static Check fail(Failure failure) {
+            return new Check(failure, null);
+        }
+
+        static Check fail(Failure failure, SkillNode other) {
+            return new Check(failure, other);
+        }
+    }
+
+    /**
+     * 界面该画成什么样。{@code learned} 优先——已学的节点不管规则怎么说都算已学。
+     */
+    public static DisplayState displayState(Check check, boolean learned) {
+        if (learned) {
+            return DisplayState.LEARNED;
+        }
+        if (check == null) {
+            return DisplayState.LOCKED;
+        }
+        return switch (check.failure()) {
+            case NONE -> DisplayState.LEARNABLE;
+            case NOT_ENOUGH_POINTS -> DisplayState.NO_POINTS;
+            // 互斥与「缺前置」同态：都画成未解锁
+            case MISSING_PREREQUISITE, EXCLUSIVE_CONFLICT, WRONG_JOB -> DisplayState.LOCKED;
+            case ALREADY_LEARNED -> DisplayState.LEARNED;
+        };
+    }
+
+    private SkillTreeRules() {
+    }
+
+    /**
+     * 判定一个节点现在能不能学。
+     *
+     * @param node    要学的节点
+     * @param oath    玩家当前血誓
+     * @param learned 已学节点 id
+     * @param points  当前技能点
+     */
+    public static Check canLearn(SkillNode node, BloodOath oath, Set<String> learned, int points) {
+        if (node == null) {
+            return Check.fail(Failure.WRONG_JOB);
+        }
+        // 筹备中的职业没有节点，但这里仍然挡一道：万一以后有人加了节点却忘了开放职业
+        if (!oath.isAvailable() || node.job() != oath) {
+            return Check.fail(Failure.WRONG_JOB);
+        }
+        if (learned != null && learned.contains(node.id())) {
+            return Check.fail(Failure.ALREADY_LEARNED);
+        }
+        SkillNode required = node.required();
+        SkillNode alternate = node.alternateRequired();
+        // 「二选一」前置（极限切割：死兆 或 灾兆群袭）。两者互斥，玩家只会学到其中一个，
+        // 所以判定必须是「任一已学」，不能只认 requiredId。
+        if (required != null) {
+            boolean requiredLearned = learned != null && learned.contains(required.id());
+            boolean alternateLearned = alternate != null && learned != null && learned.contains(alternate.id());
+            if (!requiredLearned && !alternateLearned) {
+                return Check.fail(Failure.MISSING_PREREQUISITE, required);
+            }
+        }
+        SkillNode conflict = exclusiveConflict(node, learned);
+        if (conflict != null) {
+            return Check.fail(Failure.EXCLUSIVE_CONFLICT, conflict);
+        }
+        if (points < node.cost()) {
+            return Check.fail(Failure.NOT_ENOUGH_POINTS);
+        }
+        return Check.pass();
+    }
+
+    /** 同组里已经学过的那个节点；没有互斥冲突时返回 {@code null}。 */
+    public static SkillNode exclusiveConflict(SkillNode node, Set<String> learned) {
+        if (node == null || node.exclusiveGroup() == null || learned == null || learned.isEmpty()) {
+            return null;
+        }
+        for (String id : learned) {
+            SkillNode other = SkillNode.byId(id);
+            if (other != null && other != node && node.exclusiveGroup().equals(other.exclusiveGroup())) {
+                return other;
+            }
+        }
+        return null;
+    }
+
+    /** 学到某个节点之前必须先学的全部节点（只算直接前置，够界面显示一句「需要先学 X」）。 */
+    public static SkillNode prerequisiteOf(SkillNode node) {
+        return node == null ? null : node.required();
+    }
+
+    // ------------------------------------------------------------------
+    // 遗忘（含级联）
+    // ------------------------------------------------------------------
+
+    /**
+     * 一次遗忘的计划。
+     *
+     * @param nodes  要移除的节点（按前置顺序，第一个是玩家点的那个）
+     * @param refund 退还的技能点总数
+     */
+    public record ForgetPlan(java.util.List<SkillNode> nodes, int refund) {
+
+        public boolean isEmpty() {
+            return this.nodes.isEmpty();
+        }
+    }
+
+    /**
+     * 计算遗忘计划：该节点 + <b>沿前置连线递归</b>的全部下游（子、孙……），只收已学的。
+     *
+     * <p>级联只沿 {@code requiredId} 走：忘记「无惧痛苦」会连带忘记它下面学过的分支与终端，
+     * 但不会误伤同互斥组的兄弟（互斥组本来就不可能同时学），也不会误伤没有任何连线关系的节点
+     * （比如并列根「血魔之怒」）。</p>
+     */
+    public static ForgetPlan forgetPlan(SkillNode node, Set<String> learned) {
+        java.util.List<SkillNode> plan = new java.util.ArrayList<>();
+        if (node != null && learned != null && learned.contains(node.id())) {
+            collectLearned(node, learned, plan);
+        }
+        int refund = 0;
+        for (SkillNode n : plan) {
+            refund += n.cost();
+        }
+        return new ForgetPlan(plan, refund);
+    }
+
+    private static void collectLearned(SkillNode node, Set<String> learned, java.util.List<SkillNode> plan) {
+        if (plan.contains(node) || !learned.contains(node.id())) {
+            return;
+        }
+        plan.add(node);
+        for (SkillNode child : childrenOf(node)) {
+            collectLearned(child, learned, plan);
+        }
+    }
+
+    /** 某个节点的全部下游（不管学没学），按前置顺序展开；用于文档与断言。 */
+    public static java.util.List<SkillNode> descendants(SkillNode node) {
+        java.util.List<SkillNode> out = new java.util.ArrayList<>();
+        if (node != null) {
+            collectAll(node, out);
+        }
+        return out;
+    }
+
+    private static void collectAll(SkillNode node, java.util.List<SkillNode> out) {
+        for (SkillNode child : childrenOf(node)) {
+            if (out.add(child)) {
+                collectAll(child, out);
+            }
+        }
+    }
+
+    /** 以 {@code parent} 为直接前置的节点（同职业内；含「二选一」前置里的备选那一条）。 */
+    public static java.util.List<SkillNode> childrenOf(SkillNode parent) {
+        java.util.List<SkillNode> list = new java.util.ArrayList<>();
+        if (parent == null) {
+            return list;
+        }
+        for (SkillNode node : SkillNode.values()) {
+            if (node.job() != parent.job()) {
+                continue;
+            }
+            boolean direct = parent.id().equals(node.requiredId());
+            boolean alternate = parent.id().equals(node.alternateRequired() == null
+                    ? null : node.alternateRequired().id());
+            if (direct || alternate) {
+                list.add(node);
+            }
+        }
+        return list;
+    }
+
+    /**
+     * 把「已学节点」按互斥关系过滤成「当前仍然有效」的集合。
+     *
+     * <p>正常流程下不会出现同组两个都学过（判定会拦）。但存档被手改、或者以后有人调整互斥组时
+     * 可能出现——效果计算必须对这种情况有确定行为：<b>先学的那个留下</b>，按枚举顺序稳定取舍。</p>
+     */
+    public static Set<String> normalise(Set<String> learned) {
+        java.util.Set<String> result = new java.util.LinkedHashSet<>();
+        java.util.Set<String> takenGroups = new java.util.HashSet<>();
+        for (SkillNode node : SkillNode.values()) {
+            if (learned == null || !learned.contains(node.id())) {
+                continue;
+            }
+            if (node.exclusiveGroup() != null && takenGroups.contains(node.exclusiveGroup())) {
+                continue;
+            }
+            result.add(node.id());
+            if (node.exclusiveGroup() != null) {
+                takenGroups.add(node.exclusiveGroup());
+            }
+        }
+        return result;
+    }
+}

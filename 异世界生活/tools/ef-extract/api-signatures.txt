@@ -1,0 +1,873 @@
+===== Animations 甯搁噺锛堟寜绫诲瀷锛?=====
+  StaticAnimation BIPED_IDLE
+  MovementAnimation BIPED_WALK
+  MovementAnimation BIPED_RUN
+  MovementAnimation BIPED_SNEAK
+  MovementAnimation BIPED_SWIM
+  StaticAnimation BIPED_FLOAT
+  StaticAnimation BIPED_KNEEL
+  StaticAnimation BIPED_FALL
+  StaticAnimation BIPED_FLYING
+  StaticAnimation BIPED_CREATIVE_IDLE
+  SelectiveAnimation BIPED_CREATIVE_FLYING
+  StaticAnimation BIPED_MOUNT
+  StaticAnimation BIPED_SIT
+  StaticAnimation BIPED_JUMP
+  LongHitAnimation BIPED_DEATH
+  StaticAnimation BIPED_DIG_MAINHAND
+  StaticAnimation BIPED_DIG_OFFHAND
+  SelectiveAnimation BIPED_DIG
+  MovementAnimation BIPED_RUN_SPEAR
+  StaticAnimation BIPED_HOLD_GREATSWORD
+  StaticAnimation BIPED_HOLD_UCHIGATANA_SHEATHING
+  StaticAnimation BIPED_HOLD_UCHIGATANA
+  StaticAnimation BIPED_HOLD_TACHI
+  StaticAnimation BIPED_HOLD_LONGSWORD
+  StaticAnimation BIPED_HOLD_LIECHTENAUER
+  StaticAnimation BIPED_HOLD_SPEAR
+  StaticAnimation BIPED_HOLD_DUAL_WEAPON
+  StaticAnimation BIPED_HOLD_CROSSBOW
+  StaticAnimation BIPED_HOLD_MAP_TWOHAND
+  StaticAnimation BIPED_HOLD_MAP_OFFHAND
+  StaticAnimation BIPED_HOLD_MAP_MAINHAND
+  StaticAnimation BIPED_HOLD_MAP_TWOHAND_MOVE
+  StaticAnimation BIPED_HOLD_MAP_OFFHAND_MOVE
+  StaticAnimation BIPED_HOLD_MAP_MAINHAND_MOVE
+  MovementAnimation BIPED_WALK_GREATSWORD
+  MovementAnimation BIPED_WALK_SPEAR
+  MovementAnimation BIPED_WALK_UCHIGATANA_SHEATHING
+  MovementAnimation BIPED_WALK_UCHIGATANA
+  MovementAnimation BIPED_WALK_TWOHAND
+  MovementAnimation BIPED_WALK_LONGSWORD
+  MovementAnimation BIPED_WALK_LIECHTENAUER
+  MovementAnimation BIPED_RUN_GREATSWORD
+  MovementAnimation BIPED_RUN_UCHIGATANA
+  MovementAnimation BIPED_RUN_UCHIGATANA_SHEATHING
+  MovementAnimation BIPED_RUN_DUAL
+  MovementAnimation BIPED_RUN_LONGSWORD
+  StaticAnimation BIPED_UCHIGATANA_SCRAP
+  StaticAnimation BIPED_LIECHTENAUER_READY
+  MirrorAnimation BIPED_HIT_SHIELD
+  MovementAnimation BIPED_CLIMBING
+  StaticAnimation BIPED_SLEEPING
+  AimAnimation BIPED_BOW_AIM
+  ReboundAnimation BIPED_BOW_SHOT
+  MirrorAnimation BIPED_DRINK
+  MirrorAnimation BIPED_EAT
+  MirrorAnimation BIPED_SPYGLASS_USE
+  AimAnimation BIPED_CROSSBOW_AIM
+  ReboundAnimation BIPED_CROSSBOW_SHOT
+  StaticAnimation BIPED_CROSSBOW_RELOAD
+  AimAnimation BIPED_JAVELIN_AIM
+  ReboundAnimation BIPED_JAVELIN_THROW
+  HitAnimation BIPED_HIT_SHORT
+  LongHitAnimation BIPED_HIT_LONG
+  LongHitAnimation BIPED_HIT_ON_MOUNT
+  LongHitAnimation BIPED_LANDING
+  KnockdownAnimation BIPED_KNOCKDOWN
+  MirrorAnimation BIPED_BLOCK
+  DodgeAnimation BIPED_ROLL_FORWARD
+  DodgeAnimation BIPED_ROLL_BACKWARD
+  DodgeAnimation BIPED_STEP_FORWARD
+  DodgeAnimation BIPED_STEP_BACKWARD
+  DodgeAnimation BIPED_STEP_LEFT
+  DodgeAnimation BIPED_STEP_RIGHT
+  DodgeAnimation BIPED_KNOCKDOWN_WAKEUP_LEFT
+  DodgeAnimation BIPED_KNOCKDOWN_WAKEUP_RIGHT
+  ActionAnimation BIPED_DEMOLITION_LEAP_CHARGING
+  ActionAnimation BIPED_DEMOLITION_LEAP
+  ActionAnimation BIPED_PHANTOM_ASCENT_FORWARD
+  ActionAnimation BIPED_PHANTOM_ASCENT_BACKWARD
+  AttackAnimation BIPED_MOB_ONEHAND1
+  AttackAnimation BIPED_MOB_ONEHAND2
+  AttackAnimation BIPED_MOB_GREATSWORD
+  AttackAnimation BIPED_MOB_TACHI
+  AttackAnimation BIPED_MOB_SPEAR_ONEHAND
+  AttackAnimation BIPED_MOB_SPEAR_TWOHAND1
+  AttackAnimation BIPED_MOB_SPEAR_TWOHAND2
+  AttackAnimation BIPED_MOB_SPEAR_TWOHAND3
+  AttackAnimation BIPED_MOB_SWORD_DUAL1
+  AttackAnimation BIPED_MOB_SWORD_DUAL2
+  AttackAnimation BIPED_MOB_SWORD_DUAL3
+  AttackAnimation BIPED_MOB_LONGSWORD1
+  AttackAnimation BIPED_MOB_LONGSWORD2
+  AttackAnimation BIPED_MOB_UCHIGATANA1
+  AttackAnimation BIPED_MOB_UCHIGATANA2
+  AttackAnimation BIPED_MOB_UCHIGATANA3
+  AttackAnimation BIPED_MOB_DAGGER_ONEHAND1
+  AttackAnimation BIPED_MOB_DAGGER_ONEHAND2
+  AttackAnimation BIPED_MOB_DAGGER_ONEHAND3
+  AttackAnimation BIPED_MOB_DAGGER_TWOHAND1
+  AttackAnimation BIPED_MOB_DAGGER_TWOHAND2
+  RangedAttackAnimation BIPED_MOB_THROW
+  StaticAnimation CREEPER_IDLE
+  MovementAnimation CREEPER_WALK
+  LongHitAnimation CREEPER_HIT_LONG
+  HitAnimation CREEPER_HIT_SHORT
+  LongHitAnimation CREEPER_DEATH
+  StaticAnimation DRAGON_IDLE
+  EnderDragonWalkAnimation DRAGON_WALK
+  StaticAnimation DRAGON_FLY
+  EnderDragonDeathAnimation DRAGON_DEATH
+  EnderDragonActionAnimation DRAGON_GROUND_TO_FLY
+  EnderDragonDynamicActionAnimation DRAGON_FLY_TO_GROUND
+  EnderDragonAttackAnimation DRAGON_ATTACK1
+  EnderDragonAttackAnimation DRAGON_ATTACK2
+  EnderDragonAttackAnimation DRAGON_ATTACK3
+  EnderDragonAttackAnimation DRAGON_ATTACK4
+  EnderDragonActionAnimation DRAGON_ATTACK4_RECOVERY
+  EnderDragonActionAnimation DRAGON_FIREBALL
+  StaticAnimation DRAGON_AIRSTRIKE
+  EnderDragonActionAnimation DRAGON_BACKJUMP_PREPARE
+  AttackAnimation DRAGON_BACKJUMP_MOVE
+  EnderDragonActionAnimation DRAGON_BACKJUMP_RECOVERY
+  EnderDragonActionAnimation DRAGON_CRYSTAL_LINK
+  EnderDragonActionAnimation DRAGON_NEUTRALIZED
+  EnderDragonActionAnimation DRAGON_NEUTRALIZED_RECOVERY
+  StaticAnimation ENDERMAN_IDLE
+  MovementAnimation ENDERMAN_WALK
+  LongHitAnimation ENDERMAN_DEATH
+  HitAnimation ENDERMAN_HIT_SHORT
+  LongHitAnimation ENDERMAN_HIT_LONG
+  LongHitAnimation ENDERMAN_NEUTRALIZED
+  InvincibleAnimation ENDERMAN_CONVERT_RAGE
+  StaticAnimation ENDERMAN_RAGE_IDLE
+  MovementAnimation ENDERMAN_RAGE_WALK
+  AttackAnimation ENDERMAN_GRASP
+  AttackAnimation ENDERMAN_TP_KICK1
+  AttackAnimation ENDERMAN_TP_KICK2
+  AttackAnimation ENDERMAN_KNEE
+  AttackAnimation ENDERMAN_KICK1
+  AttackAnimation ENDERMAN_KICK2
+  AttackAnimation ENDERMAN_KICK_COMBO
+  ActionAnimation ENDERMAN_TP_EMERGENCE
+  StaticAnimation SPIDER_IDLE
+  MovementAnimation SPIDER_CRAWL
+  LongHitAnimation SPIDER_DEATH
+  HitAnimation SPIDER_HIT
+  LongHitAnimation SPIDER_NEUTRALIZED
+  AttackAnimation SPIDER_ATTACK
+  AttackAnimation SPIDER_JUMP_ATTACK
+  StaticAnimation GOLEM_IDLE
+  MovementAnimation GOLEM_WALK
+  LongHitAnimation GOLEM_DEATH
+  AttackAnimation GOLEM_ATTACK1
+  AttackAnimation GOLEM_ATTACK2
+  AttackAnimation GOLEM_ATTACK3
+  AttackAnimation GOLEM_ATTACK4
+  StaticAnimation HOGLIN_IDLE
+  MovementAnimation HOGLIN_WALK
+  LongHitAnimation HOGLIN_DEATH
+  AttackAnimation HOGLIN_ATTACK
+  StaticAnimation ILLAGER_IDLE
+  MovementAnimation ILLAGER_WALK
+  StaticAnimation VINDICATOR_IDLE_AGGRESSIVE
+  MovementAnimation VINDICATOR_CHASE
+  AttackAnimation VINDICATOR_SWING_AXE1
+  AttackAnimation VINDICATOR_SWING_AXE2
+  AttackAnimation VINDICATOR_SWING_AXE3
+  StaticAnimation EVOKER_CAST_SPELL
+  StaticAnimation PIGLIN_IDLE
+  MovementAnimation PIGLIN_WALK
+  StaticAnimation PIGLIN_ZOMBIFIED_IDLE
+  MovementAnimation PIGLIN_ZOMBIFIED_WALK
+  MovementAnimation PIGLIN_ZOMBIFIED_CHASE
+  StaticAnimation PIGLIN_CELEBRATE1
+  StaticAnimation PIGLIN_CELEBRATE2
+  StaticAnimation PIGLIN_CELEBRATE3
+  StaticAnimation PIGLIN_ADMIRE
+  LongHitAnimation PIGLIN_DEATH
+  StaticAnimation RAVAGER_IDLE
+  MovementAnimation RAVAGER_WALK
+  LongHitAnimation RAVAGER_DEATH
+  ActionAnimation RAVAGER_STUN
+  AttackAnimation RAVAGER_ATTACK1
+  AttackAnimation RAVAGER_ATTACK2
+  AttackAnimation RAVAGER_ATTACK3
+  StaticAnimation VEX_IDLE
+  StaticAnimation VEX_FLIPPING
+  LongHitAnimation VEX_DEATH
+  HitAnimation VEX_HIT
+  AttackAnimation VEX_CHARGE
+  LongHitAnimation VEX_NEUTRALIZED
+  StaticAnimation WITCH_DRINKING
+  StaticAnimation WITHER_SKELETON_IDLE
+  InvincibleAnimation WITHER_SKELETON_SPECIAL_SPAWN
+  MovementAnimation WITHER_SKELETON_WALK
+  MovementAnimation WITHER_SKELETON_CHASE
+  AttackAnimation WITHER_SKELETON_ATTACK1
+  AttackAnimation WITHER_SKELETON_ATTACK2
+  AttackAnimation WITHER_SKELETON_ATTACK3
+  StaticAnimation WITHER_IDLE
+  AttackAnimation WITHER_CHARGE
+  LongHitAnimation WITHER_DEATH
+  LongHitAnimation WITHER_NEUTRALIZED
+  InvincibleAnimation WITHER_SPELL_ARMOR
+  ActionAnimation WITHER_BLOCKED
+  InvincibleAnimation WITHER_GHOST_STANDBY
+  AttackAnimation WITHER_SWIRL
+  ActionAnimation WITHER_BEAM
+  AttackAnimation WITHER_BACKFLIP
+  StaticAnimation ZOMBIE_IDLE
+  MovementAnimation ZOMBIE_WALK
+  MovementAnimation ZOMBIE_CHASE
+  AttackAnimation ZOMBIE_ATTACK1
+  AttackAnimation ZOMBIE_ATTACK2
+  AttackAnimation ZOMBIE_ATTACK3
+  BasicAttackAnimation AXE_AUTO1
+  BasicAttackAnimation AXE_AUTO2
+  DashAttackAnimation AXE_DASH
+  AirSlashAnimation AXE_AIRSLASH
+  BasicAttackAnimation FIST_AUTO1
+  BasicAttackAnimation FIST_AUTO2
+  BasicAttackAnimation FIST_AUTO3
+  DashAttackAnimation FIST_DASH
+  AirSlashAnimation FIST_AIR_SLASH
+  BasicAttackAnimation SPEAR_ONEHAND_AUTO
+  AirSlashAnimation SPEAR_ONEHAND_AIR_SLASH
+  BasicAttackAnimation SPEAR_TWOHAND_AUTO1
+  BasicAttackAnimation SPEAR_TWOHAND_AUTO2
+  AirSlashAnimation SPEAR_TWOHAND_AIR_SLASH
+  DashAttackAnimation SPEAR_DASH
+  MountAttackAnimation SPEAR_MOUNT_ATTACK
+  StaticAnimation SPEAR_GUARD
+  GuardAnimation SPEAR_GUARD_HIT
+  BasicAttackAnimation SWORD_AUTO1
+  BasicAttackAnimation SWORD_AUTO2
+  BasicAttackAnimation SWORD_AUTO3
+  DashAttackAnimation SWORD_DASH
+  AirSlashAnimation SWORD_AIR_SLASH
+  StaticAnimation SWORD_GUARD
+  GuardAnimation SWORD_GUARD_HIT
+  GuardAnimation SWORD_GUARD_ACTIVE_HIT1
+  GuardAnimation SWORD_GUARD_ACTIVE_HIT2
+  GuardAnimation SWORD_GUARD_ACTIVE_HIT3
+  GuardAnimation LONGSWORD_GUARD_ACTIVE_HIT1
+  GuardAnimation LONGSWORD_GUARD_ACTIVE_HIT2
+  BasicAttackAnimation SWORD_DUAL_AUTO1
+  BasicAttackAnimation SWORD_DUAL_AUTO2
+  BasicAttackAnimation SWORD_DUAL_AUTO3
+  DashAttackAnimation SWORD_DUAL_DASH
+  AirSlashAnimation SWORD_DUAL_AIR_SLASH
+  StaticAnimation SWORD_DUAL_GUARD
+  GuardAnimation SWORD_DUAL_GUARD_HIT
+  LongHitAnimation BIPED_COMMON_NEUTRALIZED
+  LongHitAnimation GREATSWORD_GUARD_BREAK
+  AttackAnimation METEOR_SLAM
+  AttackAnimation REVELATION_ONEHAND
+  AttackAnimation REVELATION_TWOHAND
+  BasicAttackAnimation LONGSWORD_AUTO1
+  BasicAttackAnimation LONGSWORD_AUTO2
+  BasicAttackAnimation LONGSWORD_AUTO3
+  DashAttackAnimation LONGSWORD_DASH
+  BasicAttackAnimation LONGSWORD_LIECHTENAUER_AUTO1
+  BasicAttackAnimation LONGSWORD_LIECHTENAUER_AUTO2
+  BasicAttackAnimation LONGSWORD_LIECHTENAUER_AUTO3
+  AirSlashAnimation LONGSWORD_AIR_SLASH
+  StaticAnimation LONGSWORD_GUARD
+  GuardAnimation LONGSWORD_GUARD_HIT
+  BasicAttackAnimation TACHI_AUTO1
+  BasicAttackAnimation TACHI_AUTO2
+  BasicAttackAnimation TACHI_AUTO3
+  DashAttackAnimation TACHI_DASH
+  BasicAttackAnimation TOOL_AUTO1
+  BasicAttackAnimation TOOL_AUTO2
+  DashAttackAnimation TOOL_DASH
+  BasicAttackAnimation UCHIGATANA_AUTO1
+  BasicAttackAnimation UCHIGATANA_AUTO2
+  BasicAttackAnimation UCHIGATANA_AUTO3
+  DashAttackAnimation UCHIGATANA_DASH
+  AirSlashAnimation UCHIGATANA_AIR_SLASH
+  BasicAttackAnimation UCHIGATANA_SHEATHING_AUTO
+  DashAttackAnimation UCHIGATANA_SHEATHING_DASH
+  AirSlashAnimation UCHIGATANA_SHEATH_AIR_SLASH
+  StaticAnimation UCHIGATANA_GUARD
+  GuardAnimation UCHIGATANA_GUARD_HIT
+  MountAttackAnimation SWORD_MOUNT_ATTACK
+  BasicAttackAnimation GREATSWORD_AUTO1
+  BasicAttackAnimation GREATSWORD_AUTO2
+  DashAttackAnimation GREATSWORD_DASH
+  AirSlashAnimation GREATSWORD_AIR_SLASH
+  StaticAnimation GREATSWORD_GUARD
+  GuardAnimation GREATSWORD_GUARD_HIT
+  BasicAttackAnimation DAGGER_AUTO1
+  BasicAttackAnimation DAGGER_AUTO2
+  BasicAttackAnimation DAGGER_AUTO3
+  DashAttackAnimation DAGGER_DASH
+  AirSlashAnimation DAGGER_AIR_SLASH
+  BasicAttackAnimation DAGGER_DUAL_AUTO1
+  BasicAttackAnimation DAGGER_DUAL_AUTO2
+  BasicAttackAnimation DAGGER_DUAL_AUTO3
+  BasicAttackAnimation DAGGER_DUAL_AUTO4
+  DashAttackAnimation DAGGER_DUAL_DASH
+  AirSlashAnimation DAGGER_DUAL_AIR_SLASH
+  BasicAttackAnimation TRIDENT_AUTO1
+  BasicAttackAnimation TRIDENT_AUTO2
+  BasicAttackAnimation TRIDENT_AUTO3
+  AttackAnimation THE_GUILLOTINE
+  AttackAnimation SWEEPING_EDGE
+  AttackAnimation DANCING_EDGE
+  AttackAnimation HEARTPIERCER
+  AttackAnimation GRASPING_SPIRAL_FIRST
+  AttackAnimation GRASPING_SPIRAL_SECOND
+  StaticAnimation STEEL_WHIRLWIND_CHARGING
+  AttackAnimation STEEL_WHIRLWIND
+  AttackAnimation BATTOJUTSU
+  AttackAnimation BATTOJUTSU_DASH
+  AttackAnimation RUSHING_TEMPO1
+  AttackAnimation RUSHING_TEMPO2
+  AttackAnimation RUSHING_TEMPO3
+  AttackAnimation RELENTLESS_COMBO
+  AttackAnimation EVISCERATE_FIRST
+  AttackAnimation EVISCERATE_SECOND
+  AttackAnimation BLADE_RUSH_COMBO1
+  AttackAnimation BLADE_RUSH_COMBO2
+  AttackAnimation BLADE_RUSH_COMBO3
+  LongHitAnimation BLADE_RUSH_HIT
+  GrapplingAttackAnimation BLADE_RUSH_EXECUTE_BIPED
+  GrapplingTryAnimation BLADE_RUSH_TRY
+  ActionAnimation BLADE_RUSH_FAILED
+  AttackAnimation WRATHFUL_LIGHTING
+  AttackAnimation TSUNAMI
+  AttackAnimation TSUNAMI_REINFORCED
+  ActionAnimation EVERLASTING_ALLEGIANCE_CALL
+  ActionAnimation EVERLASTING_ALLEGIANCE_CATCH
+  AttackAnimation SHARP_STAB
+  OffAnimation OFF_ANIMATION_HIGHEST
+  OffAnimation OFF_ANIMATION_MIDDLE
+  OffAnimation OFF_ANIMATION_LOWEST
+
+===== ServerPlayerPatch  (world\capabilities\entitypatch\player\ServerPlayerPatch.java) =====
+  public class ServerPlayerPatch extends PlayerPatch<ServerPlayer> {
+  public void onJoinWorld(ServerPlayer player, EntityJoinLevelEvent event) {
+  public void onStartTracking(ServerPlayer trackingPlayer) {
+  public void tick(LivingEvent.LivingTickEvent event) {
+  public void updateMotion(boolean considerInaction) {
+  public void updateHeldItem(CapabilityItem fromCap, CapabilityItem toCap, ItemStack from, ItemStack to, InteractionHand hand) {
+  public void modifyLivingMotionByCurrentItem() {
+  public void modifyLivingMotionByCurrentItem(boolean checkOldAnimations) {
+  public void sendToAllPlayersTrackingMe(Object packet) {
+  public void setModelYRot(float amount, boolean sendPacket) {
+  public void disableModelYRot(boolean sendPacket) {
+  public AttackResult tryHurt(DamageSource damageSource, float amount) {
+  public void onDodgeSuccess(DamageSource damageSource, Vec3 location) {
+  public void toVanillaMode(boolean synchronize) {
+  public void toEpicFightMode(boolean synchronize) {
+  public boolean isTargetInvulnerable(Entity target) {
+  public void setLastAttackSuccess(boolean setter) {
+  public void setAttackTarget(LivingEntity entity) {
+  public boolean startSkillHolding(HoldableSkill chargingSkill) {
+  public LivingEntity getTarget() {
+  public void setGrapplingTarget(LivingEntity grapplingTarget) {
+
+===== CapabilityItem  (world\capabilities\item\CapabilityItem.java) =====
+  public class CapabilityItem {
+  public static CapabilityItem EMPTY = CapabilityItem.builder().build();
+  protected static List<AnimationAccessor<? extends AttackAnimation>> commonAutoAttackMotion;
+  protected final WeaponCategory weaponCategory;
+  public static List<AnimationAccessor<? extends AttackAnimation>> getBasicAutoAttackMotion() {
+  public static List<AttributeModifier> getAttributeModifiers(Attribute attribute, EquipmentSlot slot, ItemStack itemstack, @Nullable LivingEntityPatch<?> entitypatch) {
+  protected static boolean validateAttribute(LivingEntityPatch<?> patch, Attribute attributeHolder) {
+  protected Map<Style, Map<Attribute, AttributeModifier>> attributeMap;
+  protected Collider collider;
+  protected CapabilityItem(CapabilityItem.Builder builder) {
+  public void modifyItemTooltip(ItemStack itemstack, List<Component> itemTooltip, LivingEntityPatch<?> entitypatch) {
+  protected Object findComponentArgument(Component component, String key) {
+  public List<AnimationAccessor<? extends AttackAnimation>> getAutoAttackMotion(PlayerPatch<?> playerpatch) {
+  public List<AnimationAccessor<? extends AttackAnimation>> getMountAttackMotion(PlayerPatch<?> playerPatch) {
+  public List<AnimationAccessor<? extends AttackAnimation>> getMountAttackMotion()
+  public Skill getInnateSkill(PlayerPatch<?> playerpatch, ItemStack itemstack) {
+  public Skill getPassiveSkill(PlayerPatch<?> playerPatch) {
+  public Skill getPassiveSkill()
+  public WeaponCategory getWeaponCategory() {
+  public void changeWeaponInnateSkill(PlayerPatch<?> playerpatch, ItemStack itemstack) {
+  public SoundEvent getSmashingSound() {
+  public SoundEvent getHitSound() {
+  public Collider getWeaponCollider() {
+  public HitParticleType getHitParticle() {
+  public final Map<Attribute, AttributeModifier> getDamageAttributesInCondition(Style style) {
+  public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot equipmentSlot, @Nullable LivingEntityPatch<?> entitypatch) {
+  public Multimap<Attribute, AttributeModifier> getAllAttributeModifiers(EquipmentSlot equipmentSlot) {
+  public Map<LivingMotion, AnimationAccessor<? extends StaticAnimation>> getLivingMotionModifier(LivingEntityPatch<?> playerpatch, InteractionHand hand) {
+  public Style getStyle(LivingEntityPatch<?> entitypatch) {
+  public AnimationAccessor<? extends StaticAnimation> getGuardMotion(GuardSkill skill, GuardSkill.BlockType blockType, PlayerPatch<?> playerpatch) {
+  public boolean canBePlacedOffhand() {
+  public boolean shouldCancelCombo(LivingEntityPatch<?> entitypatch) {
+  public int handleComboCounter(ComboCounterHandleEvent.Causal causal, PlayerPatch<?> entitypatch, @Nullable AnimationAccessor<? extends MainFrameAnimation> nextAnimation, int original) {
+  public boolean isEmpty() {
+  public CapabilityItem getResult(ItemStack item) {
+  public boolean availableOnHorse(LivingEntityPatch<?> entityPatch) {
+  public boolean availableOnHorse()
+  public boolean checkOffhandValid(LivingEntityPatch<?> entitypatch) {
+  public boolean canHoldInOffhandAlone() {
+  public float getReach() {
+  public LivingMotion getLivingMotion(LivingEntityPatch<?> entitypatch, InteractionHand hand) {
+  public void onStrike(LivingEntityPatch<?> entitypatch, AttackAnimation animation) {
+  public UseAnim getUseAnimation(LivingEntityPatch<?> entitypatch) {
+  public ZoomInType getZoomInType() {
+  public enum WeaponCategories implements WeaponCategory {
+  public int universalOrdinal() {
+  public enum Styles implements Style {
+  public int universalOrdinal() {
+  public boolean canUseOffhand() {
+  public enum ZoomInType {
+  public static CapabilityItem.Builder builder() {
+  public static class Builder {
+  protected Builder() {
+  public Builder constructor(Function<Builder, CapabilityItem> constructor) {
+  public Builder category(WeaponCategory category) {
+  public Builder collider(Collider collider) {
+  public Builder addStyleAttibutes(Style style, Pair<Attribute, AttributeModifier> attributePair) {
+  public final CapabilityItem build() {
+  public Collider getCollider() {
+
+===== LivingEntityPatch  (world\capabilities\entitypatch\LivingEntityPatch.java) =====
+  public abstract class LivingEntityPatch<T extends LivingEntity> extends HurtableEntityPatch<T> {
+  protected static EntityDataAccessor<Float> STUN_SHIELD;
+  protected static EntityDataAccessor<Float> MAX_STUN_SHIELD;
+  protected static EntityDataAccessor<Integer> EXECUTION_RESISTANCE;
+  protected static EntityDataAccessor<Boolean> AIRBORNE;
+  public static void initLivingEntityDataAccessor() {
+  public static void createSyncedEntityData(LivingEntity livingentity) {
+  public static final double WEIGHT_CORRECTION = 37.037D;
+  protected Armature armature;
+  protected Animator animator;
+  protected EntityState state = EntityState.DEFAULT_STATE;
+  protected Vec3 lastAttackPosition;
+  protected EpicFightDamageSource epicFightDamageSource;
+  protected boolean isLastAttackSuccess;
+  protected float lastDealDamage;
+  protected ResultType lastAttackResultType;
+  protected Entity lastTryHurtEntity;
+  protected LivingEntity grapplingTarget;
+  public LivingMotion currentLivingMotion = LivingMotions.IDLE;
+  public LivingMotion currentCompositeMotion = LivingMotions.IDLE;
+  protected final Map<InteractionHand, Joint> parentJointOfHands = new HashMap<> ();
+  protected final EntityDecorations entityDecorations = new EntityDecorations();
+  public void onConstructed(T entityIn) {
+  protected void initAnimator(Animator animator) {
+  public void onJoinWorld(T entity, EntityJoinLevelEvent event) {
+  public abstract void updateMotion(boolean considerInaction);
+  public Armature getArmature() {
+  public void initAttributesFromCompound(CompoundTag compoundTag) {
+  public void saveData(CompoundTag compoundTag) {
+  public void tick(LivingEvent.LivingTickEvent event) {
+  protected void clientTick(LivingEvent.LivingTickEvent event) {
+  protected void serverTick(LivingEvent.LivingTickEvent event) {}
+  public void poseTick(DynamicAnimation animation, Pose pose, float elapsedTime, float partialTick) {
+  public void onFall(LivingFallEvent event) {
+  public void entityPairing(SPEntityPairingPacket packet) {
+  public RenderType getRenderType() {
+  public RenderType getRenderType() {
+  public void modifyValue(Vector4f value, float partialTick) {
+  public void modifyValue(Vec2i value, float partialTick) {
+  public void generateParticles() {
+  public void modifyValue(Vec2i value, float partialTick) {
+  public void tick() {
+  public boolean shouldRemove() {
+  public void modifyValue(Vec2i value, float partialTick) {
+  public void tick() {
+  public boolean shouldRemove() {
+  public void modifyValue(Vector4f value, float partialTick) {
+  public void onDeath(LivingDeathEvent event) {
+  public void updateEntityState() {
+  public void updateEntityState(EntityState entityState) {
+  public void cancelItemUse() {
+  public CapabilityItem getHoldingItemCapability(InteractionHand hand) {
+  public CapabilityItem getAdvancedHoldingItemCapability(InteractionHand hand) {
+  public ItemStack getAdvancedHoldingItemStack(InteractionHand hand) {
+  public EpicFightDamageSource getDamageSource(AnimationAccessor<? extends StaticAnimation> animation, InteractionHand hand) {
+  public AttackResult tryHurt(DamageSource damageSource, float amount) {
+  public AttackResult tryHarm(Entity target, EpicFightDamageSource damagesource, float amount) {
+  public EpicFightDamageSource getEpicFightDamageSource() {
+  protected void setOffhandDamage(InteractionHand hand, ItemStack mainhandItemStack, ItemStack offhandItemStack, boolean offhandValid, Collection<AttributeModifier> mainhandAttributes, Collection<AttributeModifier> offhandAttributes) {
+  protected void recoverMainhandDamage(InteractionHand hand, ItemStack mainhandItemStack, ItemStack offhandItemStack, Collection<AttributeModifier> mainhandAttributes, Collection<AttributeModifier> offhandAttributes) {
+  public void setLastAttackResult(AttackResult attackResult) {
+  public void setLastAttackEntity(Entity tryHurtEntity) {
+  protected boolean checkLastAttackSuccess(Entity target) {
+  public AttackResult attack(EpicFightDamageSource damageSource, Entity target, InteractionHand hand) {
+  public float getModifiedBaseDamage(float baseDamage) {
+  public boolean onDrop(LivingDropsEvent event) {
+  public final float getStunShield() {
+  public final void setStunShield(float value) {
+  public float getMaxStunShield() {
+  public void setMaxStunShield(float value) {
+  public int getExecutionResistance() {
+  public void setExecutionResistance(int value) {
+  public float getWeight() {
+  public void rotateTo(float degree, float limit, boolean syncPrevRot) {
+  public void rotateTo(Entity target, float limit, boolean syncPrevRot) {
+  public float getYRotDeltaTo(Entity target) {
+  public LivingEntity getTarget() {
+  public float getAttackDirectionPitch() {
+  public OpenMatrix4f getModelMatrix(float partialTicks) {
+  public void reserveAnimation(AssetAccessor<? extends StaticAnimation> animation) {
+  public void reserveAnimation(AssetAccessor<? extends StaticAnimation> animation, ServerAnimationPacketProvider packetProvider) {
+  public void playAnimationInstantly(AssetAccessor<? extends StaticAnimation> animation) {
+  public void playAnimationInstantly(AssetAccessor<? extends StaticAnimation> animation, ServerAnimationPacketProvider packetProvider) {
+  public void playAnimation(AssetAccessor<? extends StaticAnimation> animation, float transitionTimeModifier) {
+  public void stopPlaying(AssetAccessor<? extends StaticAnimation> animation) {
+  public void playAnimation(AssetAccessor<? extends StaticAnimation> animation, float transitionTimeModifier, ServerAnimationPacketProvider packetProvider) {
+  public void playAnimationSynchronized(AssetAccessor<? extends StaticAnimation> animation, float transitionTimeModifier) {
+  public void playAnimationSynchronized(AssetAccessor<? extends StaticAnimation> animation, float transitionTimeModifier, ServerAnimationPacketProvider packetProvider) {
+  public void playAnimationInClientSide(AssetAccessor<? extends StaticAnimation> animation, float transitionTimeModifier) {
+  public void playShootingAnimation() {
+  public void pauseAnimator(AnimatorControlPacket.Action action, boolean pause) {
+  public void sendToAllPlayersTrackingMe(Object packet) {
+  public interface ServerAnimationPacketProvider {
+  public void resetSize(EntityDimensions size) {
+  public boolean applyStun(StunType stunType, float stunTime) {
+  public void beginAction(ActionAnimation animation) {
+  public void updateHeldItem(CapabilityItem fromCap, CapabilityItem toCap, ItemStack from, ItemStack to, InteractionHand hand) {
+  public void updateArmor(CapabilityItem fromCap, CapabilityItem toCap, EquipmentSlot slotType) {
+  public void onAttackBlocked(DamageSource damageSource, LivingEntityPatch<?> blocker) {
+  public void onStrike(AttackAnimation animation, InteractionHand hand) {
+  public void onMount(boolean isMountOrDismount, Entity ridingEntity) {
+  public void notifyGrapplingWarning() {
+  public void onDodgeSuccess(DamageSource damageSource, Vec3 location) {
+  public void countHurtTime(float damageTaken) {
+  public boolean isStunned() {
+  public <A extends Animator> A getAnimator() {
+  public ClientAnimator getClientAnimator() {
+  public ServerAnimator getServerAnimator() {
+  public abstract AssetAccessor<? extends StaticAnimation> getHitAnimation(StunType stunType);
+  public void aboutToDeath() {}
+  public SoundEvent getWeaponHitSound(InteractionHand hand) {
+  public SoundEvent getSwingSound(InteractionHand hand) {
+  public HitParticleType getWeaponHitParticle(InteractionHand hand) {
+  public Collider getColliderMatching(InteractionHand hand) {
+  public int getMaxStrikes(InteractionHand hand) {
+  public float getArmorNegation(InteractionHand hand) {
+  public float getImpact(InteractionHand hand) {
+  public float getReach(InteractionHand hand) {
+  public ItemStack getValidItemInHand(InteractionHand hand) {
+  public boolean isOffhandItemValid() {
+  public Joint getParentJointOfHand(InteractionHand hand) {
+  public void setParentJointOfHand(InteractionHand hand, Joint joint) {
+  public boolean isTargetInvulnerable(Entity target) {
+  public boolean canPush(Entity entity) {
+  public LivingEntity getGrapplingTarget() {
+  public void setGrapplingTarget(LivingEntity grapplingTarget) {
+  public Vec3 getLastAttackPosition() {
+  public void setLastAttackPosition() {
+  public void setAirborneState(boolean airborne) {
+  public boolean isAirborneState() {
+  public void setLastAttackSuccess(boolean setter) {
+  public boolean isLastAttackSuccess() {
+  public boolean shouldMoveOnCurrentSide(ActionAnimation actionAnimation) {
+  public boolean isFirstPerson() {
+  public boolean overrideRender() {
+  public boolean shouldBlockMoving() {
+  public float getYRotLimit() {
+  public double getXOld() {
+  public double getYOld() {
+  public double getZOld() {
+  public float getYRot() {
+  public float getYRotO() {
+  public void setYRot(float yRot) {
+  public void setYRotO(float yRot) {
+  public EntityState getEntityState() {
+  public InteractionHand getAttackingHand() {
+  public LivingMotion getCurrentLivingMotion() {
+  public List<Entity> getCurrentlyAttackTriedEntities() {
+  public List<LivingEntity> getCurrentlyActuallyHitEntities() {
+  public void removeHurtEntities() {
+  public abstract Faction getFaction();
+  public EntityDecorations getEntityDecorations() {
+  public EntitySnapshot<?> captureEntitySnapshot() {
+  public boolean flashTargetIndicator(LocalPlayerPatch playerpatch) {
+
+===== AnimationManager  (api\animation\AnimationManager.java) =====
+  public class AnimationManager extends SimplePreparableReloadListener<List<ResourceLocation>> {
+  public static AnimationManager getInstance() {
+  public static boolean checkNull(AssetAccessor<? extends StaticAnimation> animation) {
+  public static <T extends StaticAnimation> AnimationAccessor<T> byKey(String registryName) {
+  public static <T extends StaticAnimation> AnimationAccessor<T> byKey(ResourceLocation registryName) {
+  public static <T extends StaticAnimation> AnimationAccessor<T> byId(int animationId) {
+  public Map<ResourceLocation, AnimationAccessor<? extends StaticAnimation>> getAnimations(Predicate<AssetAccessor<? extends StaticAnimation>> filter) {
+  public AnimationClip loadAnimationClip(StaticAnimation animation, BiFunction<JsonAssetLoader, StaticAnimation, AnimationClip> clipLoader) {
+  public static void readAnimationProperties(StaticAnimation animation) {
+  protected List<ResourceLocation> prepare(ResourceManager resourceManager, ProfilerFiller profilerIn) {
+  protected void apply(List<ResourceLocation> objects, ResourceManager resourceManager, ProfilerFiller profilerIn) {
+  public static ResourceLocation getSubAnimationFileLocation(ResourceLocation location, AnimationSubFileReader.SubFileType<?> subFileType) {
+  public static ResourceLocation idToPath(ResourceLocation rl) {
+  public static ResourceLocation pathToId(ResourceLocation rl) {
+  public static void setServerResourceManager(ResourceManager pResourceManager) {
+  public static ResourceManager getAnimationResourceManager() {
+  public int getResourcepackAnimationCount() {
+  public Stream<CompoundTag> getResourcepackAnimationStream() {
+  public void processServerPacket(SPDatapackSync packet, boolean mandatoryPack) {
+  public void validateClientAnimationRegistry(CPCheckAnimationRegistryMatches msg, ServerGamePacketListenerImpl connection) {
+  public static void addNoWarningModId(String modid) {
+  public interface AnimationAccessor<A extends DynamicAnimation> extends AssetAccessor<A> {
+  public static record AnimationAccessorImpl<A extends StaticAnimation> (ResourceLocation registryName, int id, boolean inRegistry, Function<AnimationAccessor<A>, A> onLoad) implements AnimationAccessor<A> {
+  public A get() {
+  public String toString() {
+  public int hashCode() {
+  public boolean equals(Object obj) {
+  public static class AnimationRegistryEvent extends Event implements IModBusEvent {
+  public void newBuilder(String namespace, Consumer<AnimationBuilder> build) {
+  public List<AnimationBuilder> getBuilders() {
+  public static record AnimationBuilder(String namespace, Consumer<AnimationBuilder> task) {
+  public <T extends StaticAnimation> AnimationManager.AnimationAccessor<T> nextAccessor(String id, Function<AnimationManager.AnimationAccessor<T>, T> onLoad) {
+
+===== AnimationProperty  (api\animation\property\AnimationProperty.java) =====
+  public abstract class AnimationProperty<T> {
+  public static <T> AnimationProperty<T> getSerializableProperty(String name) {
+  public AnimationProperty(String name, @Nullable Codec<T> codecs) {
+  public AnimationProperty(String name) {
+  public T parseFrom(JsonElement e) {
+  public Codec<T> getCodecs() {
+  public static class StaticAnimationProperty<T> extends AnimationProperty<T> {
+  public StaticAnimationProperty(String rl, @Nullable Codec<T> codecs) {
+  public StaticAnimationProperty() {
+  public static final StaticAnimationProperty<List<AnimationEvent<?, ?>>> TICK_EVENTS = new StaticAnimationProperty<List<AnimationEvent<?, ?>>> ();
+  public static final StaticAnimationProperty<List<SimpleEvent<?>>> ON_BEGIN_EVENTS = new StaticAnimationProperty<List<SimpleEvent<?>>> ();
+  public static final StaticAnimationProperty<List<SimpleEvent<?>>> ON_END_EVENTS = new StaticAnimationProperty<List<SimpleEvent<?>>> ();
+  public static final StaticAnimationProperty<SimpleEvent<AnimationEvent.E2<CapabilityItem, CapabilityItem>>> ON_ITEM_CHANGE_EVENT = new StaticAnimationProperty<SimpleEvent<AnimationEvent.E2<CapabilityItem, CapabilityItem>>> ();
+  public static final StaticAnimationProperty<PlaybackSpeedModifier> PLAY_SPEED_MODIFIER = new StaticAnimationProperty<PlaybackSpeedModifier> ();
+  public static final StaticAnimationProperty<PlaybackTimeModifier> ELAPSED_TIME_MODIFIER = new StaticAnimationProperty<PlaybackTimeModifier> ();
+  public static final StaticAnimationProperty<PoseModifier> POSE_MODIFIER = new StaticAnimationProperty<PoseModifier> ();
+  public static final StaticAnimationProperty<Boolean> FIXED_HEAD_ROTATION = new StaticAnimationProperty<Boolean> ();
+  public static final StaticAnimationProperty<Map<ResourceLocation, AnimationAccessor<? extends StaticAnimation>>> TRANSITION_ANIMATIONS_FROM = new StaticAnimationProperty<Map<ResourceLocation, AnimationAccessor<? extends StaticAnimation>>> ();
+  public static final StaticAnimationProperty<Map<ResourceLocation, AnimationAccessor<? extends StaticAnimation>>> TRANSITION_ANIMATIONS_TO = new StaticAnimationProperty<Map<ResourceLocation, AnimationAccessor<? extends StaticAnimation>>> ();
+  public static final StaticAnimationProperty<Boolean> NO_PHYSICS = new StaticAnimationProperty<Boolean> ("no_physics", Codec.BOOL);
+  public static final StaticAnimationProperty<List<InverseKinematicsDefinition>> IK_DEFINITION = new StaticAnimationProperty<List<InverseKinematicsDefinition>> ();
+  public static final StaticAnimationProperty<List<BakedInverseKinematicsDefinition>> BAKED_IK_DEFINITION = new StaticAnimationProperty<List<BakedInverseKinematicsDefinition>> ();
+  public static final StaticAnimationProperty<LivingMotion> RESET_LIVING_MOTION = new StaticAnimationProperty<LivingMotion> ();
+  public static class ActionAnimationProperty<T> extends StaticAnimationProperty<T> {
+  public ActionAnimationProperty(String rl, @Nullable Codec<T> codecs) {
+  public ActionAnimationProperty() {
+  public static final ActionAnimationProperty<Boolean> STOP_MOVEMENT = new ActionAnimationProperty<Boolean> ("stop_movements", Codec.BOOL);
+  public static final ActionAnimationProperty<Boolean> REMOVE_DELTA_MOVEMENT = new ActionAnimationProperty<Boolean> ("revmoe_delta_move", Codec.BOOL);
+  public static final ActionAnimationProperty<Boolean> MOVE_VERTICAL = new ActionAnimationProperty<Boolean> ("move_vertically", Codec.BOOL);
+  public static final ActionAnimationProperty<TimePairList> NO_GRAVITY_TIME = new ActionAnimationProperty<TimePairList> ();
+  public static final ActionAnimationProperty<TransformSheet> COORD = new ActionAnimationProperty<TransformSheet> ();
+  public static final ActionAnimationProperty<Boolean> MOVE_ON_LINK = new ActionAnimationProperty<Boolean> ("move_during_link", Codec.BOOL);
+  public static final ActionAnimationProperty<TimePairList> MOVE_TIME = new ActionAnimationProperty<TimePairList> ();
+  public static final ActionAnimationProperty<MoveCoordSetter> COORD_SET_BEGIN = new ActionAnimationProperty<MoveCoordSetter> ();
+  public static final ActionAnimationProperty<MoveCoordSetter> COORD_SET_TICK = new ActionAnimationProperty<MoveCoordSetter> ();
+  public static final ActionAnimationProperty<MoveCoordGetter> COORD_GET = new ActionAnimationProperty<MoveCoordGetter> ();
+  public static final ActionAnimationProperty<Boolean> AFFECT_SPEED = new ActionAnimationProperty<Boolean> ("move_speed_based_distance", Codec.BOOL);
+  public static final ActionAnimationProperty<Boolean> CANCELABLE_MOVE = new ActionAnimationProperty<Boolean> ("cancellable_movement", Codec.BOOL);
+  public static final ActionAnimationProperty<Boolean> IS_DEATH_ANIMATION = new ActionAnimationProperty<Boolean> ("is_death", Codec.BOOL);
+  public static final ActionAnimationProperty<TimePairList> COORD_UPDATE_TIME = new ActionAnimationProperty<TimePairList> ();
+  public static final ActionAnimationProperty<Boolean> RESET_PLAYER_COMBO_COUNTER = new ActionAnimationProperty<Boolean> ("reset_combo_attack_counter", Codec.BOOL);
+  public static final ActionAnimationProperty<DestLocationProvider> DEST_LOCATION_PROVIDER = new ActionAnimationProperty<DestLocationProvider> ();
+  public static final ActionAnimationProperty<YRotProvider> ENTITY_YROT_PROVIDER = new ActionAnimationProperty<YRotProvider> ();
+  public static final ActionAnimationProperty<YRotProvider> DEST_COORD_YROT_PROVIDER = new ActionAnimationProperty<YRotProvider> ();
+  public static final ActionAnimationProperty<Integer> COORD_START_KEYFRAME_INDEX = new ActionAnimationProperty<Integer> ();
+  public static final ActionAnimationProperty<Integer> COORD_DEST_KEYFRAME_INDEX = new ActionAnimationProperty<Integer> ();
+  public static final ActionAnimationProperty<Boolean> SYNC_CAMERA = new ActionAnimationProperty<Boolean> ("sync_camera", Codec.BOOL);
+  public static class AttackAnimationProperty<T> extends ActionAnimationProperty<T> {
+  public AttackAnimationProperty(String rl, @Nullable Codec<T> codecs) {
+  public AttackAnimationProperty() {
+  public static final AttackAnimationProperty<Boolean> FIXED_MOVE_DISTANCE = new AttackAnimationProperty<Boolean> ("fixed_movement_distance", Codec.BOOL);
+  public static final AttackAnimationProperty<Float> ATTACK_SPEED_FACTOR = new AttackAnimationProperty<Float> ("attack_speed_factor", Codec.FLOAT);
+  public static final AttackAnimationProperty<Float> BASIS_ATTACK_SPEED = new AttackAnimationProperty<Float> ("basis_attack_speed", Codec.FLOAT);
+  public static final AttackAnimationProperty<Integer> EXTRA_COLLIDERS = new AttackAnimationProperty<Integer> ("extra_colliders", Codec.INT);
+  public static final AttackAnimationProperty<Float> REACH = new AttackAnimationProperty<Float> ("reach", Codec.FLOAT);
+  public static class AttackPhaseProperty<T> {
+  public AttackPhaseProperty(String rl, @Nullable Codec<? extends T> codecs) {
+  public AttackPhaseProperty() {
+  public static final AttackPhaseProperty<ValueModifier> MAX_STRIKES_MODIFIER = new AttackPhaseProperty<ValueModifier> ("max_strikes", ValueModifier.CODEC);
+  public static final AttackPhaseProperty<ValueModifier> DAMAGE_MODIFIER = new AttackPhaseProperty<ValueModifier> ("damage", ValueModifier.CODEC);
+  public static final AttackPhaseProperty<ValueModifier> ARMOR_NEGATION_MODIFIER = new AttackPhaseProperty<ValueModifier> ("armor_negation", ValueModifier.CODEC);
+  public static final AttackPhaseProperty<ValueModifier> IMPACT_MODIFIER = new AttackPhaseProperty<ValueModifier> ("impact", ValueModifier.CODEC);
+  public static final AttackPhaseProperty<Set<ExtraDamageInstance>> EXTRA_DAMAGE = new AttackPhaseProperty<Set<ExtraDamageInstance>> ();
+  public static final AttackPhaseProperty<StunType> STUN_TYPE = new AttackPhaseProperty<StunType> ();
+  public static final AttackPhaseProperty<SoundEvent> SWING_SOUND = new AttackPhaseProperty<SoundEvent> ();
+  public static final AttackPhaseProperty<SoundEvent> HIT_SOUND = new AttackPhaseProperty<SoundEvent> ();
+  public static final AttackPhaseProperty<RegistryObject<HitParticleType>> PARTICLE = new AttackPhaseProperty<RegistryObject<HitParticleType>> ();
+  public static final AttackPhaseProperty<Priority> HIT_PRIORITY = new AttackPhaseProperty<Priority> ();
+  public static final AttackPhaseProperty<Set<TagKey<DamageType>>> SOURCE_TAG = new AttackPhaseProperty<Set<TagKey<DamageType>>> ();
+  public static final AttackPhaseProperty<Function<LivingEntityPatch<?>, Vec3>> SOURCE_LOCATION_PROVIDER = new AttackPhaseProperty<Function<LivingEntityPatch<?>, Vec3>> ();
+  public interface Registerer<T> {
+  public interface PoseModifier {
+  public interface PlaybackSpeedModifier {
+  public interface PlaybackTimeModifier {
+  public interface DestLocationProvider {
+  public interface YRotProvider {
+
+===== AnimationParameters  (api\animation\property\AnimationParameters.java) =====
+  public record AnimationParameters<A, B, C, D, E, F, G, H, I, J> (
+  public static <A> AnimationParameters<A, Void, Void, Void, Void, Void, Void, Void, Void, Void> of(A first) {
+  public static <A, B> AnimationParameters<A, B, Void, Void, Void, Void, Void, Void, Void, Void> of(A first, B second) {
+  public static <A, B, C> AnimationParameters<A, B, C, Void, Void, Void, Void, Void, Void, Void> of(A first, B second, C third) {
+  public static <A, B, C, D> AnimationParameters<A, B, C, D, Void, Void, Void, Void, Void, Void> of(A first, B second, C third, D fourth) {
+  public static <A, B, C, D, E> AnimationParameters<A, B, C, D, E, Void, Void, Void, Void, Void> of(A first, B second, C third, D fourth, E fifth) {
+  public static <A, B, C, D, E, F> AnimationParameters<A, B, C, D, E, F, Void, Void, Void, Void> of(A first, B second, C third, D fourth, E fifth, F sixth) {
+  public static <A, B, C, D, E, F, G> AnimationParameters<A, B, C, D, E, F, G, Void, Void, Void> of(A first, B second, C third, D fourth, E fifth, F sixth, G seventh) {
+  public static <A, B, C, D, E, F, G, H> AnimationParameters<A, B, C, D, E, F, G, H, Void, Void> of(A first, B second, C third, D fourth, E fifth, F sixth, G seventh, H eighth) {
+  public static <A, B, C, D, E, F, G, H, I> AnimationParameters<A, B, C, D, E, F, G, H, I, Void> of(A first, B second, C third, D fourth, E fifth, F sixth, G seventh, H eighth, I ninth) {
+  public static <A, B, C, D, E, F, G, H, I, J> AnimationParameters<A, B, C, D, E, F, G, H, I, J> of(A first, B second, C third, D fourth, E fifth, F sixth, G seventh, H eighth, I ninth, J tenth) {
+  public static <A, B, C, D, E, F, G, H, I, J, N> AnimationParameters<?, ?, ?, ?, ?, ?, ?, ?, ?, ?> addParameter(AnimationParameters<A, B, C, D, E, F, G, H, I, J> parameters, N newParam) {
+
+===== ExtraDamageInstance  (world\damagesource\ExtraDamageInstance.java) =====
+  public class ExtraDamageInstance {
+  public static final ExtraDamage EVISCERATE_LOST_HEALTH = new ExtraDamage(
+  public static final ExtraDamage SWEEPING_EDGE_ENCHANTMENT = new ExtraDamage(
+  public ExtraDamageInstance(ExtraDamage calculator, float... params) {
+  public float[] getParams() {
+  public Object[] toTransableComponentParams() {
+  public float get(LivingEntity attacker, ItemStack hurtItem, LivingEntity target, float baseDamage) {
+  public void setTooltips(ItemStack itemstack, MutableComponent tooltip, double baseDamage) {
+  public interface ExtraDamageFunction {
+  public interface ExtraDamageTooltipFunction {
+  public static class ExtraDamage {
+  public ExtraDamage(ExtraDamageFunction extraDamage, ExtraDamageTooltipFunction tooltip) {
+  public ExtraDamageInstance create(float... params) {
+
+===== CapabilitySkill  (world\capabilities\skill\CapabilitySkill.java) =====
+  public class CapabilitySkill {
+  public static final CapabilitySkill EMPTY = new CapabilitySkill(null);
+  public final SkillContainer[] skillContainers;
+  public CapabilitySkill(PlayerPatch<?> playerpatch) {
+  public void addLearnedSkill(Skill skill) {
+  public boolean removeLearnedSkill(Skill skill) {
+  public boolean hasCategory(SkillCategory skillCategory) {
+  public boolean hasEmptyContainer(SkillCategory skillCategory) {
+  public SkillContainer getFirstEmptyContainer(SkillCategory skillCategory) {
+  public boolean isEquipping(Skill skill) {
+  public boolean hasLearned(Skill skill) {
+  public Set<SkillContainer> getSkillContainersFor(SkillCategory skillCategory) {
+  public SkillContainer getSkillContainerFor(SkillSlot skillSlot) {
+  public SkillContainer getSkillContainerFor(int slotIndex) {
+  public void setSkillToContainer(Skill skill, SkillContainer container) {
+  public void removeSkillFromContainer(Skill skill) {
+  public SkillContainer getSkillContainer(Skill skill) {
+  public Stream<SkillContainer> listSkillContainers() {
+  public Stream<Skill> listAcquiredSkills() {
+  public void clearContainersAndLearnedSkills(boolean isLocalOrServerPlayer) {
+  public void copyFrom(CapabilitySkill capabilitySkill) {
+  public CompoundTag serialize() {
+  public void deserialize(CompoundTag compound) {
+
+===== ValueModifier  (api\utils\math\ValueModifier.java) =====
+  public interface ValueModifier {
+  public static final Codec<Unified> CODEC =
+  public void attach(ResultCalculator calculator);
+  public static ValueModifier adder(float value) {
+  public static ValueModifier multiplier(float value) {
+  public static ValueModifier setter(float arg) {
+  public static record Adder(float adder) implements ValueModifier {
+  public void attach(ResultCalculator calculator) {
+  public static record Multiplier(float multiplier) implements ValueModifier {
+  public void attach(ResultCalculator calculator) {
+  public static record Setter(float setter) implements ValueModifier {
+  public void attach(ResultCalculator calculator) {
+  public static record Unified(float adder, float multiplier, float setter) implements ValueModifier {
+  public void attach(ResultCalculator calculator) {
+  public static ResultCalculator calculator() {
+  public static class ResultCalculator implements ValueModifier {
+  public ResultCalculator attach(ValueModifier valueModifier) {
+  public void attach(ResultCalculator calculator) {
+  public ValueModifier toValueModifier() {
+  public void set(float f) {
+  public void add(float f) {
+  public void multiply(float f) {
+  public float getResult(float baseValue) {
+
+===== EntityPatchRegistryEvent  (api\forgeevent\EntityPatchRegistryEvent.java) =====
+  public class EntityPatchRegistryEvent extends Event implements IModBusEvent {
+  public EntityPatchRegistryEvent(Map<EntityType<?>, Function<Entity, Supplier<EntityPatch<?>>>> typeEntry) {
+  public Map<EntityType<?>, Function<Entity, Supplier<EntityPatch<?>>>> getTypeEntry() {
+
+===== InitAnimatorEvent  (api\forgeevent\InitAnimatorEvent.java) =====
+  public class InitAnimatorEvent extends Event {
+  public InitAnimatorEvent(LivingEntityPatch<?> entitypatch, Animator animator) {
+  public LivingEntityPatch<?> getEntityPatch() {
+  public Animator getAnimator() {
+
+===== ChangePlayerModeEvent  (api\forgeevent\ChangePlayerModeEvent.java) =====
+  public class ChangePlayerModeEvent extends Event {
+  public ChangePlayerModeEvent(PlayerPatch<?> playerpatch, PlayerPatch.PlayerMode playerMode) {
+  public PlayerPatch<?> getPlayerPatch() {
+  public PlayerPatch.PlayerMode getPlayerMode() {
+
+===== EntityStunEvent  (api\forgeevent\EntityStunEvent.java) =====
+  public class EntityStunEvent extends Event {
+  public EntityStunEvent(EpicFightDamageSource source, HurtableEntityPatch<?> stunned, StunType stunType) {
+  public final EpicFightDamageSource getDamageSource() {
+  public final HurtableEntityPatch<?> getStunnedEntityPatch() {
+  public final StunType getStunType() {
+
+===== InnateSkillChangeEvent  (api\forgeevent\InnateSkillChangeEvent.java) =====
+  public class InnateSkillChangeEvent extends Event {
+  public InnateSkillChangeEvent(ServerPlayerPatch playerpatch, ItemStack from, CapabilityItem fromItemCapability, ItemStack to, CapabilityItem toItemCapability, InteractionHand hand) {
+  public ServerPlayerPatch getPlayerPatch() {
+  public ItemStack getFrom() {
+  public ItemStack getTo() {
+  public CapabilityItem getFromItemCapability() {
+  public CapabilityItem getToItemCapability() {
+  public InteractionHand getHand() {
+
+===== TakeDamageEvent  (world\entity\eventlistener\TakeDamageEvent.java) =====
+  public abstract class TakeDamageEvent extends AbstractPlayerEvent<ServerPlayerPatch> {
+  protected final DamageSource damageSource;
+  protected final float baseDamage;
+  public DamageSource getDamageSource() {
+  public float getDamage() {
+  public static class Attack extends TakeDamageEvent {
+  protected boolean parried;
+  protected AttackResult.ResultType result;
+  public Attack(ServerPlayerPatch playerpatch, DamageSource damageSource, float baseDamage) {
+  public AttackResult.ResultType getResult() {
+  public void setResult(AttackResult.ResultType result) {
+  public boolean isParried() {
+  public void setParried(boolean parried) {
+  public static class Hurt extends TakeDamageEvent {
+  public Hurt(ServerPlayerPatch playerpatch, DamageSource damageSource, ValueModifier.ResultCalculator calculator, float baseDamage) {
+  public void attachValueModifier(ValueModifier valueModifier) {
+  public static class Damage extends TakeDamageEvent {
+  public Damage(ServerPlayerPatch playerpatch, DamageSource damageSource, float totalDamage) {
+
+===== DealDamageEvent  (world\entity\eventlistener\DealDamageEvent.java) =====
+  public abstract class DealDamageEvent<T extends LivingEvent> extends AbstractPlayerEvent<ServerPlayerPatch> {
+  protected final LivingEntity target;
+  protected final T forgeevent;
+  public DealDamageEvent(ServerPlayerPatch playerpatch, LivingEntity target, EpicFightDamageSource source, T forgeevent, boolean cancelable) {
+  public LivingEntity getTarget() {
+  public EpicFightDamageSource getDamageSource() {
+  public abstract float getAttackDamage();
+  public T getForgeEvent() {
+  public static class Attack extends DealDamageEvent<LivingAttackEvent> {
+  public Attack(ServerPlayerPatch playerpatch, LivingEntity target, EpicFightDamageSource source, LivingAttackEvent forgeevent) {
+  public float getAttackDamage() {
+  public static class Hurt extends DealDamageEvent<LivingHurtEvent> {
+  public Hurt(ServerPlayerPatch playerpatch, LivingEntity target, EpicFightDamageSource source, LivingHurtEvent forgeevent) {
+  public float getAttackDamage() {
+  public static class Damage extends DealDamageEvent<LivingDamageEvent> {
+  public Damage(ServerPlayerPatch playerpatch, LivingEntity target, EpicFightDamageSource source, LivingDamageEvent forgeevent) {
+  public float getAttackDamage() {
+
+===== SkillCastEvent  (world\entity\eventlistener\SkillCastEvent.java) =====
+  public class SkillCastEvent extends AbstractPlayerEvent<PlayerPatch<?>> {
+  public SkillCastEvent(PlayerPatch<?> playerpatch, SkillContainer skillContainer, @Nullable FriendlyByteBuf args) {
+  public SkillContainer getSkillContainer() {
+  public FriendlyByteBuf getArguments() {
+  public boolean isSkillExecutable() {
+  public boolean isStateExecutable() {
+  public void setSkillExecutable(boolean skillExecutable) {
+  public void setStateExecutable(boolean stateExecutable) {
+  public boolean isExecutable() {
+  public boolean shouldReserveKey() {
+
+===== MovementInputEvent  (world\entity\eventlistener\MovementInputEvent.java) =====
+  public class MovementInputEvent extends AbstractPlayerEvent<LocalPlayerPatch> {
+  public MovementInputEvent(LocalPlayerPatch playerPatch, @NotNull Input input) {
+  public MovementInputEvent(LocalPlayerPatch playerPatch, @NotNull PlayerInputState inputState) {
+  public @NotNull Input getMovementInput() {
+  public PlayerInputState getInputState() {
+  public void sneakingTick(boolean isSneaking, float sneakingSpeedMultiplier) {
+
+===== ComboCounterHandleEvent  (world\entity\eventlistener\ComboCounterHandleEvent.java) =====
+  public class ComboCounterHandleEvent extends AbstractPlayerEvent<ServerPlayerPatch> {
+  public ComboCounterHandleEvent(ComboCounterHandleEvent.Causal causal, ServerPlayerPatch playerpatch, AnimationAccessor<? extends StaticAnimation> animation, int prevValue, int nextValue) {
+  public ComboCounterHandleEvent.Causal getCausal() {
+  public AnimationAccessor<? extends StaticAnimation> getAnimation() {
+  public int getPrevValue() {
+  public int getNextValue() {
+  public void setNextValue(int nextValue) {
+  public enum Causal {
+  public interface ComboCounterHandler {

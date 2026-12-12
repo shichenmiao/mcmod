@@ -1,0 +1,41 @@
+# Gradle / Build outputs
+.gradle/
+build/
+out/
+out_selftest/
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# Minecraft runtime & dev tools
+run/
+.mcdev/
+logs/
+backups/
+_backup/
+crash-reports/
+
+# Heavy debug screenshots & animation previews (keep src/main/resources textures!)
+**/docs/shot-*.png
+**/docs/shots/
+**/_tools/evidence/
+**/preview/
+**/tools/icon-preview*.png
+*.blend
+*.gif
+
+# Local logs & temp files
+*.log
+*.log.*
+build-log*.txt
+*.bak
+*.bak-*
+*.tmp
+
+# IDE & OS files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc

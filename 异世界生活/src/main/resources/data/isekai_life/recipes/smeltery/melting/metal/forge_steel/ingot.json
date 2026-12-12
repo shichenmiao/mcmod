@@ -1,0 +1,12 @@
+{
+  "type": "tconstruct:melting",
+  "ingredient": {
+    "item": "isekai_life:forge_steel_ingot"
+  },
+  "result": {
+    "amount": 90,
+    "tag": "forge:molten_forge_steel"
+  },
+  "temperature": 1500,
+  "time": 70
+}

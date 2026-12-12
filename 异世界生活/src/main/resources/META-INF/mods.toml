@@ -1,0 +1,37 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+description='''${mod_description}'''
+
+[[dependencies.${mod_id}]]
+modId="forge"
+    mandatory=true
+    versionRange="${forge_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="minecraft"
+    mandatory=true
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+# 「新生魔艺」不是硬依赖：没装时魔法师职业仍在（只是没有法术书入口，见 glyph 包）。
+# ordering="AFTER" 是必须的——我们注册的自有魔符继承它的 AbstractEffect，父类构造器会读
+# SpellSchools 的静态字段；声明 AFTER 才能保证它先完成类初始化（见 compat.ArsGlyphCompat）。
+[[dependencies.${mod_id}]]
+modId="ars_nouveau"
+    mandatory=false
+    versionRange="[4.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[mixins]]
+config="${mod_id}.mixins.json"

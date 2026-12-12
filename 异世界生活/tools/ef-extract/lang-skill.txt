@@ -1,0 +1,945 @@
+
+=== 1.3.1-WeaponsOfHarmony-Forge-EMF-20.14.4.jar ===
+
+=== autosetting_for_epicfight-7.0 (text fix).jar ===
+
+=== cataclysm_epicfight_stun_compat-1.0.jar ===
+
+=== CombatEvolution-2.3.6-Forge-1.20.1.jar ===
+config.combat_evolution.datapack_hint.events_animation	可添加通用事件，以及动画时间、攻击命中和攻击被格挡事件。
+config.combat_evolution.datapack_condition.epicfight.skill_active	玩家技能已激活
+config.combat_evolution.datapack_advanced.stunAnimations	眩晕动画
+config.combat_evolution.datapack_advanced.guardHitAnimation	格挡受击动画
+config.combat_evolution.datapack_add_guard_animation_category	添加防御动画类别
+config.combat_evolution.datapack_animation_entry	动画 %s
+config.combat_evolution.datapack_animation	动画
+skill.combat_evolution.shield_counter	盾牌反击
+skill.combat_evolution.shield_counter.tooltip	当副手持有盾牌时
+按下 [防御 + 武器技能] 消耗耐力并挥舞盾牌
+如果成功抵挡攻击能够使敌人眩晕，回复自身耐力并获得霸体、抗性提升、力量效果
+config.combat_evolution.datapack_choose_animation	选择并预览动画
+config.combat_evolution.datapack_insert_animation	插入所选动画
+config.combat_evolution.datapack_animation_selected	已选择动画：%s
+config.combat_evolution.datapack_select_animation_first	请先选择一个动画
+config.combat_evolution.datapack_animation_inserted	动画行为已插入 JSON
+config.combat_evolution.datapack_animation_behavior_settings	动画行为
+config.combat_evolution.datapack_counter_animation_settings	反击动画
+config.combat_evolution.datapack_add_animation	添加动画行为
+config.combat_evolution.datapack_behavior_type.animation	动画
+config.combat_evolution.datapack_animation_picker_title	选择并预览动画
+config.combat_evolution.datapack_animation_search_hint	输入动画资源 ID
+config.combat_evolution.datapack_animation_available	匹配动画：%s 个
+config.combat_evolution.datapack_animation_preview	动画预览
+config.combat_evolution.datapack_field.counterAnimation	反击动画资源 ID
+config.combat_evolution.datapack_field.guardAnimation	播放格挡动画
+config.combat_evolution.datapack_field.animationParams_transitionTime	动画过渡时间
+config.combat_evolution.datapack_field.animationParams_playSpeed	动画播放速度
+config.combat_evolution.datapack_field.animation	动画
+config.combat_evolution.datapack_field.skill	技能 ID
+config.combat_evolution.datapack_field.cancelHitAnimation	取消受击动画
+config.combat_evolution.timeline.missing_animation	动画不可用，暂时无法预览；仍可编辑时间事件。
+config.combat_evolution.datapack_help.behavior.animation	播放指定的 Epic Fight 动画，可配置攻击阶段、动画时间事件和命中事件。
+config.combat_evolution.datapack_help.condition.epicfight.skill_active	检查指定技能是否处于激活状态。此条件需要玩家技能上下文，普通生物可能不适用。
+config.combat_evolution.datapack_help.field.animation	当前行为播放的 Epic Fight 动画资源。时间事件使用该动画的时间轴。
+config.combat_evolution.datapack_help.field.counterAnimation	防御行为触发反击时播放的动画。
+config.combat_evolution.datapack_help.field.animationParams_transitionTime	切换到此动画的过渡时间参数，单位为秒。
+config.combat_evolution.datapack_help.field.animationParams_playSpeed	动画播放速度倍率；1 为原速，2 为两倍速。时间事件仍按动画时间定位。
+config.combat_evolution.datapack_help.field.guardAnimation	防御时游荡是否播放防御姿势动画。
+config.combat_evolution.datapack_help.field.skill	需要检查的技能资源标识，例如命名空间:路径；要求支持技能的玩家上下文。
+config.combat_evolution.datapack_help.field.cancelHitAnimation	反击准备时，取消本次防御受击动画，使反击衔接不受该动画影响。
+config.combat_evolution.datapack_help.ui.datapack_advanced.stunAnimations	为不同硬直类型选择对应的 Epic Fight 动画。
+config.combat_evolution.datapack_help.ui.datapack_advanced.guardHitAnimation	配置防御受到攻击时播放的动画。
+config.combat_evolution.datapack_help.ui.datapack_animation_behavior_settings	配置动作动画、播放参数及攻击阶段覆盖。
+config.combat_evolution.datapack_help.ui.datapack_counter_animation_settings	配置反击使用的动画、播放参数及攻击阶段覆盖。
+config.combat_evolution.datapack_help.ui.datapack_animation	选择已注册的 Epic Fight 动画资源，需与当前模型和骨架兼容。
+config.combat_evolution.datapack_animation_all_mods	全部
+config.combat_evolution.datapack_animation_mod_filter_help	按模组 ID 筛选当前关键词匹配的动画；全部显示所有模组的搜索结果。可通过左右箭头查看更多模组。
+
+=== easy_npc-forge-1.20.1-7.20.0.jar ===
+
+=== EF-ExtendedDatapacks-2.5.6-1.20.1-Forge.jar ===
+
+=== efas-0.13.0-beta.1.jar ===
+screen.efas.weapon.choose_animation	选择已启用攻击的工程动画
+screen.efas.weapon.no_animations	请先启用攻击、设置唯一动画 ID 并保存工程，再添加连击动作。
+screen.efas.animation_id	动画 ID
+screen.efas.weapon.no_guard_animations	请保存动画 ID 唯一且关闭攻击、闪避的纯姿态工程。预览循环开关不限。
+skill.efas.studio_dodge	动作工坊闪避
+skill.efas.studio_dodge.tooltip	使用当前 EFAS 数据包配置的前向/后向闪避动作。需要匹配的动画资源；后退输入不会自动反转动作。
+screen.efas.dodge.skill_title	可选闪避技能绑定
+screen.efas.dodge.skill_enabled	导出技能绑定：%s
+screen.efas.dodge.skill_tip	配置需另外装备的 efas:studio_dodge 技能。使用此技能的玩家共用当前生效数据包的前后动作映射。
+screen.efas.dodge.skill_note	导出并重载后，在私人测试世界装备 efas:studio_dodge。高优先级数据包会替换这套共享技能映射。
+screen.efas.dodge.no_animations	请在当前草稿启用闪避，或保存另一个动画 ID 唯一的闪避工程。%s
+button.efas.import_animation	导入动画
+tooltip.efas.import_animation	从已加载模组或资源包导入骨骼动作，也可独立预览参考（Ctrl+I）
+
+=== efm_extended-1.1-guardcompat.jar ===
+
+=== epic-fight-20.14.17-mc1.20.1-forge.jar ===
+attribute.name.generic.max_health.skillbook_tooltip	Increases player's max health
+attribute.name.generic.attack_damage.skillbook_tooltip	Increases player's attack damage
+attribute.name.epicfight.staminar.skillbook_tooltip	Increases player's max stamina
+attribute.name.epicfight.stamina_regen.skillbook_tooltip	Reduces the amount of time taken for stamina to regen
+commands.epicfight.skill.add.success.single	添加技能%s至%s
+commands.epicfight.skill.add.success.multiple	添加技能%s至%s个目标
+commands.epicfight.skill.add.failed	无法添加这个技能（技能已学习）
+commands.epicfight.skill.remove.success.single	已将%s从%s身上移除
+commands.epicfight.skill.remove.success.multiple	已将%s从%s个目标中移除
+commands.epicfight.skill.remove.failed	无法移除这个技能（技能不存在）
+commands.epicfight.skill.clear.success.single	Removed all skills from %s
+commands.epicfight.skill.clear.success.multiple	Removed all skills from %s targets
+commands.epicfight.skill.clear.failed	目标没有技能可以移除
+epicfight.skillNotFound	未知技能：%s
+epicfight.skill_category.dodge	闪避
+epicfight.skill_category.passive	被动
+epicfight.skill_category.guard	防御
+epicfight.skill_slot.dodge	闪避
+epicfight.skill_slot.passive1	被动 1 
+epicfight.skill_slot.passive2	被动 2
+epicfight.skill_slot.passive3	被动 3
+epicfight.skill_slot.guard	防御
+epicfight.skill_slot.identity	属性
+epicfight.skill_slot.mover	行动
+skill.rocket_jump	Slam
+skill.roll	Rolling
+skill.forbidden_strength	Forbidden magic casting
+gamerule.hasFallAnimation	启用落地动画
+gamerule.keepSkills	死后保留技能
+gui.epicfight.skill_edit	技能
+gui.epicfight.filter_animation.on	滤镜动画：开
+gui.epicfight.filter_animation.off	滤镜动画：关
+gui.epicfight.filter_animation.tooltip	在挖掘模式下打开/关闭动画模型
+gui.epicfight.no_skills	你还没有学习任何技能。 你可以通过杀死怪物或打开宝箱获取技能书来学习技能。
+item.epicfight.skillbook	技能书
+key.epicfight.weapon_innate_skill	武器进阶技能
+key.epicfight.skill_gui	打开技能编辑器
+key.epicfight.mover_skill	行动技能
+skill.epicfight.dancing_edge	边缘之舞
+skill.epicfight.dancing_edge.tooltip	用致命的挥舞砍倒敌人！
+skill.epicfight.battojutsu	拔刀技术
+skill.epicfight.battojutsu.tooltip	以令人无法反应的速度拔出你的剑！ 如果在冲刺时施放，你会向前猛砍，斩断路上的敌人。
+skill.epicfight.steel_whirlwind	钢铁旋风
+skill.epicfight.steel_whirlwind.tooltip	向前劈砍并消灭敌人！ 这可以蓄力，增加攻击范围和速度。
+skill.epicfight.the_guillotine	断头斧
+skill.epicfight.the_guillotine.tooltip	用重击处决你的目标。 如果目标的生命值低于 %s，则立刻处决该目标。
+skill.epicfight.heartpiercer	穿心者
+skill.epicfight.heartpiercer.tooltip	将长矛快速刺出三下。
+skill.epicfight.grasping_spire	抓握尖塔
+skill.epicfight.grasping_spire.tooltip	刺入敌人。成功击中敌人后，将进行第二次攻击，根据击中敌人的数量将其击退。
+skill.epicfight.sweeping_edge	横扫之刃
+skill.epicfight.sweeping_edge.tooltip	用强力的斩击劈开附近的敌人。
+skill.epicfight.rushing_tempo	急速节奏
+skill.epicfight.rushing_tempo.tooltip	Slash an extra strike at the end of each basic attack. This skill can be stacked by %s times.
+skill.epicfight.relentless_combo	无情连击
+skill.epicfight.relentless_combo.tooltip	释放毁灭性的连击！
+skill.epicfight.liechtenauer	扎实剑法
+skill.epicfight.liechtenauer.tooltip	Assume a defensive stance for %s seconds. Player can deflect all attacks from in front while attacking. Killing enemies increases defensive stance duration by %s seconds. You cannot sprint while this effect is active.
+skill.epicfight.sharp_stab	尖锐刺击
+skill.epicfight.sharp_stab.tooltip	无视敌人的防御，以快速而精确地刺击来追击。
+skill.epicfight.eviscerate	剔骨
+skill.epicfight.eviscerate.tooltip	野蛮地刺击敌人。 成功击中敌人后将扯出匕首，造成致命伤害。
+skill.epicfight.blade_rush	刀锋舞者
+skill.epicfight.blade_rush.tooltip	斩杀敌人，施加不稳定状态 5 秒。 达到 3 层不稳定就会处决目标。
+skill.epicfight.wrathful_lighting	愤怒闪电
+skill.epicfight.wrathful_lighting.tooltip	召唤闪电来攻击附近的敌人！ 有概率会改变天气。
+skill.epicfight.tsunami	海啸
+skill.epicfight.tsunami.tooltip	汲取潮汐之力，勇往直前！ 下雨或水下时冲刺距离会增加。
+skill.epicfight.everlasting_allegiance	永远的忠诚
+skill.epicfight.everlasting_allegiance.tooltip	召回你投掷出的三叉戟，对路径上的所有敌人造成伤害。
+skill.epicfight.roll	翻滚
+skill.epicfight.roll.tooltip	Roll in the direction a player is moving. Evades all incoming attacks.
+skill.epicfight.step	跨步
+skill.epicfight.step.tooltip	Slide a short distance in the direction a player is moving. Evades all incoming attacks.
+skill.epicfight.guard	防守
+skill.epicfight.guard.tooltip	Right-click to guard against frontal attacks. Continued guarding will consume more stamina.
+skill.epicfight.guard.consume.tooltip	Impact x guard penalty
+skill.epicfight.parrying	招架
+skill.epicfight.parrying.tooltip	Allows a player to time guards accordingly to prevent stamina use. Player is able to guard against ranged attacks.
+skill.epicfight.impact_guard	冲击防御
+skill.epicfight.impact_guard.tooltip	Reduces stamina consumption on guarding. Player can now guard against explosions, fire, magic, and projectiles with %d%% efficiency.
+skill.epicfight.berserker	狂战士
+skill.epicfight.berserker.tooltip	Gain %s%% additional attack damage and %s%% additional attack speed for each 1%% of missing health.
+
+Additional attack speed can't exceed over 5.0
+skill.epicfight.stamina_pillager	耐力掠夺者
+skill.epicfight.stamina_pillager.tooltip	杀死目标时恢复 %s%% 消耗的体力。
+skill.epicfight.swordmaster	剑圣
+skill.epicfight.swordmaster.tooltip	Gain %s%% additional attack speed.
+skill.epicfight.technician	技巧大师
+skill.epicfight.technician.tooltip	Regain stamina when dodging right before an enemy attack hits a player.
+skill.epicfight.hypervitality	超强活力
+skill.epicfight.hypervitality.tooltip	Uses stamina instead of weapon charge when it's not full.
+skill.epicfight.hypervitality.consume.tooltip	20% of weapon charge
+skill.epicfight.forbidden_strength	禁忌之力
+skill.epicfight.forbidden_strength.tooltip	Consumes health instead of stamina when it's insufficient.
+skill.epicfight.forbidden_strength.consume.tooltip	Stamina requirement
+skill.epicfight.endurance	耐力
+skill.epicfight.endurance.tooltip	Grants stun resistance as an amount of stamina consumed for %s seconds if a player is hit while preparing an attack.
+skill.epicfight.emergency_escape	紧急逃生
+skill.epicfight.emergency_escape.tooltip	Allows a player dodging when out of stamina.
+
+Allows a player canceling attack motions and dodge. (passive)
+skill.epicfight.death_harvest	死亡收割
+skill.epicfight.death_harvest.tooltip	Regain innate weapon charge when killing an enemy with an innate weapon skill.
+skill.epicfight.meteor_slam	流星猛击
+skill.epicfight.meteor_slam.tooltip	§oApocalypse descended from the sky.§r
+
+Crash into the ground with a powerful slam. Height increases damage done and stamina consumed. Take damage if fall damage exceeds stamina limit.
+skill.epicfight.meteor_slam.consume.tooltip	Fall damage
+skill.epicfight.revelation	天启
+skill.epicfight.revelation.tooltip	§oEye of Hawk catching the weakpoints of the enemies§r
+
+Blocking, Parrying, and Dodging gives stacks of Revelation. Reaching the indicated amount of stacks will allow a player to unleash a stunning counter attack.
+skill.epicfight.demolition_leap	毁坏跳跃
+skill.epicfight.demolition_leap.tooltip	聚集能量将自己发射到目标方向，减少 50% 的摔落伤害。
+skill.epicfight.phantom_ascent	幻影跳跃
+skill.epicfight.phantom_ascent.tooltip	Allows a player to jump %d times more in the air.
+skill.epicfight.passive.category	Passive
+skill.epicfight.dodge.category	Dodge
+skill.epicfight.guard.category	Guard
+skill.epicfight.identity.category	Identity
+skill.epicfight.mover.category	Mobility
+epicfight.tip.skill_books	Skills are found in dungeon books or sporadically drop from hostile mobs, categorized into Dodge, Guard, Mobility, Revelation, and Passive.
+datapack_edit.import_animation	Import Animation
+datapack_edit.import_animation.place_tooltip	Drag & drop the animation files you want to import here.
+datapack_edit.import_animation.type	Type
+datapack_edit.import_animation.type.tooltip	Defines a type of an animation
+datapack_edit.import_animation.convert_time	Transition
+datapack_edit.import_animation.convert_time.tooltip	Defines a transition time of an animation.
+datapack_edit.import_animation.phases	Phases
+datapack_edit.import_animation.phases.tooltip	Defines attack phases of an animation
+datapack_edit.import_animation.repeat	Repeat
+datapack_edit.import_animation.repeat.tooltip	Defines if an animation should be played repeatedly
+datapack_edit.import_animation.antic	Anticipation
+datapack_edit.import_animation.antic.tooltip	Defines anticipation time.
+
+0 ~ anticipation: an entity can rotate but can't move
+datapack_edit.import_animation.pre_delay	Pre-Delay
+datapack_edit.import_animation.pre_delay.tooltip	Defines pre-delay time.
+
+anticipation ~ pre-delay: an entity can't rotate and can't move
+datapack_edit.import_animation.contact	Contact
+datapack_edit.import_animation.contact.tooltip	Defines contact time.
+
+pre-delay ~ contact: an entity can't rotate and can't move. Hurts all colliding entities
+datapack_edit.import_animation.recovery	Recovery
+datapack_edit.import_animation.recovery.tooltip	Defines recovery time.
+
+contact ~ recovery: an entity can't rotate and can't move
+
+recovery ~ EoA: an entity can move canceling this animation
+datapack_edit.import_animation.hand	Hand
+datapack_edit.import_animation.hand.tooltip	Defines a hand to get an item in a current phase
+datapack_edit.import_animation.collider	Collider
+datapack_edit.import_animation.collider.tooltip	Defines a collider of an animation. If you define no collider here, it will get collider from item capability.
+(optional)
+datapack_edit.import_animation.joint	Collider Joint
+datapack_edit.import_animation.joint.tooltip	Defines a parent joint of collider
+datapack_edit.import_animation.preview	Preview
+datapack_edit.import_animation.client_data	Advanced
+datapack_edit.import_animation.client_data.tooltip	Defines advanced settings used in client (optional)
+datapack_edit.import_animation.client_data.layer_type	Layer Type
+datapack_edit.import_animation.client_data.layer_type.tooltip	Defines a layer type
+
+Base: Consists a base pose and always visible.
+
+Composite: Visibilities are affected by the priority and join mask.
+
+Multilayer: Split an animation into base and composite layers which are played at the same time.
+datapack_edit.import_animation.client_data.priority	Layer Priority
+datapack_edit.import_animation.client_data.priority.tooltip	Defines a priority of an animation.
+Composite layers with lower priority than a base layer priority will be ignored.
+datapack_edit.import_animation.client_data.mask	Joint Masks
+datapack_edit.import_animation.client_data.mask.tooltip	Defines a joint mask set that decides visibilities for each joint
+datapack_edit.import_animation.client_data.base_layer	Base Layer
+datapack_edit.import_animation.client_data.composite_layer	Composite Layer
+datapack_edit.import_animation.client_data.start_time	Start Time
+datapack_edit.import_animation.client_data.start_time.tooltip	Defines an starting time of a trail effect in an animation time
+datapack_edit.import_animation.client_data.end_time	End Time
+datapack_edit.import_animation.client_data.end_time.tooltip	Defines an end time of a trail effect in an animation time
+datapack_edit.import_animation.client_data.joint	Joint
+datapack_edit.import_animation.client_data.joint.tooltip	Defines a parent joint of a trail effect
+datapack_edit.weapon_type.innate_skill	Innate Skill
+datapack_edit.weapon_type.innate_skill.tooltip	Defines innate skills of a weapon
+datapack_edit.weapon_type.living_animations	Living Animations
+datapack_edit.weapon_type.living_animations.tooltip	Defines living animations overrided by a weapon
+datapack_edit.weapon_type.living_animations.modifiers	Modifiers
+datapack_edit.weapon_type.living_animations.modifiers.tooltip	Defines overrided animations when holding a weapon
+datapack_edit.mob_patch.stun_animations	Stun Animations
+datapack_edit.mob_patch.stun_animations.tooltip	Defines stun animations of an entity
+(mandatory)
+datapack_edit.mob_patch.humanoid_weapon_motions.living_animations	Living Animations
+datapack_edit.mob_patch.humanoid_weapon_motions.living_animations.tooltip	Defines living animations based on weapon categories and its style
+datapack_edit.mob_patch.combat_behavior.animation	Animation
+datapack_edit.mob_patch.combat_behavior.animation.tooltip	Defines an attack animation
+
+=== epic-fight-invincible-lib-20.14.8.2-mc1.20.1-forge.jar ===
+
+=== EpicFight Nightfall-3.4.2-all.jar ===
+skill.efn.ruinsgreatsword.tooltip	§7§o§l抗争 
+skill.efn.ruinsgreatsword.tooltip1	按
+skill.efn.ruinsgreatsword.tooltip2	用尽全力向上挥击，成功与敌人攻击相撞时能抵消攻击并借势使出强力连击
+skill.efn.ruinsgreatsword.tooltip3	蛮勇——同时按住鼠标右键与左键进行蓄力
+skill.efn.ruinsgreatsword.tooltip4	蓄力攻击打出的一瞬间，能以蛮力抵消伤害
+skill.efn.meenlance.tooltip	§c§o§l余火 
+skill.efn.meenlance.tooltip1	满能量时——同时按住鼠标右键与左键进行蓄力
+skill.efn.meenlance.tooltip2	用力挥动长枪，卷起狂风引燃残存的余火并顺势使出横扫或突刺，火焰燃至最盛时能够席卷全身，强化攻击力
+skill.efn.meenlance.tooltip3	火焰风暴——“黄昏之火”效果期间，使用技能
+skill.efn.meenlance.tooltip4	能进一步催发长枪的力量，伴随着挥舞，将枪中的火焰与风暴一口气全部释放
+skill.efn.aetherialdusk.tooltip	§o§l处刑 
+skill.efn.aetherialdusk.tooltip1	按
+skill.efn.aetherialdusk.tooltip2	短按技能轻盈挑起敌人，长按技能则追加打出终结一击
+skill.efn.aetherialdusk.tooltip3	预感
+skill.efn.aetherialdusk.tooltip4	在敌人命中前的瞬间闪避时，能够迅速跳开并趁机伤害敌人
+skill.efn.pioneer.tooltip	§o§l溃防连击 
+skill.efn.pioneer.tooltip1	按
+skill.efn.pioneer.tooltip2	先以快速的斩击抢得先机，然后用剑柄打破对手的防御
+skill.efn.bloodlust.tooltip	§c§o§l血癫狂 
+skill.efn.bloodlust.tooltip1	按
+skill.efn.bloodlust.tooltip2	以鲜血唤醒刀刃，每次斩击都将附有血的力量，维持此状态时会持续流失生命，再次使用技能以结束状态
+skill.efn.yamato.tooltip	§b§l阎魔刀 
+skill.efn.yamato.tooltip1	§o§l基础风格: 
+skill.efn.yamato.tooltip2	三连斩·AAA §f||§r 乱斩·AA-AAA §f||§r 次元斩·长按A §f||§r 射空斩·S §f||§r 射空斩-升·前进S
+skill.efn.yamato.tooltip3	空中: 御空刀舞·AAA §f||§r 破盔·S
+skill.efn.yamato.tooltip4	§o§l天使风格: 
+skill.efn.yamato.tooltip5	疾走居合·A §f||§r 耀斑·S §f||§r 太阳耀斑·长按S
+skill.efn.yamato.tooltip6	空中: 月轮刀·A §f||§r 月轮刀-极·长按A §f||§r 空刃·S
+skill.efn.yamato.tooltip7	§o§l恶魔风格: 
+skill.efn.yamato.tooltip8	崩离斩·AAA §f||§r 火山·S §f||§r 红莲·长按S
+skill.efn.yamato.tooltip9	空中: 杀人蜂·A §f||§r 断狱斩·S §f||§r 炼狱坠·SS
+skill.efn.yamato.tooltip10	疾走居合期间: 太阳耀斑·跳跃 §f||§r 耀斑·前进 §f||§r 火山·后退 §f||§r 次元斩·长按A §f||§r 崩离斩·恶魔
+skill.efn.yamato.tooltip11	幻影剑: 
+skill.efn.yamato.tooltip12	天使幻影剑·瞬移至目标 §f||§r 恶魔幻影剑·拉扯目标到面前 §f||§r §r急袭·前进(一层能量) §f||§r §r暴雨·后退(一层能量) §f||§r §r无门阵/五月雨(需附魔)·下蹲(五层/三层能量)
+skill.efn.yamato.tooltip13	魔影分身(下蹲时按可召唤至目标身后): 
+skill.efn.yamato.tooltip14	次元斩:绝: 
+skill.efn.murasama.tooltip	§c§o§l罗德里格斯-新阴流
+skill.efn.murasama.tooltip1	
+skill.efn.murasama.tooltip2	袈裟·X §f||§r 风扫·XX §f||§r 瞬蹴·XXX §f||§r 追影·XXXX §f||§r 空中: 空裂-壹·X §f||§r 空裂-贰·XX
+skill.efn.murasama.tooltip3	居合·Y §f||§r 逆袈裟·XY §f||§r 弧光斩·XXY §f||§r 朔风·XXXY §f||§r 空中: 雪崩斩·Y
+skill.efn.murasama.tooltip4	斩钢闪·长按Y §f||§r 升龙跃·X-长按Y §f||§r 刃岚·XX-长按Y §f||§r 疾风波·XXX-长按Y
+skill.efn.murasama.tooltip5	奔袭·双击前进冲刺: Y §f||§r 碎颚 后退-前进: Y
+skill.efn.murasama.tooltip6	纳刀
+skill.efn.murasama.tooltip7	烈风突·纳刀冲刺: X §f||§r 烈风闪·纳刀冲刺: Y §f||§r 断钢·纳刀潜行Y
+skill.efn.murasama.tooltip8	额外: 反击·招架: 前进Y §f||§r 居合迅·后退Y §f||§r 斩钢闪-穿·前进-长按Y
+skill.efn.murasama.tooltip9	嘲讽
+skill.efn.exsiliumgladius.tooltip	§l放逐之刃
+skill.efn.exsiliumgladius.tooltip1	按
+skill.efn.exsiliumgladius.tooltip2	每次攻击后都可多次派生不同技能，尝试各种组合
+skill.efn.kusabimaru.tooltip	苇名流
+skill.efn.kusabimaru.tooltip1	按
+skill.efn.kusabimaru.tooltip2	地面: 龙闪
+skill.efn.kusabimaru.tooltip3	空中: 樱舞
+skill.efn.kusabimaru.tooltip4	冲刺: 忍者突刺
+skill.efn.kusabimaru.tooltip5	下蹲: 一文字二连
+skill.efn.kusabimaru.tooltip6	下蹲 & 摁下夜幕武技键 & 学习过不死斩技能书: §4武神将技艺之巅峰·叁式零极意
+skill.efn.thornwheel.tooltip	基萨的刺轮
+skill.efn.thornwheel.tooltip1	按
+skill.efn.thornwheel.tooltip2	启动刺轮向前突进;可长按持续攻击
+skill.efn.thornwheel.tooltip3	刺轮的普通攻击会为目标叠加出血值, 层数足够时可使用刺轮突进引爆造成高额伤害
+skill.efn.scythe_skill.longPress	(长按)
+skill.efn.scythe_skill.tooltip	§c§o§l血腥收割
+skill.efn.scythe_skill.tooltip1	§6核心机制§r
+skill.efn.scythe_skill.tooltip2	§7┌ §f普攻§r：第1/3/5段命中为目标叠加§c血疫§r(20秒)
+skill.efn.scythe_skill.tooltip3	§7├ 如果目标免疫§c血疫§r时改为为自身叠加§d鲜血祝福§r，作为消耗替代
+skill.efn.scythe_skill.tooltip4	§7├ §f冲刺攻击§r：命中则吸收1层§c血疫§r，叠加§b伤害减免§r(15秒)，最多叠加4层
+skill.efn.scythe_skill.tooltip5	§7├ §f跳跃攻击§r：命中则吸收1层§c血疫§r，叠加§e攻速提升§r(15秒)，最多叠加3层
+skill.efn.scythe_skill.tooltip6	§7├ §f战技·收割§r：释放三次回旋攻击，对§c血疫§r目标造成伤害提升，每次命中吸收1层§c血疫§r
+skill.efn.scythe_skill.tooltip7	§7│ 将其转换为能量并获得霸体、叠加§a攻击提升§r(15秒)，最多叠加6层
+skill.efn.scythe_skill.tooltip8	§7├ §f技能能量§r：攻击积攒能量，§6充能完毕后，防御期间可释放强化战技§r：
+skill.efn.scythe_skill.tooltip9	§7│ §f战技·赤色末路§r：进行大范围的斩击、清空目标§c血疫§r并根据层数提升伤害、回复生命值
+skill.efn.scythe_skill.tooltip10	§7└ §f收刀状态§r：闪避耐力消耗降低、移速提升、能够消耗能量回复损失的生命值
+skill.efn.scythe_skill.tooltip11	收刀: 
+skill.efn.scythe_skill.tooltip12	当武器有横扫之刃III且持有§a攻击提升§r效果时，附带额外斩击;当持有§a赤月-魔化§r附魔且满能量时，获得常驻额外斩击强化
+skill.efn.beastclaw.tooltip	§o§l狂野爪 
+skill.efn.beastclaw.tooltip1	按
+skill.efn.beastclaw.tooltip2	向前方狂野嘶吼，唤起体内的野兽之血，狂野之力能够减少耐力消耗增强攻击力
+skill.efn.shortsword.tooltip	§o§l重演 
+skill.efn.shortsword.tooltip1	按
+skill.efn.shortsword.tooltip2	激活时序之力，使得下一次击额外附带3.5前最后一次攻击的伤害
+skill.efn.crescentmoon.tooltip	融魂
+skill.efn.crescentmoon.tooltip1	按
+skill.efn.crescentmoon.tooltip2	展开领域: 范围内持续获得霸体，并且每次遭受攻击恢复生命值
+skill.efn.crescentmoon.tooltip3	按
+skill.efn.crescentmoon.tooltip4	消耗耐力发动带有格挡判定的突击，判定成功后按攻击可派生霸体横扫
+skill.efn.crescentmoon.tooltip5	被动: 
+skill.efn.crescentmoon.tooltip6	攻击命中时对目标造成5%的额外真实伤害，可叠加10层
+skill.efn.crescentmoon.tooltip7	受击目标速度减缓，攻击力削弱且其攻击有25%概率不造成伤害;
+skill.efn.broadblade.tooltip	破锋
+skill.efn.broadblade.tooltip1	卫国: 招架攻击后按
+skill.efn.broadblade.tooltip2	发动反击
+skill.efn.broadblade.tooltip3	铁骨: 攻击前摇霸体
+skill.efn.broadblade.tooltip4	决意：攻击只命中一个目标时，伤害提升至1.5倍
+skill.efn.broadblade.tooltip5	破军: 命中目标数量大于2时，对命中目标附加其当前生命值百分之二的额外伤害
+skill.efn.broadblade.tooltip6	浴血: 造成击杀后获得速度加成并持续恢复生命
+skill.efn.broadblade.tooltip7	死战: 受到致命伤后进入15秒的战斗续行，期间大幅提升移速和伤害;战斗续行结束后死亡
+skill.efn.broadblade.tooltip8	英魂: 武器击杀大于100后免疫黑暗/失明/缓慢/挖掘疲劳效果;每10s随机获得/抗性提升/霸体/生命恢复/力量/效果其中两种
+skill.efn.broadblade.tooltip9	革命: 攻击时有百分之30的几率无视闪避防御，触发时额外对目标给予当前生命值百分之五的额外伤害
+skill.efn.broadblade.tooltip10	处决：当目标生命值只剩20%时，摁下特殊技能2键触发处决（手撕鬼子）
+skill.efn.broadblade.tooltip11	[§c已锁定§r]：需要附魔书——革命: 攻击时有百分之30的几率无视闪避防御，触发时额外对目标给予当前生命值百分之五的额外伤害
+epicfight.skill_slot.efn_arts	夜幕武技
+epicfight.skill_slot.efn_sekiro	只狼流派技能
+epicfight.skill_slot.judgmentcut_end	次元斩绝
+epicfight.skill_slot.efn_zansetsu	斩切模式
+skill.efn.efn_dodge	§o§l『类魂闪避』
+skill.efn.efn_dodge.tooltip	§o§l『类魂闪避』
+-更优质的远距离闪避
+skill.efn.efn_step	§o§l『类魂跨步』
+skill.efn.efn_step.tooltip	§o§l『类魂跨步』
+-更流畅的短距离闪避
+skill.efn.yamato_step	§o§l§b瞬身
+skill.efn.yamato_step.tooltip	§o§l§b瞬身
+-§o§l§b Too Slow.
+skill.efn.parry_master	§l『招 架 大 师』
+skill.efn.parry_master.tooltip	§l-每次招架后增加技能充能
+-§l攻击时%d%%§l概率无视目标的防御，每次成功招架后都会提升无视防御的概率
+-§l当使用太刀或打刀时，可额外施展一文字斩击.
+skill.efn.indestructible	§o§c『坚不可摧』
+skill.efn.indestructible.tooltip	§l真正的动作优化:
+- §l无硬直 
+- §l无耐力消耗 
+- §l任何时刻都可使用闪避取消动作. 
+- SLAY ALL!
+skill.efn.precise_parry	§l『精 准 招 架』
+skill.efn.precise_parry.tooltip	§l招架中的招架：
+-§l更精确的招架；§l更凶猛的反击. 
+-在最合适的时机触发招架后，获得大量增益效果并强化0.7s内的下一次攻击.
+skill.efn.judgementcutend	§l『次元斩绝』
+skill.efn.judgementcutend.tooltip	§l SLAY ALL 
+ 按[%s]使用；冷却%.1f秒
+skill.efn.zansetsu	『斬切模式』
+skill.efn.zansetsu.tooltip	高山不会归还所得的一切...
+
+◆ 发动条件
+ 持有'高频村雨'时，按住[%s]键消耗技能充能，进入【斩切模式】
+
+◆ 模式机制
+ 持续时间：%.1f秒 × '高频村雨'当前武器充能层数
+ 基础操作：左右移动鼠标切换斩击方向
+  · 单点左键 - 释放一次斩击
+  · 长按左键 - 释放来回斩击
+- 进阶操作：按住[%s]切换输入模式
+ 此模式下可八向划动鼠标直接释放斩击
+
+◆ 终结技
+ 当斩击命中一定次数或目标生命值低于一定比例时
+按下鼠标右键释放【斩夺】
+
+※ 此技能为'高频村雨'专用，其它武器无法使用
+skill.efn.stomp	§l『重力践踏』
+skill.efn.stomp.tooltip	按[%s]消耗%.1f耐力进行大范围踩踏杀伤；冷却%.1f秒 
+-§l对“恼鬼”实体特攻
+skill.efn.execution	§l『猎魂』
+skill.efn.execution.tooltip	按[%s]向前方发动强袭；冷却%.1f秒 
+-『猎魂』冷却期间可通过造成击杀减少%.1f秒冷却时间 
+-『猎魂』直接击杀目标则减少%.1f秒冷却时间，增加%d层技能充能 
+-『猎魂』命中破防目标则伤害提升至%d倍，冲击提升至%d倍，同时减少%.1f秒冷却时间，增加%d层技能充能 
+-『猎魂』直接击杀目标或命中破防目标都会获得大量增益效果
+skill.efn.efn_parry	§l『招架』
+skill.efn.efn_parry.tooltip	更好的招架
+skill.efn.murasama_parry	§l『招架-高频村雨』
+skill.efn.murasama_parry.tooltip	更好的招架-高频村雨
+skill.efn.mortal_blade	§l『不死斩-拜泪』
+skill.efn.mortal_blade.tooltip	按 [%s] 消耗 %.1f 点耐力使用不死斩, 冷却%.1f秒, 技能消耗 %d 层
+-令黑红色瘴气由不死斩渗出，可以长射程利刃横扫敌人;
+拔刀挥斩不可出鞘之刀，乃龙胤神子的侍从方可驾驭的招式
+tooltip.efn.yamato.skill_progress_title	次元斩-绝技能进度：%d击杀
+tooltip.efn.yamato.skill_reward_disabled	技能奖励功能已禁用
+tooltip.efn.yamato.skill_reward_unavailable	技能奖励暂不可用
+skill_tree.efn.efn_skills	夜幕
+skill.efn.judgementcutend.unlock_tip	通过技能书学习后解锁
+skill.epicfight.efn_arts.category	夜幕武技
+skill.epicfight.efn_sekiro.category	只狼流派技能
+skill.epicfight.efn_zansetsu.category	斩切模式
+skill.epicfight.judgmentcut_end.category	次元斩绝
+efn.configgui.animation	动画设置
+efn.config.category.animation	动画设置
+efn.config.animation_blacklist	动画黑名单
+efn.config.animation_blacklist.desc	不会播放阎魔刀眩晕动画的实体（格式：modid:实体id）
+示例：["minecraft:wither", "minecraft:ender_dragon"]
+efn.config.animation_whitelist	动画白名单
+efn.config.animation_whitelist.desc	可以播放阎魔刀眩晕动画的实体（格式：modid:实体id）
+示例：["minecraft:player", "minecraft:zombie", "minecraft:skeleton"]
+efn.config.enable_judgementcut_end_camera_animations	启用相机动画
+efn.config.enable_judgementcut_end_camera_animations.desc	启用/禁用在次元斩绝时播放运镜动画
+
+=== EpicFight x Curios Compat [Forge] 4.0.jar ===
+
+=== EpicFight-AnnoyingVillagers-1.20.1-1.5.2.jar ===
+epicfight.skill_slot.kick	踢
+epicfight.skill_slot.stun_escape	眩晕逃脱
+skill.epicfight.kick.category	被动的
+skill.epicfight.stun_escape.category	被动的
+skill.epicfight_annoyingvillagers.kick	Kick
+skill.epicfight_annoyingvillagers.stun_escape	Stun Escape
+skill.epicfight_annoyingvillagers.kick.tooltip	Kick enemies and drain their stamina.
+skill.epicfight_annoyingvillagers.stun_escape.tooltip	Press Kick while stunned or guard break to roll backward, or hold A/D + Kick to wake up left/right to avoid being executed. Grants Slowness II, Weakness II and Mining Fatigue II for 3s.
+skill.epicfight_annoyingvillagers.bedrock_weapon	§7坚不可摧的守卫§r
+skill.epicfight_annoyingvillagers.demoniac_voltage_reaver	§5蛇刃§r
+skill.epicfight_annoyingvillagers.ender_aegis	§5激波§r
+skill.epicfight_annoyingvillagers.ender_glaive	§5末影爆炸§r
+skill.epicfight_annoyingvillagers.ender_slayer_scythe	§5龙之指挥部§r
+skill.epicfight_annoyingvillagers.great_sword	§7坚不可摧的护盾§r
+skill.epicfight_annoyingvillagers.legendary_sword	§6觉醒打击§r
+skill.epicfight_annoyingvillagers.obsidian_sledgehammer	§5流星斩§r
+skill.epicfight_annoyingvillagers.obsidian_weapon	§7黑曜石墙§r
+skill.epicfight_annoyingvillagers.shadow_obsidian_pillar	§7暗影黑曜石条纹召唤§r
+skill.epicfight_annoyingvillagers.shadow_obsidian_pillar_sword	§7暗影黑曜石条纹戒指召唤§r
+skill.epicfight_annoyingvillagers.shadow_obsidian_sword	§7暗影黑曜石猛击§r
+skill.epicfight_annoyingvillagers.shadow_obsidian_sword_dual	§7暗影黑曜石戒指召唤§r
+skill.epicfight_annoyingvillagers.woopie_the_sword	§6Woopie旋转§r
+skill.epicfight_annoyingvillagers.crafting_table	别再摇晃我了，让我做手工吧
+skill.epicfight_annoyingvillagers.wooden_door	把我送回你家
+skill.epicfight_annoyingvillagers.trapdoor	这不是一扇真正的门
+skill.epicfight_annoyingvillagers.ladder	请将我刻在墙上，而不是脸上。
+skill.epicfight_annoyingvillagers.trident_festival	§b三叉戟节§r
+skill.epicfight_annoyingvillagers.black_fire_sword	黑火
+skill.epicfight_annoyingvillagers.blue_flame_sword	蓝色火焰
+skill.epicfight_annoyingvillagers.clow_sword	拉比斯解放
+skill.epicfight_annoyingvillagers.cleaver	克利弗
+skill.epicfight_annoyingvillagers.diamond_attractor_sword	磁力
+skill.epicfight_annoyingvillagers.diamond_blaster_sword	磁斥力
+skill.epicfight_annoyingvillagers.hacker_sword	超频猛击
+skill.epicfight_annoyingvillagers.diamond_sabre	刺四倍
+skill.epicfight_annoyingvillagers.diamond_warblade	剑气
+skill.epicfight_annoyingvillagers.diamond_laevateinn	花朵纷飞
+skill.epicfight_annoyingvillagers.hook_sword	解除武装钩
+skill.epicfight_annoyingvillagers.dual_hook_sword	解除武装钩
+skill.epicfight_annoyingvillagers.flanker_hook_sword	香蕉缴械钩
+skill.epicfight_annoyingvillagers.dnax_hook_sword	强制服从
+skill.epicfight_annoyingvillagers.dual_dnax_hook_sword	强制服从
+skill.epicfight_annoyingvillagers.longsword	坠落的阴影
+skill.epicfight_annoyingvillagers.chipped_longsword	废墟救赎
+skill.epicfight_annoyingvillagers.helicopter	直升机旋风
+skill.epicfight_annoyingvillagers.thunder_diamond_blade	雷霆横扫刃
+skill.epicfight_annoyingvillagers.dual_thunder_diamond_blade	雷霆舞刃
+skill.epicfight_annoyingvillagers.earth_axe	地球分裂器
+skill.epicfight_annoyingvillagers.red_axe	红色斧头撞击
+skill.epicfight_annoyingvillagers.dual_axe_spin	双斧旋风
+skill.epicfight_annoyingvillagers.greataxe	大满贯
+skill.epicfight_annoyingvillagers.battle_axe	战斗猛击
+skill.epicfight_annoyingvillagers.giant_axe	巨型大满贯
+skill.epicfight_annoyingvillagers.killer_axe	杀手级屠夫
+skill.epicfight_annoyingvillagers.halberd	地震影响
+skill.epicfight_annoyingvillagers.knife	小偷的偷窃
+skill.epicfight_annoyingvillagers.dual_knife	旋风
+skill.epicfight_annoyingvillagers.claw	空中爪击
+skill.epicfight_annoyingvillagers.arm_blade	天幕漩涡
+skill.epicfight_annoyingvillagers.moon_blade	月球旋风
+skill.epicfight_annoyingvillagers.sword	觉醒扫刃
+skill.epicfight_annoyingvillagers.dual_sword	觉醒边缘的舞蹈
+skill.epicfight_annoyingvillagers.falchion	魅影之舞
+skill.epicfight_annoyingvillagers.dual_falchion	双子幻影舞
+skill.epicfight_annoyingvillagers.guandao	新月台阶
+skill.epicfight_annoyingvillagers.blackscratcher	除尘器 Rend
+skill.epicfight_annoyingvillagers.bedrock_weapon.tooltip	进入自动招架（15 秒），完全格挡所有伤害，每次格挡恢复 2 点生命值。§r
+skill.epicfight_annoyingvillagers.demoniac_voltage_reaver.tooltip	攻击附近的实体，并在命中时§7消耗耐力§r§8。§r
+
+§5蛇刃防御§r§8（固有防御）§r
+§8格挡所有受到的伤害并对附近的实体造成伤害。§r
+
+§7用蛇刃攻击敌人会为你的固有技能充能。§r
+skill.epicfight_annoyingvillagers.ender_aegis.tooltip	格挡伤害会为你的固有技能充能。
+
+§5固有技能§r
+§8消耗能量，在固有技能动画期间进入§5第二形态§r§8。释放一道§7冲击波§r§8，§r§6击倒§r§8路径上的实体，并在动画期间格挡来自正面的攻击。§r
+skill.epicfight_annoyingvillagers.ender_glaive.tooltip	发射一道§5紫色爆炸冲击波§r§8，§r§6击倒§r§8被击中的敌人并将你向前推进。§r
+特殊固有技能（§7特殊攻击§r§8 + §7固有技能§r§8）发射一道§5紫色爆炸冲击波§r§8并将你向后拉。§r
+
+§7爆炸击中敌人会为你的固有技能充能。§r
+skill.epicfight_annoyingvillagers.ender_slayer_scythe.tooltip	进入第二形态（20秒）
+
+§5普通攻击§r
+§8命令巨龙发射§r§7闪电§r§8，造成§6中等伤害，锁定目标移动并消耗耐力§r
+
+§5右键点击§r
+§8命令巨龙发射§r§7流星§r§8，造成§6高额伤害§r。
+
+§5特殊攻击§r
+§8召唤巨龙降落并§r§6骑乘§r§8你。§r
+
+§7成功闪避会充能你的固有技能并延长持续时间。§r
+skill.epicfight_annoyingvillagers.great_sword.tooltip	召唤盾牌并自动格挡（8秒）
+§7完全格挡所有伤害§r§8，并且§r§7延长持续时间§r§8每次格挡。§r
+skill.epicfight_annoyingvillagers.legendary_sword.tooltip	以全力觉醒打击猛砸而下，冲击时触发§7地震§r§8，§r§6击倒§r§8所有被冲击波波及的敌人。§r
+
+§6特殊固有§r§8（特殊攻击 + 固有）§r
+§7传送§r§8至你最后击中的目标，然后以全力觉醒打击猛砸而下，冲击时触发§7地震§r§8，§r§6击倒§r§8所有被冲击波波及的敌人。§r
+
+§6三叉戟风格§r§8§r
+§8副手装备§b蓝魔§r§8三叉戟时，可通过特殊攻击 + 固有施放§r§7电场§r§8；使用特殊攻击会投掷三叉戟。§r
+skill.epicfight_annoyingvillagers.obsidian_sledgehammer.tooltip	释放一次强力的砸地攻击，将敌人压入地面。
+
+§5特殊固有§r§8（特殊攻击 + 固有）会释放一个§r§7重力环§r§8，将附近所有敌人压入地面。
+skill.epicfight_annoyingvillagers.obsidian_weapon.tooltip	召唤§7黑曜石墙§r§8.§r
+
+§7特殊固有§r§8（特殊攻击+固有）召唤§7黑曜石十字架§r
+skill.epicfight_annoyingvillagers.shadow_obsidian_pillar.tooltip	召唤§7暗影黑曜石条纹§r§8.§r
+
+§7特殊固有能力§r§8（特殊攻击+固有能力）召唤§7黑曜石墙§r
+skill.epicfight_annoyingvillagers.shadow_obsidian_pillar_sword.tooltip	召唤一个§7暗影黑曜石条纹§r§8和一个§7暗影黑曜石环§r§8.§r
+
+§7特殊固有§r§8（特殊攻击+固有）召唤一个§7黑曜石墙§r
+skill.epicfight_annoyingvillagers.shadow_obsidian_sword.tooltip	执行§7暗影黑曜石猛击§r§8.§r
+skill.epicfight_annoyingvillagers.shadow_obsidian_sword_dual.tooltip	召唤一枚§7暗影黑曜石戒指§r§8.§r
+skill.epicfight_annoyingvillagers.woopie_the_sword.tooltip	发射风球，将附近的敌人击飞到空中。
+§7 用风球击中敌人会为你的能力充能。§r
+
+§6 特殊能力§r§8 （特殊攻击 + 能力）
+驾驭风向前冲刺很远的距离，对沿途的敌人造成伤害。
+§r§7 冲刺期间的任何一次命中都会立即为你的能力充能。§r
+skill.epicfight_annoyingvillagers.crafting_table.tooltip	把工作台猛砸敌人的脸
+skill.epicfight_annoyingvillagers.wooden_door.tooltip	把木门猛地砸在敌人脸上。
+skill.epicfight_annoyingvillagers.trapdoor.tooltip	把活板门砸向敌人的脸。
+skill.epicfight_annoyingvillagers.ladder.tooltip	把梯子猛砸敌人的脸
+skill.epicfight_annoyingvillagers.trident_festival.tooltip	此武器有两种攻击方式，按下§7特殊攻击§r§8即可切换。§r
+
+§b近战方式§r
+§8在使用者周围以及任何投掷到地面的三叉戟上释放§7电场§r§8。§b远程方式§r§8。被击中的目标会被§7带电§r§8。
+
+§b远程方式§r
+§8命令附近所有被击中的地面目标会被§7带电§r§8。
+
+§b三叉戟盛宴§r
+§8在使用者周围释放§7电场§r§8，然后命令附近所有被击中的三叉戟攻击附近的敌人，并在每个三叉戟上召唤§7闪电§r§8和§7爆炸§r§8。
+
+§7奔跑时自动格挡来自前方的飞行道具。§r
+skill.epicfight_annoyingvillagers.black_fire_sword.tooltip	向目标发射§7黑色火焰§r§8。§r
+§7特殊攻击§r§8以黑色火焰点燃刀刃。§r
+skill.epicfight_annoyingvillagers.blue_flame_sword.tooltip	击中敌人时造成灼烧效果。
+§7特殊攻击§r§8 在灵魂沙或灵魂土上生成§b灵魂之火§r§8。§r
+skill.epicfight_annoyingvillagers.clow_sword.tooltip	以青金石般的蓝色力量攻击，命中时掉落§7青金石§r§8。§r
+skill.epicfight_annoyingvillagers.cleaver.tooltip	向前猛冲，挥舞重斧，然后用强力的终结技斩杀敌人。
+skill.epicfight_annoyingvillagers.diamond_attractor_sword.tooltip	将物品和敌人拉向你，然后夺走他们手中的武器。
+skill.epicfight_annoyingvillagers.diamond_blaster_sword.tooltip	释放斥力冲击波，击中敌人后将其击退。
+skill.epicfight_annoyingvillagers.hacker_sword.tooltip	向前猛冲，用迅猛的剑击猛击敌人。
+skill.epicfight_annoyingvillagers.diamond_sabre.tooltip	连续快速地发动四次突刺，直击目标。
+skill.epicfight_annoyingvillagers.diamond_warblade.tooltip	向目标发射一道锐利的§7Sword Qi§r§8。
+skill.epicfight_annoyingvillagers.diamond_laevateinn.tooltip	你将使出一连串猛烈的斩击，将眼前的一切斩断。
+skill.epicfight_annoyingvillagers.hook_sword.tooltip	钩住敌人的武器，将其从他们手中夺走。
+skill.epicfight_annoyingvillagers.dual_hook_sword.tooltip	将两个钩子穿过目标，缴获其武器。
+skill.epicfight_annoyingvillagers.flanker_hook_sword.tooltip	一记香蕉造型的钩击，以酷炫的方式解除敌人的武装。
+skill.epicfight_annoyingvillagers.dnax_hook_sword.tooltip	使敌对生物在短时间内加入你的队伍。
+skill.epicfight_annoyingvillagers.dual_dnax_hook_sword.tooltip	将敌对生物转化为己方队伍成员，持续时间更长。
+skill.epicfight_annoyingvillagers.longsword.tooltip	从上方召唤一道落剑劈下，重创敌人。
+skill.epicfight_annoyingvillagers.chipped_longsword.tooltip	跃过目标上方，然后猛地将刀刃向下猛刺。
+skill.epicfight_annoyingvillagers.helicopter.tooltip	像旋翼一样旋转挥舞你的巨剑，斩杀附近的敌人。
+skill.epicfight_annoyingvillagers.thunder_diamond_blade.tooltip	用雷霆之力充能刀刃，电击附近的敌人。in§7 特殊攻击§r§8 用闪电之力强化刀刃。§r
+skill.epicfight_annoyingvillagers.dual_thunder_diamond_blade.tooltip	将雷霆之力注入双刃，电击周围的敌人。and§7 特殊攻击§r§8 为双刃注入闪电能量。§r
+skill.epicfight_annoyingvillagers.earth_axe.tooltip	从地面升起一道土墙。and§7 特殊攻击§r§8 抬起前方地面；攻击漂浮的土块，将其向你的攻击方向发射。§r
+skill.epicfight_annoyingvillagers.red_axe.tooltip	召唤一把巨大的红色钢斧，用毁灭性的一击粉碎你的敌人。
+skill.epicfight_annoyingvillagers.dual_axe_spin.tooltip	挥舞这两把斧头，将周围的敌人撕成碎片。
+skill.epicfight_annoyingvillagers.greataxe.tooltip	在猛击斧头之前，先做一个旋转扫击。
+skill.epicfight_annoyingvillagers.battle_axe.tooltip	它会将斧头狠狠地砸向地面。
+skill.epicfight_annoyingvillagers.giant_axe.tooltip	积蓄力量，然后以猛烈的斧击释放出来。
+skill.epicfight_annoyingvillagers.killer_axe.tooltip	将斧头向前扔出去，然后把它召回手中。
+skill.epicfight_annoyingvillagers.halberd.tooltip	你将高高跃起，然后挥舞长戟猛击地面，造成地震般的破坏。
+skill.epicfight_annoyingvillagers.knife.tooltip	你会用精准而痛苦的刺击将刀子刺入目标体内。
+skill.epicfight_annoyingvillagers.dual_knife.tooltip	你将用两把刀快速刺击，进行近距离的猛攻。
+skill.epicfight_annoyingvillagers.claw.tooltip	你将对目标造成重创，并在命中时清除所有激活效果。
+skill.epicfight_annoyingvillagers.arm_blade.tooltip	你将以垂直双刃旋转向上弹射，然后猛击地面，再向后跳开。
+skill.epicfight_annoyingvillagers.moon_blade.tooltip	使用双月形刀刃水平旋转，斩杀周围的敌人。
+skill.epicfight_annoyingvillagers.sword.tooltip	唤醒利刃，释放强力横扫斩击。
+skill.epicfight_annoyingvillagers.dual_sword.tooltip	唤醒双刃，释放舞刃连击。
+skill.epicfight_annoyingvillagers.falchion.tooltip	跃入空中，然后以觉醒的幻影之舞重击猛扑而下。
+skill.epicfight_annoyingvillagers.dual_falchion.tooltip	跃入空中，然后以双刃幻影之舞俯冲而下。
+skill.epicfight_annoyingvillagers.guandao.tooltip	挥舞关刀朝选定的方向冲刺，用强劲的月牙斩斩杀敌人。
+skill.epicfight_annoyingvillagers.blackscratcher.tooltip	用极其不友好的抓挠动作，清除目标脸上的灰尘。
+
+=== epicfight-extra-1.2.1-mc1.20.1-forge-all.jar ===
+skill.epicfight.combat_mastery_i	战斗精通 I
+skill.epicfight.combat_mastery_i.tooltip	你愈发熟练于进攻与闪避的间隙中把握机会。你可以在攻击时闪避，也可以在闪避后衔接攻击。
+skill.epicfight.combat_mastery_ii	战斗精通 II
+skill.epicfight.combat_mastery_ii.tooltip	闪避后的一段时间内，奔跑可以进入[疾行]状态，[疾行]状态会持续消耗精力。
+skill.epicfight.katana_skill	架势流转
+skill.epicfight.katana_skill.tooltip	§8进行攻击可积攒架势层数(横扫之刃附魔提升上限)，当前武器最高上限：§e%s§8层。
+§8常态待机时使用：在 §c[拔刀] §8与 §b[收刀] §8架势间无消耗切换。
+§8攻击后摇时使用：发动无敌闪避的斩击并 §e[切换架势]§8。
+§c[拔刀术技能]§8：消耗所有层数，造成基于层数倍率的终结伤害。
+§b[收刀术技能]§8：消耗所有层数，附加(层数-1)次空间斩。
+skill.epicfight.scythe_skill	枭首 / 黑夜礼赞
+skill.epicfight.scythe_skill.tooltip	§8向前方抓取一名目标，若抓取成功可派生：
+  §6枭首 §a[左键]§8：造成(3×武器伤害 + 目标最大生命值)的伤害。
+  §6黑夜礼赞 §a[右键]§8：将目标砸向地面，造成(8×武器伤害×0.1)的暗魔法伤害并获得等额治疗。
+§8若目标不可抓取或未命中，则施放一次高威力斩击。
+skill.epicfightx.combat_mastery_i	战斗精通 I
+skill.epicfightx.combat_mastery_ii	战斗精通 II
+skill.epicfightx.roll	翻滚
+skill.epicfightx.step	跨步
+
+=== EpicFight-Resurrection-forge1.20.1-0.20.12.2.jar ===
+item.cdmoveset.dual_tachi	Dual Tachi
+item.cdmoveset.katana	武士刀
+item.cdmoveset.katana.tooltip	5秒不攻击后收刀，下次的攻击将会强化.技能也会得到强化
+item.cdmoveset.phantom_katana	幻锋
+item.cdmoveset.s_wooden_greatsword	强化木制重剑
+item.cdmoveset.s_stone_greatsword	强化石制重剑
+item.cdmoveset.s_golden_greatsword	强化金制重剑
+item.cdmoveset.s_wooden_longsword	强化木制长剑
+item.cdmoveset.s_stone_longsword	强化石制长剑
+item.cdmoveset.s_golden_longsword	强化金制长剑
+item.cdmoveset.s_wooden_tachi	强化木制太刀
+item.cdmoveset.s_stone_tachi	强化石制太刀
+item.cdmoveset.s_wooden_sword	强化木剑
+item.cdmoveset.s_golden_sword	强化金剑
+item.cdmoveset.s_stone_sword	强化石剑
+item.cdmoveset.s_golden_tachi	强化金制太刀
+item.cdmoveset.s_wooden_spear	强化木制长枪
+item.cdmoveset.s_stone_spear	强化石制长枪
+item.cdmoveset.s_golden_spear	强化金制长枪
+item.cdmoveset.s_diamond_dagger	强化钻石制匕首
+item.cdmoveset.s_diamond_greatsword	强化钻石重剑
+item.cdmoveset.s_diamond_longsword	强化钻石长剑
+item.cdmoveset.s_diamond_spear	强化钻石长枪
+item.cdmoveset.s_diamond_sword	强化钻石剑
+item.cdmoveset.s_diamond_tachi	强化钻石太刀
+item.cdmoveset.s_iron_dagger	强化铁制匕首
+item.cdmoveset.s_iron_greatsword	强化铁重剑
+item.cdmoveset.s_iron_longsword	强化铁长剑
+item.cdmoveset.s_iron_spear	强化铁长枪
+item.cdmoveset.s_iron_sword	强化铁剑
+item.cdmoveset.s_iron_tachi	强化铁太刀
+item.cdmoveset.s_netherite_dagger	强化下界合金制匕首
+item.cdmoveset.s_netherite_greatsword	强化下界合金重剑
+item.cdmoveset.s_netherite_longsword	强化下界合金长剑
+item.cdmoveset.s_netherite_sword	强化下界合金剑
+item.cdmoveset.s_netherite_tachi	强化下界合金太刀
+item.cdmoveset.s_netherite_spear	强化下界合金长枪
+item.cdmoveset.yamato	阎魔刀
+item.cdmoveset.phantom_katana.tooltip	一把非常普通的武士刀
+item.cdmoveset.yamato.tooltip	弱化版的阎魔刀,你感受到来自这把刀的力量不稳定
+item.cdmoveset.great_tachi	绯红之牙
+item.cdmoveset.great_tachi.tooltip	染上绯红的一把太刀,你感受到这把刀对于鲜血的渴望
+item_group.cdmoveset.corrupt_fight	Corrupt Fight
+pack.corrupt_animation.title	Corrupt Animation
+skill.cdmoveset.bloodwolf	狼魂
+skill.cdmoveset.bloodwolf.tooltip	狼嚎之时,即是反击时刻,通过闪避和击败敌人来获得狼神的庇护,当技能层数达到
+
+ 10 之时,即会获得狼神的庇护,强化自身攻击,并且有概率中断敌人的攻击
+skill.cdmoveset.cdparryskill	新版本技术更新,这个技能也就没用了
+skill.cdmoveset.cdparryskill.tooltip	专门特制的格挡,我也不会做,别问
+skill.cdmoveset.dual_slash	边缘之舞
+skill.cdmoveset.dual_slash.tooltip	边缘之舞
+skill.cdmoveset.greatsword_dual_skill	裂地斩
+skill.cdmoveset.greatsword_dual_skill.tooltip	强力的震地攻击,击倒所有在范围里的敌人
+skill.cdmoveset.guardparry	绝对防御
+skill.cdmoveset.guardparry.tooltip	允许你调整防御姿态,并且在技能持续期间,格挡所有可以格挡的攻击,每击败一名敌人回复一层防御点数(防御点数的基础数值为4,横扫之刃附魔可以提高防御点数)
+skill.cdmoveset.katanaskill	会心一击
+skill.cdmoveset.katanaskill.tooltip	迅猛的突刺,刺穿路径的敌人,在奔跑状态下可以收起鞘斩出强力的一击
+skill.cdmoveset.katanaspskill	会心一击
+skill.cdmoveset.katanaspskill.tooltip	竖起架势,挡住敌人的攻击并且将敌人斩杀
+skill.cdmoveset.lethalslicing	致命切割
+skill.cdmoveset.lethalslicing.tooltip	击晕敌人并斩出强力的一击,根据敌人的数量斩击的次数也不同
+skill.cdmoveset.wolf_dodge	狼神之跃
+skill.cdmoveset.wolf_dodge.tooltip	允许你使用不同的动作进行闪避,闪避成功可以触发特效.并恢复武器充能.
+skill.cdmoveset.shiled_slahs	盾击!!!!
+skill.cdmoveset.shiled_slahs.tooltip	使用盾牌,抵挡住敌人的攻击,并且眩晕敌人
+skill.cdmoveset.spearslash	枪舞
+skill.cdmoveset.spearslash.tooltip	抓取周围的敌人并且强力的击倒
+skill.cdmoveset.sstep	跨步(为生物,boss,等准备)
+skill.cdmoveset.sstep.tooltip	意义不明的闪避技能书,也许是作者太懒了忘记删掉了吧,和闪避没什么区别,就是闪避消耗减少了 1 耐力。
+
+（耐力：%d）
+skill.cdmoveset.sword_slash	强化横扫之刃
+skill.cdmoveset.sword_slash.tooltip	向前旋转斩出强力的一击
+skill.cdmoveset.wind_slash	钢铁旋风
+skill.cdmoveset.wind_slash.tooltip	举起你的大剑,斩开周围的所有敌人
+skill.cdmoveset.yamato_step	幻影
+skill.cdmoveset.yamato_step.tooltip	向指定方向闪现。 闪避所有可以闪避的攻击。
+
+（耐力：%d）
+skill.cdmoveset.bstep	更好的跨步
+skill.cdmoveset.bstep.tooltip	更好的跨步.
+
+（耐力：%d）
+skill.cdmoveset.yamatoskill	普通技能在使用过程的准备阶段受到敌人的攻击可以反击,1a,2a,3a后均可释放追加连段,在招架之后可以释放虚幻刀界进行反击
+skill.cdmoveset.yamatoskill.tooltip	根据攻击的不同,打出的连击也不同
+skill.cdmoveset.ex_yamato_step	Yamato step(无法学习)
+skill.cdmoveset.ex_yamato_step.tooltip	阎魔刀专属闪避技能 (没有阎魔刀,你无法使用此技能,当持有阎魔刀时,并且闪避为阎魔刀闪避时,此技能会自动激活)
+skill.cdmoveset.fatalfalsh	一闪
+skill.cdmoveset.fatalfalsh.tooltip	锁定低血量的敌人并进行斩杀,斩杀期间不可被打断(可用武器:打刀,武士刀,太刀,长剑)
+skill.cdmoveset.greeat_tachiskill	血刃裂空
+skill.cdmoveset.greeat_tachiskill.tooltip	短暂的蓄力之后,眩晕敌人,造成致命攻击,并有效地击退敌人
+pack.cdmoveset.forixaim_yamato.title	Forixaim's Yamato
+
+=== EpicfightDd-20.14.1.19.2.jar ===
+
+=== epicfighttinkercompat-20.2.10.jar ===
+
+=== epicfight_awaken-1.2.8-forge-1.20.1.jar ===
+key.epicfight_awaken.skill1	技能1
+key.epicfight_awaken.skill2	技能2
+skill_tree.epicfight_awaken.awaken	觉醒
+skill.epicfight_awaken.darknight_pursuiters	暗夜逐猎者
+skill.epicfight_awaken.darknight_pursuiters.tooltip_warning	当前普攻与重击为同一个按键，强烈建议将重击绑定至其他按键
+skill.epicfight_awaken.darknight_pursuiters.tooltip	潜伏于黑夜之中的刺客，用其灵巧的动作躲避敌人的攻击并给予反击
+skill.epicfight_awaken.darknight_pursuiters.tooltip1	<按键说明>
+skill.epicfight_awaken.darknight_pursuiters.tooltip2-1	-<N> %s  <H> %s  <D> %s
+skill.epicfight_awaken.darknight_pursuiters.tooltip2-2	-<S1> %s  <S2> %s
+skill.epicfight_awaken.darknight_pursuiters.tooltip3	<武器技能>
+skill.epicfight_awaken.darknight_pursuiters.tooltip4	-[普攻] §f N N N N
+skill.epicfight_awaken.darknight_pursuiters.tooltip5	-[重击] §f H H H H
+skill.epicfight_awaken.darknight_pursuiters.tooltip6	-[夜幕降临] §f N H
+skill.epicfight_awaken.darknight_pursuiters.tooltip7	-[黄昏收割] §f N N H
+skill.epicfight_awaken.darknight_pursuiters.tooltip8	-[幽影乱舞] §f N N N H H H ... H
+skill.epicfight_awaken.darknight_pursuiters.tooltip9	-[暗影突袭] §f 冲刺N H H H
+skill.epicfight_awaken.darknight_pursuiters.tooltip10	-[落影] §f 跳跃N H
+skill.epicfight_awaken.darknight_pursuiters.tooltip11	-[暗影步] §f 攻击后 S1 H
+skill.epicfight_awaken.darknight_pursuiters.tooltip12	-[暗影步-追击] §f 暗影步GP + N
+skill.epicfight_awaken.darknight_pursuiters.tooltip13	-[暗影步-暗器] §f 暗影步GP + H
+skill.epicfight_awaken.darknight_pursuiters.tooltip14	-[防御反击] §f 招架后 D
+skill.epicfight_awaken.darknight_pursuiters.tooltip15	-[暗影交换] §f 招架后 S1 + D
+skill.epicfight_awaken.darknight_pursuiters.tooltip16	-[钩锁投掷] §f S2 + H
+skill.epicfight_awaken.darknight_pursuiters.tooltip17	-[地面突进连斩] §f 钩锁滑铲 + N/H
+skill.epicfight_awaken.darknight_pursuiters.tooltip18	-[空中回旋连斩] §f 钩锁飞行 + N/H
+skill.epicfight_awaken.wok_skill	王之意志
+skill.epicfight_awaken.wok_skill.tooltip	雷霆将会审判你的罪行
+skill.epicfight_awaken.wok_skill.tooltip1	<按键说明>
+skill.epicfight_awaken.wok_skill.tooltip2-1	-<N> %s  <H> %s  <D> %s
+skill.epicfight_awaken.wok_skill.tooltip2-2	-<S1> %s  <S2> %s
+skill.epicfight_awaken.wok_skill.tooltip3	<武器技能>
+skill.epicfight_awaken.wok_skill.tooltip4	-[普攻] §f N N N N N
+skill.epicfight_awaken.wok_skill.tooltip5	-[重击] §f H H
+skill.epicfight_awaken.wok_skill.tooltip6	-[闪避反击] §f H D
+skill.epicfight_awaken.wok_skill.tooltip7	-[闪避追击] §f 闪避反击 + H
+skill.epicfight_awaken.wok_skill.tooltip8	-[防御反击] §f 招架后 D
+skill.epicfight_awaken.wok_skill.tooltip9	-[王之审判] §f S2 H
+skill.epicfight_awaken.rof_skill	烈焰之怒
+skill.epicfight_awaken.rof_skill.tooltip	火焰将燃尽一切腐朽
+skill.epicfight_awaken.rof_skill.tooltip1	<按键说明>
+skill.epicfight_awaken.rof_skill.tooltip2-1	-<N> %s  <H> %s  <D> %s
+skill.epicfight_awaken.rof_skill.tooltip2-2	-<S1> %s  <S2> %s
+skill.epicfight_awaken.rof_skill.tooltip3	<武器技能>
+skill.epicfight_awaken.rof_skill.tooltip4	-[普攻] §f N N N N N
+skill.epicfight_awaken.rof_skill.tooltip5	-[重击] §f H H
+skill.epicfight_awaken.rof_skill.tooltip6	-[闪避反击] §f H D
+skill.epicfight_awaken.rof_skill.tooltip7	-[闪避追击] §f 闪避反击 + H
+skill.epicfight_awaken.rof_skill.tooltip8	-[防御反击] §f 招架后 D
+skill.epicfight_awaken.rof_skill.tooltip9	-[火焰风暴] §f S2 H
+skill.epicfight_awaken.wr_skill	雷与火之剑
+skill.epicfight_awaken.wr_skill.tooltip	
+skill.epicfight_awaken.wr_skill.tooltip1	<按键说明>
+skill.epicfight_awaken.wr_skill.tooltip2-1	-<N> %s  <H> %s  <D> %s
+skill.epicfight_awaken.wr_skill.tooltip2-2	-<S1> %s  <S2> %s
+skill.epicfight_awaken.wr_skill.tooltip3	<武器技能>
+skill.epicfight_awaken.wr_skill.tooltip4	-[普攻] §f N N N N
+skill.epicfight_awaken.wr_skill.tooltip5	-[重击] §f H H
+skill.epicfight_awaken.wr_skill.tooltip6	-[闪避反击] §f H D
+skill.epicfight_awaken.wr_skill.tooltip7	-[闪避追击] §f 闪避反击 + H
+skill.epicfight_awaken.wr_skill.tooltip8	-[防御反击] §f 招架后 D
+skill.epicfight_awaken.wr_skill.tooltip9	-[雷与火的炼狱] §f S2 H
+skill.epicfight_awaken.wr_skill.passive	<被动技能>
+skill.epicfight_awaken.wr_skill.stamina_regen	[战斗呼吸] §f 每当你成功使用闪避反击或者防御反击闪避敌人攻击，立即恢复少量耐力并开始恢复耐力
+skill.epicfight_awaken.wr_skill.guard_counter	[逆转攻势] §f 每当你成功招架敌人的攻击，3秒内使你的下一次防御反击伤害提升20%，最多提升100%
+skill.epicfight_awaken.thunder_punishment	雷霆惩戒
+skill.epicfight_awaken.thunder_punishment.tooltip	按下[%s + %s]释放
+
+对半径16格内最多10名目标释放雷击
+
+造成[5 + 最大生命值8%% + 攻击力300%%]的伤害
+
+如果目标的生命值低于25%%则伤害翻倍
+
+每使用技能击杀一名敌人，冷却时间缩短10秒
+skill.epicfight_awaken.indestructible	坚不可摧
+skill.epicfight_awaken.indestructible.tooltip	每当你生命值降低时，获得
+[2 + 最大生命值5%]
+的伤害吸收量。
+如果生命值低于50%，效果翻倍
+skill.epicfight_awaken.focused_strike	专注剑法
+skill.epicfight_awaken.focused_strike.tooltip	攻击成功命中敌人时，获得一层攻击速度提升%s%%的增益，持续%s秒，最多叠加%s层
+skill.epicfight_awaken.rhythmic_endurance	耐力流转
+skill.epicfight_awaken.rhythmic_endurance.tooltip	每10秒，使自身在耐力回复速度%s和%s之间切换
+skill.epicfight_awaken.vulnerability_strike	弱点打击
+skill.epicfight_awaken.vulnerability_strike.tooltip	在敌人攻击前摇时，对其造成的伤害增加%s%%，冲击力增加%s%%
+skill.epicfight_awaken.revitalize	重振精神
+skill.epicfight_awaken.revitalize.tooltip	进入任意硬直状态时，立即开始回复耐力并获得短暂霸体。
+如果处于破防状态，获得短暂的抗性提升2效果
+skill.epicfight_awaken.unyielding_will	不屈意志
+skill.epicfight_awaken.unyielding_will.tooltip	即将受到致命伤害时减免当次伤害，并回复自身40%的生命值、获得短暂的抗性提升4效果
+
+=== epicfight_globalstun-1.20.1-1.1.jar ===
+
+=== epicfight_harmony-0.1.6-SNAPSHOT.jar ===
+
+=== epictinkersarmorfix-forge-20.0.0.jar ===
+
+=== epic_fight_avalon-20.12.6.4.jar ===
+
+=== isekai_life-0.3.0.jar ===
+item.isekai_life.skill_point_scroll	技能点卷轴
+isekai.item.skill_point_scroll.tooltip	右键使用：技能树点 +%s
+isekai.message.skill_scroll_used	技能点 +%s
+isekai.screen.skill.title	技能树 · %s
+isekai.screen.skill.points	技能点：%s
+isekai.screen.skill.learn	学习技能
+isekai.screen.skill.forget	遗忘
+isekai.screen.skill.forget_confirm	确认遗忘
+isekai.screen.skill.forget_confirm_hint	将遗忘 %s 个技能，退还 %s 点；再点一次确认
+isekai.screen.skill.back	返回职业列表
+isekai.screen.skill.cost	消耗 %s 点
+isekai.screen.skill.state.learned	已学
+isekai.screen.skill.state.available	可学
+isekai.screen.skill.state.locked	未解锁
+isekai.screen.skill.state.exclusive	已选另一分支
+isekai.screen.skill.state.no_points	点数不足
+isekai.screen.skill.empty	该职业技能树尚在设计中
+isekai.screen.skill.empty_hint	筹备中的职业只提供查看，暂无可学习的技能
+isekai.screen.skill.requirement	需要先学「%s」
+isekai.screen.skill.exclusive_hint	与已选分支「%s」互斥
+isekai.screen.skill.need_points	技能点不足
+isekai.screen.skill.need_oath	需要先刻印「%s」
+isekai.skill.unbreakable	无惧痛苦
+isekai.skill.unbreakable.desc	护甲值全部转化为额外血量，造成伤害时等额回填。装备仍在身上，保护附魔照常生效。
+isekai.skill.blood_tempering	血之淬炼
+isekai.skill.blood_tempering.desc	单次命中最多回填池上限的 25%（原为 20%）。
+isekai.skill.ironhide	铁皮
+isekai.skill.ironhide.desc	护甲换血的池上限提高 10%。
+isekai.skill.pain_feast	痛觉盛宴
+isekai.skill.pain_feast.desc	造成伤害时的回填系数提高 10%。
+isekai.skill.second_wind	二次呼吸
+isekai.skill.second_wind.desc	池上限再提高 10%，与铁皮叠乘。
+isekai.skill.blood_demon_wrath	血魔之怒
+isekai.skill.blood_demon_wrath.desc	护甲只发挥 40% 的效率；你造成伤害的 50% 会转化为生命值。与「无惧痛苦」互斥，二者只能选一个。
+isekai.skill.assassination_expert	暗杀专家
+isekai.skill.assassination_expert.desc	护甲只有 20% 效力；鼠标侧键切换影子形态，隐身且不被生物锁定；潜行移速 +50%；影子形态下目标背后 3 格内右键处决，对 boss 造成攻击力 3 倍伤害。
+isekai.skill.shadow_instinct	暗影天性
+isekai.skill.shadow_instinct.desc	完美闪避后获得 1 次机会；战斗中按鼠标侧键消耗它，进入一次隐身，出手即破，同时最多 1 次。
+isekai.skill.blink_strike	瞬影杀
+isekai.skill.blink_strike.desc	影子状态下按 侧键4 加左键：瞬移到准星目标背后，造成一次等同于攻击力的伤害。击杀目标则触发处决、不破除隐身并立刻刷新；未击杀则破除影子状态。冷却 8 秒，准星选取距离 16 格。
+isekai.skill.shadow_cloak	暗影斗篷
+isekai.skill.shadow_cloak.desc	按 V：清除身上所有负面状态并立刻进入隐身。冷却 120 秒。
+isekai.skill.death_omen	死兆
+isekai.skill.death_omen.desc	按鼠标侧键5 标记准星目标，持续 30 秒。每对该目标完成一次处决，给它叠一层易伤，每层让它受到的伤害提高 50%，并减少暗影斗篷 5 秒冷却。标记结束或取消后进入 60 秒冷却。
+isekai.skill.calamity_swarm	灾兆群袭
+isekai.skill.calamity_swarm.desc	本流派的所有处决都不再处决，改为向 5 格内所有敌对生物投掷飞刀，每把造成攻击力 2 倍伤害，对 boss 同样生效。与「死兆」互斥，只能二选一。
+isekai.skill.extreme_slash	极限切割
+isekai.skill.extreme_slash.desc	显形状态下也能勉强打出处决：动作开始后 0.4 秒内完美招架，打出正常处决伤害并进入隐身；0.7 秒内招架成功，打出正常处决伤害；超过 0.7 秒只结算半额伤害。学了灾兆群袭时动画结束后改为投掷飞刀，半额每把攻击力 1 倍、招架成功与完美招架每把 2 倍。冷却 10 秒，与死兆或灾兆群袭都能同时学习。
+isekai.message.skill_learned	已学会「%s」
+isekai.message.skill_already	已经学会「%s」
+isekai.message.skill_wrong_job	「%s」的技能树尚未开放
+isekai.message.skill_missing	需要先学「%s」
+isekai.message.skill_missing_any	「%s」需要先学「%s」或「%s」
+isekai.message.skill_exclusive	「%s」与「%s」互斥，只能选一个
+isekai.message.skill_points	技能点不足：需要 %s 点，当前只有 %s 点
+isekai.message.skill_forgotten	已遗忘「%s」，退还 %s 点
+isekai.message.skill_forgotten_cascade	已遗忘「%s」及 %s 个下游技能，共退还 %s 点
+isekai.message.skill_forget_not_learned	「%s」还没学会，无法遗忘
+isekai.command.skill.header	=== 异世界生活 · 技能树 ===
+isekai.command.skill.points	技能点：%s
+isekai.command.skill.learned	已学：%s
+isekai.command.skill.none	无
+isekai.command.skill.set	技能点已设为 %s
+isekai.command.skill.reset_done	已清空技能树，技能点回到 %s
+
+=== p1nero_bow-forge1.20.1-20.14.1.6.jar ===
+
+=== refm-0.3.11-1.20.1.jar ===
+
+=== SLM-EpicFight-1.4.1-1.20.1-Forge.jar ===
+
+=== WeaponsOfMiracles-2.0.171-mc1.20.1-forge.jar ===
+
+=== WOLegendaryMonsters-1.1.0-forge-1.20.1.jar ===
+
+=== zylob-forge1.20.1-20.14.14.jar ===

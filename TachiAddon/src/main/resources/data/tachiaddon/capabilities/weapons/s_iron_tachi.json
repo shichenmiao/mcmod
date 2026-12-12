@@ -1,0 +1,9 @@
+{
+  "type": "tachiaddon:s_tachi_combo",
+  "attributes": {
+    "common": {
+      "impact": 1.0,
+      "max_strikes": 2
+    }
+  }
+}

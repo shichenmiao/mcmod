@@ -1,0 +1,99 @@
+[efn:bloodlust] skill.efn.bloodlust.tooltip = §c§o§lBLOODRUST 
+[efn:bloodlust] skill.efn.bloodlust.tooltip1 = Press
+[efn:bloodlust] skill.efn.bloodlust.tooltip2 = Awaken the blade with bloodshed. Each slash carries sanguine power at the cost of continuous HP drain. Reactivate to end this state.
+[efn:broadblade] skill.efn.broadblade.tooltip = Breaking Edge
+[efn:broadblade] skill.efn.broadblade.tooltip1 = Nation Guardian: After parrying an attack, press
+[efn:broadblade] skill.efn.broadblade.tooltip10 = Execute: When target's health <= MaxHealth*0.2,press the key Special Ability 2
+[efn:broadblade] skill.efn.broadblade.tooltip11 = [§cLOCKED§r]:Need Enchantment——Revolution: Attacks have a 30% chance to ignore dodging and blocking; when triggered, deal additional damage equal to 5% of the target's current health
+[efn:broadblade] skill.efn.broadblade.tooltip2 = to launch a counterattack
+[efn:broadblade] skill.efn.broadblade.tooltip3 = Iron Bones: Super armor during attack wind-up
+[efn:broadblade] skill.efn.broadblade.tooltip4 = Resolve: Damage increased to 1.5x when attack hits only one target
+[efn:broadblade] skill.efn.broadblade.tooltip5 = Army Breaker: When hitting more than 2 targets, deal additional damage equal to 2% of each target's current health
+[efn:broadblade] skill.efn.broadblade.tooltip6 = Bloodbath: Upon killing an enemy, gain speed boost and continuous health regeneration
+[efn:broadblade] skill.efn.broadblade.tooltip7 = Last Stand: When receiving a fatal blow, enter 15 seconds of 'Fighting Spirit'—greatly increased movement speed and damage, immune to ranged damage; death occurs after Fighting Spirit ends
+[efn:broadblade] skill.efn.broadblade.tooltip8 = Heroic Soul: After weapon kills exceed 100, gain immunity to darkness/blindness/slowness/mining fatigue; every 10s randomly gain two of the following: resistance boost/super armor/health regeneration/strength/effects
+[efn:broadblade] skill.efn.broadblade.tooltip9 = Revolution: Attacks have a 30% chance to ignore dodging and blocking; when triggered, deal additional damage equal to 5% of the target's current health
+[efn:execution] skill.efn.execution = §l『Soul Hunt』
+[efn:execution] skill.efn.execution.tooltip = Press [%s] to launch an assault forward; %.1fs cooldown 
+-『Soul Hunt』 reduces cooldown by %.1fs per kill during cooldown period 
+-『Soul Hunt』 directly killing target reduces cooldown by %.1fs, gain %d innate skill stacks 
+-『Soul Hunt』 hitting guard-broken target increases damage to %dx, impact to %dx, and reduces cooldown by %.1fs, gain %d innate skill stacks 
+-『Soul Hunt』 directly killing target or hitting guard-broken target grants significant buffs
+[efn:indestructible] skill.efn.indestructible = §o§c 『indestructible』
+[efn:indestructible] skill.efn.indestructible.tooltip = §lTrue Combat Optimization:
+- §lNo hitstun
+- §lNo stamina cost
+- §lDodge cancel anytime
+- SLAY ALL!
+[epicfight_awaken:indestructible] skill.epicfight_awaken.indestructible = Indestructible
+[epicfight_awaken:indestructible] skill.epicfight_awaken.indestructible.tooltip = Whenever your health decreases, gain damage absorption equal to
+[2 + 5% of Max Health].
+If health is below 50%, the effect is doubled.
+[epicfight_awaken:unyielding_will] skill.epicfight_awaken.unyielding_will = Unyielding Will
+[epicfight_awaken:unyielding_will] skill.epicfight_awaken.unyielding_will.tooltip = When about to take fatal damage, negate that damage, restore 40% of your health, and gain a brief Resistance effect at level 4.
+[epicfight_awaken:vulnerability_strike] skill.epicfight_awaken.vulnerability_strike = Vulnerability Strike
+[epicfight_awaken:vulnerability_strike] skill.epicfight_awaken.vulnerability_strike.tooltip = During an enemy's attack wind-up, increase damage dealt to them by %s%% and impact by %s%%.
+[wom:adrenaline] skill.wom.adrenaline = Adrenaline
+[wom:adrenaline] skill.wom.adrenaline.tooltip = While under 20% Health,
+gain adrenanline wich will increase your damage by 60% and decrease the damage recieved by 40%
+[wom:avatar_of_might] skill.wom.avatar_of_might = Avatar of Might
+[wom:avatar_of_might] skill.wom.avatar_of_might.tooltip = Holding sneak for 2 sec will release a chockwave that pushes enemy away and grant you with Stun immunity for a short period.
+[wom:demonic_ascension] skill.wom.demonic_ascension = Demonic Ascension
+[wom:demonic_ascension] skill.wom.demonic_ascension.tooltip = "The scythe takes possession of your body
+ and use it to perform terrible things...."
+
+Ascenscion :
+ on a large area, try to Apply Wither effect
+ before applying 50% catharsis* on affected entity.
+
+In Demon form:
+ Base Duration is equal to 20s x (1 + (Sweeping edge level) / 3).
+ Dash attack have twice the chance to apply wither effect but
+ will consume more and more health if used multiple times.
+ Other attacks will cause 80% Catharsis* on withered entitys if they hit.
+
+ *Catharsis: Reap of the wither effect from the target
+ dealing the remaining damage depending on the catharsis percentage at once
+ and heal you for the remaining of that percentage.
+ catharsis also increase the Demon form
+ duration depending on their wither state
+ (+3s for wither II and +6s for wither III).
+
+[wom:heart_shield] skill.wom.heart_shield = Heart shield
+[wom:heart_shield] skill.wom.heart_shield.tooltip = Give you 20 shield point that will recover if no action is performed for %ssec at the rate of 1 point every %ssec.
+
+Shield recovery rate can be improved with Protection enchantment.
+[wom:latent_retribution] skill.wom.latent_retribution = Latent retribution
+[wom:latent_retribution] skill.wom.latent_retribution.tooltip = If no action is performed within 4 sec, your next action will trigger "Retribution".
+ Retribution :
+  For 4 sec, gives stun immunity and increase your attack by 40%.
+[wom:lethal_focus] skill.wom.lethal_focus = Lethal Focus
+[wom:lethal_focus] skill.wom.lethal_focus.tooltip = Each instance of damage will increase your damage by %s%% until it reaches %s%%.
+ If no action is performed within 2sec, the damage will decrease rapidly.
+
+Damage addup is increased with Fire protection.
+
+Damage max is increased with blast protection lvl.
+[wom:pain_anticipation] skill.wom.pain_anticipation = Pain anticipation
+[wom:pain_anticipation] skill.wom.pain_anticipation.tooltip = If no action is performed within 2 sec, your next action will trigger "Anticipation".
+ Anticipation :
+  For 2 sec, gives stun immunity and decrease damage recieved by 40%.
+[wom:perfect_bulwark] skill.wom.perfect_bulwark = Perfect bulwark
+[wom:perfect_bulwark] skill.wom.perfect_bulwark.tooltip = Holding Guard stance will block attacks from all directions at low progressive stamina cost.
+Releasing guard after being hit 5 times will send a shockwave that pushes enemys away. 
+
+Available Weapon Types : %s
+[wom:soul_protection] skill.wom.soul_protection = Soul protection
+[wom:soul_protection] skill.wom.soul_protection.tooltip = Loose the ability to guard.
+
+ Each second you summon a soul that give 1% damage negation.
+Your own soul give you 20% damage negation.
+
+ Getting damaged will remove 3 souls.
+[wom:true_berserk] skill.wom.true_berserk = True Wrath
+[wom:true_berserk] skill.wom.true_berserk.tooltip = "May the god fear you..."
+
+Torment wrath makes the skill gauge unreadable.
+[wom:unbreakable] skill.wom.unbreakable = Unbreakable
+[wom:unbreakable] skill.wom.unbreakable.tooltip = Give you 3 charge of protection that grant you resistance and stun immunity uppon taking damage.
+Lose a charge when taking damage.

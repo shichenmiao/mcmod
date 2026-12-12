@@ -1,0 +1,61 @@
+[woh:enraged_claws] skill.woh.enraged_claws = Enraged Claws
+[woh:enraged_claws] skill.woh.enraged_claws.tooltip = Once the cooldown is charged, you can enter a stance in which allows you to have a completely new moveset. 
+This moveset allows you to attack in rapid succession, pummeling any enemies in your way!
+[woh:enraged_claws] skill.woh.enraged_claws.tooltip.extra = This Stance lasts for: 
+[combat_evolution:shield_counter] skill.combat_evolution.shield_counter = Shield Counter
+[combat_evolution:shield_counter] skill.combat_evolution.shield_counter.tooltip = When holding a shield in your off-hand
+Press [Guard + Weapon Innate] consume stamina to swing the shield
+If you successfully block an attack, you will stun the enemy, restore your stamina, and gain stun immunity, resistance, and strength effect
+[epicfight:berserker] skill.epicfight.berserker = Berserker
+[epicfight:berserker] skill.epicfight.berserker.tooltip = Gain %s%% additional attack damage and %s%% additional attack speed for each 1%% of missing health.
+
+Additional attack speed can't exceed over 5.0
+[epicfight:vengeance] skill.epicfight.vengeance = Vengeance
+[epicfight:vengeance] skill.epicfight.vengeance.tooltip = Gain a damage bonus against an enemy that recently hurt you by %s%%. You can switch the target after 4 seconds since you don't hit or get hurt by the current target. Killing the target will grant you a %s%% damage increase that gradually decreases for %d seconds.
+[efn:parry_master] skill.efn.parry_master = §l『PARRY_MASTER』
+[efn:parry_master] skill.efn.parry_master.tooltip = §lGains skill charge after each parry
+-§l%d%% chance to ignore enemy defense (increases per successful parry)
+-§lEnables ICHIMONJI counters when wielding tachi/uchigatana
+[efn:precise_parry] skill.efn.precise_parry = §o§c『PRECISE PARRY』
+[efn:precise_parry] skill.efn.precise_parry.tooltip = §lParry within Parry:
+-§lMore precise parrying; §lMore fierce counterattacks.
+-Triggering parry at the perfect moment grants significant buffs and enhances the next attack within 0.7s.
+[efn:execution] skill.efn.execution = §l『Soul Hunt』
+[efn:execution] skill.efn.execution.tooltip = Press [%s] to launch an assault forward; %.1fs cooldown 
+-『Soul Hunt』 reduces cooldown by %.1fs per kill during cooldown period 
+-『Soul Hunt』 directly killing target reduces cooldown by %.1fs, gain %d innate skill stacks 
+-『Soul Hunt』 hitting guard-broken target increases damage to %dx, impact to %dx, and reduces cooldown by %.1fs, gain %d innate skill stacks 
+-『Soul Hunt』 directly killing target or hitting guard-broken target grants significant buffs
+[cdmoveset:greeat_tachiskill] skill.cdmoveset.greeat_tachiskill = Blood Blade
+[cdmoveset:greeat_tachiskill] skill.cdmoveset.greeat_tachiskill.tooltip = After a brief charge, stun the enemy, deal a fatal attack, and effectively push back the enemy.
+[wom:true_berserk] skill.wom.true_berserk = True Wrath
+[wom:true_berserk] skill.wom.true_berserk.tooltip = "May the god fear you..."
+
+Torment wrath makes the skill gauge unreadable.
+[wom:shadow_step] skill.wom.shadow_step = Shadow step
+[wom:shadow_step] skill.wom.shadow_step.tooltip = §oSink in the shadows.§r
+Moving in the shadow will twist space to make you move faster than the light itself.
+
+While executing this skill, player become immune from physical attacks.
+[wom:dodge_master] skill.wom.dodge_master = Dodge master
+[wom:dodge_master] skill.wom.dodge_master.tooltip = Instinctly dodge a small distance if you would take damage after the cast within a window of 0.30s. Continuesly dodge all attack after the first one within a window of 0.50s and after each succesful dodge.
+
+Double stamina consumption on multiple cast.
+[wom:vengeful_parry] skill.wom.vengeful_parry = Vengeful parry
+[wom:vengeful_parry] skill.wom.vengeful_parry.tooltip = Put you in a guarding stance for 2sec.
+You will hold your position during that time blocking all attack at no stamina cost.
+After that you'll be able to send back all the damage in your next attack.
+Refresh damage on recast.
+1sec cooldown.
+
+Available Weapon Types : %s
+[wom:shulker_cloak] skill.wom.shulker_cloak = Shulker cloak
+[wom:shulker_cloak] skill.wom.shulker_cloak.tooltip = Loose the ability to guard.
+
+ Every 5 sec, You gain one level of shulker resistance. 
+
+If you have at least 1 level of Shulker resistance, you will negate 60% of damage.
+
+Getting damaged reduce the level by 1.
+[wom:vampirize] skill.wom.vampirize = Essence Extortion
+[wom:vampirize] skill.wom.vampirize.tooltip = You heal yourself by 20% of the damage you deal.

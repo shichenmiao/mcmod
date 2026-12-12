@@ -1,0 +1,81 @@
+package com.example.isekai_life.client;
+
+import com.example.isekai_life.IsekaiLife;
+import com.example.isekai_life.client.render.BrewingCauldronRenderer;
+import com.example.isekai_life.client.render.ThrownDaggerRenderer;
+import com.example.isekai_life.registry.ModBlockEntities;
+import com.example.isekai_life.registry.ModEntities;
+import com.example.isekai_life.registry.ModItems;
+import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RegisterColorHandlersEvent;
+import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+
+/**
+ * 客户端 MOD 总线事件（注册 HUD 图层 / 实体与方块实体渲染器 / 物品染色 / 技能编辑器过滤清单）。
+ *
+ * <p>HUD 挂在 {@code VanillaGuiOverlay.EXPERIENCE_BAR} 之上：经验条是原版最靠上的一条 HUD，
+ * 在它上面意味着我们的条不会和经验等级数字打架。</p>
+ */
+@Mod.EventBusSubscriber(modid = IsekaiLife.MOD_ID, value = Dist.CLIENT,
+        bus = Mod.EventBusSubscriber.Bus.MOD)
+public final class ClientModEvents {
+
+    private ClientModEvents() {
+    }
+
+    /**
+     * 客户端初始化：把「与职业树重叠的现成技能」注册到技能编辑器的隐藏清单里。
+     *
+     * <p>必须 {@code enqueueWork}：注册动作会触碰 Minecraft 客户端类，直接在主线程的
+     * 模组加载阶段执行会撞上「窗体还没建好」。清单为空/没装「完美格挡组」时该方法自身会跳过。</p>
+     */
+    @SubscribeEvent
+    public static void onClientSetup(FMLClientSetupEvent event) {
+        event.enqueueWork(SkillEditorOverlapHider::register);
+    }
+
+    @SubscribeEvent
+    public static void onRegisterOverlays(RegisterGuiOverlaysEvent event) {
+        event.registerAbove(VanillaGuiOverlay.EXPERIENCE_BAR.id(), "berserker_pool", new BerserkerHud());
+    }
+
+    /**
+     * 成装魔药的颜色：只给第 0 层（液体）上色，玻璃瓶那层保持原样。
+     *
+     * <p>⚠ 坑：模型里两层的顺序必须是 layer0=液体、layer1=瓶身。反过来的话
+     * 这里染的是瓶身，药水会变成一块纯色玻璃。</p>
+     */
+    @SubscribeEvent
+    public static void onRegisterItemColors(RegisterColorHandlersEvent.Item event) {
+        // 三种容器共用同一套「layer0 = 液体」染色（贴图结构与原版药水一致）
+        event.register((stack, tintIndex) -> tintIndex == 0 ? PotionUtils.getColor(stack) : 0xFFFFFFFF,
+                ModItems.BREWED_POTION.get(),
+                ModItems.BREWED_SPLASH_POTION.get(),
+                ModItems.BREWED_LINGERING_POTION.get());
+    }
+
+    /**
+     * 渲染器注册。
+     *
+     * <p>⚠ 必须挂在 MOD 总线（{@code RegisterRenderers}）里，且只在这个类的 {@code Dist.CLIENT}
+     * 限定下加载——专用服务端没有渲染类，混进去会 NoClassDefFoundError。</p>
+     *
+     * <ul>
+     *   <li>飞刀：渲染「投掷时复制的那份匕首 ItemStack」，不需要自制模型/贴图；</li>
+     *   <li>炼药锅水面：由 {@link BrewingCauldronRenderer} 每帧按 BE 里的药水色现画。
+     *       不走 {@code BlockColors}——方块染色在区块烘焙时拿不到 BlockEntity（详见该类注释）。</li>
+     * </ul>
+     */
+    @SubscribeEvent
+    public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(ModEntities.THROWN_DAGGER.get(), ThrownDaggerRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.BREWING_CAULDRON.get(),
+                BrewingCauldronRenderer::new);
+    }
+}

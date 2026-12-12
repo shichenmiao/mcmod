@@ -1,0 +1,9 @@
+{
+  "type": "tconstruct:material",
+  "ingredient": {
+    "item": "isekai_life:forge_steel_ingot"
+  },
+  "material": "isekai_life:forge_steel",
+  "needed": 1,
+  "value": 1
+}

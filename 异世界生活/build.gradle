@@ -1,0 +1,179 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '6.0.54'
+    id 'org.spongepowered.mixin' version '0.7.38'
+}
+
+version = mod_version
+group = mod_group_id
+base { archivesName = mod_id }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.console.level', 'debug'
+            mods { "isekai_life" { source sourceSets.main } }
+        }
+        client { property 'forge.enabledGameTestNamespaces', mod_id }
+        server { property 'forge.enabledGameTestNamespaces', mod_id; args '--nogui' }
+        gameTestServer { property 'forge.enabledGameTestNamespaces', mod_id }
+        data {
+            workingDirectory project.file('run-data')
+            args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+        }
+    }
+}
+
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+// Mixin：刺客隐身的盔甲半透明渲染（client-only）
+// refmap 由 ForgeGradle 生成，dev 与生产都能解析到正确的方法名
+mixin {
+    add sourceSets.main, 'isekai_life.refmap.json'
+    config 'isekai_life.mixins.json'
+}
+
+
+// Non-ASCII comments and strings are normal in a Chinese-language project, but javac defaults to
+// the platform charset (GBK on a zh-CN Windows box) and then refuses to compile. Pin UTF-8 so the
+// build never depends on the machine's locale.
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+repositories {
+    maven { url = uri('../.maven-local') }
+    maven { url = 'https://bmclapi2.bangbang93.com/maven/' }
+    maven { url = 'https://maven.aliyun.com/repository/public/' }
+    mavenCentral()
+}
+
+// 「史诗战斗：重生」的 jar：只给 Mixin 注解处理器校验 @Mixin(targets=...) 用（compileOnly）。
+// 跟着测试实例的路径走；换了整合包版本时改这一行即可。路径不存在时下面的依赖会跳过，
+// 但 ResurrectionExecuteMixin 会因此编译失败——那种情况按提示把 jar 放到这个路径。
+def resurrectionJar = file('D:/mc/史诗战斗/versions/测试/mods/EpicFight-Resurrection-forge1.20.1-0.20.12.2.jar')
+
+// 「CombatEvolution」的 jar：同样只给 mixin AP 校验用（它的处决通道我们走反射）。
+def combatEvolutionJar = file('D:/mc/史诗战斗/versions/测试/mods/CombatEvolution-2.3.6-Forge-1.20.1.jar')
+
+// 「新生魔艺」的 jar：牧师两条流派直接订阅它的事件（EffectResolveEvent / SpellDamageEvent），
+// 所以需要 compileOnly 的编译期依赖。运行时不打包、不硬依赖：没装那个模组时
+// ArsNouveauListener 根本不会被加载（IsekaiLife 里先判 ModList）。路径不存在时跳过。
+def arsNouveauJar = file('D:/mc/史诗战斗/versions/测试/mods/ars_nouveau-1.20.1-4.12.7-all.jar')
+
+// 「匠魂」+ 「Mantle」的 jar：锻造师副职业要读写 ToolStack / ModifierId（compat/ForgesmithQuench），
+// 并且铸造台的熟练度采集是 mixin（mixin/common/CastingXpMixin）。两者都只要编译期存在。
+//
+// ⚠ 这里必须用 fileTree 通配版本号：匠魂在整合包里更新很频繁（3.11.2 → 3.11.x），
+// 写死文件名会在下次更新时让 mixin AP 报「target 找不到」。
+// ⚠ Mantle 也要一起加：TConstruct 的类签名里到处是 mantle 类型，缺它 javac 解析 ToolStack 会报
+// "cannot access slimeknights.mantle..."。
+def tinkersJar = fileTree(dir: 'D:/mc/史诗战斗/versions/测试/mods', include: ['TConstruct-*.jar'])
+def mantleJar = fileTree(dir: 'D:/mc/史诗战斗/versions/测试/mods', include: ['Mantle-*.jar'])
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+
+    // ⚠ 这行不能删：MixinGradle 0.7.38 在 ForgeGradle 6 + Gradle 8 下不会自动挂 mixin 的
+    // annotation processor，结果是 jar 里没有 isekai_life.refmap.json。开发环境看不出问题
+    // （dev 用 official 名，注解里的 "isInvisibleTo" 直接命中），但丢进正式实例后方法名是
+    // SRG（m_201773_ 之类），注入找不到目标 → required=true 会让游戏启动时崩在 MixinApplyError。
+    // 加上它以后 refmap 由 AP 生成并（经上面的 mixin { add ... }）打进 jar。
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    // 「完美格挡组」的公开事件（PerfectActionEvent / PerfectActionType）。
+    // 只编译期用，不打包、不进运行时依赖：没装那个模组时我们不会注册监听器（见 PerfectBlockListener）。
+    // 用 fileTree 而不是写死版本号，是为了它升级（1.3.0 → 1.4.x）时这边不用改。
+    compileOnly fileTree(dir: '../PerfectBlock/build/libs', include: ['efperfectblock-*.jar'])
+
+    // 「史诗战斗：重生」的 jar —— 只为了让 Mixin 注解处理器能校验
+    // `@Mixin(targets = "net.corruptdog.cdm.skill.identity.Execute")` 的目标类存在
+    // （见 mixin/common/ResurrectionExecuteMixin）。
+    // 没有它 AP 会报 "Mixin target ... could not be found" 并直接编译失败。
+    // 只 compileOnly：不打包、运行时不依赖；路径不存在时自动跳过（没装重生的机器也能构建）。
+    if (resurrectionJar.exists()) {
+        compileOnly files(resurrectionJar)
+    }
+
+    // 「CombatEvolution」的 jar —— 同样只为 mixin 注解处理器校验
+    // `@Mixin(targets = "net.shelmarow.combat_evolution.execution.ExecutionHandler")`（见
+    // mixin/common/CombatEvolutionAssassinateMixin）。只 compileOnly，运行时用反射调用它的
+    // entityForceExecute，不打包、不硬依赖。
+    if (combatEvolutionJar.exists()) {
+        compileOnly files(combatEvolutionJar)
+    }
+
+    // 匠魂 / Mantle：只编译期。运行时由整合包提供（缺装时锻造师整条链路由
+    // ProfessionModGate 挡在外面，不会加载 compat 类，见 IsekaiLife）。
+    compileOnly tinkersJar
+    compileOnly mantleJar
+
+    // 「新生魔艺」：牧师法术侧的事件入口（见 compat/ArsNouveauListener）。
+    // 同样只 compileOnly —— 编译期能引用到它的类型，运行时不打包、没装也不影响启动。
+    if (arsNouveauJar.exists()) {
+        compileOnly files(arsNouveauJar)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 自检（替代 JUnit）
+//
+// 本工程的绝对路径含中文字符（C:\Users\黑猫时辰\...）。Gradle 8.8 在 Windows 上启动
+// Test worker 时会抛：
+//   ClassNotFoundException: worker.org.gradle.process.internal.worker.GradleWorkerMain
+// 已验证这是 Gradle 自身的路径编码缺陷，与本工程代码无关（清空继承的 JAVA_TOOL_OPTIONS
+// 之后仍然复现；而 compileJava / jar / reobfJar 全部正常）。
+//
+// 所以断言不挂在 test worker 上，改成零依赖的 main：
+//   src/test/java/com/example/isekai_life/berserker/BerserkerMathChecks.java  ← 断言本体
+//   src/test/java/com/example/isekai_life/berserker/SelfCheck.java            ← 入口
+// 由下面这个 JavaExec 任务直接用 java 执行，退出码 = 失败条数。
+// ---------------------------------------------------------------------------
+tasks.register('selfCheck', JavaExec) {
+    group = 'verification'
+    description = '零依赖自检：在非 ASCII 工程路径下绕过 Gradle test worker'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.isekai_life.berserker.SelfCheck'
+}
+
+tasks.named('test', Test).configure {
+    testLogging {
+        events 'failed', 'skipped'
+        exceptionFormat = 'full'
+    }
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    var replaceProperties = [
+            minecraft_version: minecraft_version, minecraft_version_range: '[1.20.1,1.99)',
+            forge_version: forge_version, forge_version_range: '[47,)',
+            loader_version_range: '[47,)',
+            mod_id: mod_id, mod_name: mod_name, mod_license: mod_license,
+            mod_version: mod_version, mod_authors: mod_authors, mod_description: mod_description,
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties + [project: project]
+    }
+}
+
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes([
+                'Specification-Title'     : mod_id,
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.jar.archiveVersion,
+                'Implementation-Vendor'   : mod_authors,
+        ])
+    }
+    finalizedBy 'reobfJar'
+}

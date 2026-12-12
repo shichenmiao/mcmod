@@ -1,0 +1,94 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '6.0.54'
+}
+
+version = mod_version
+group = mod_group_id
+base { archivesName = mod_id }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.console.level', 'debug'
+            mods { "tachiaddon" { source sourceSets.main } }
+        }
+        client { property 'forge.enabledGameTestNamespaces', mod_id }
+        server { property 'forge.enabledGameTestNamespaces', mod_id; args '--nogui' }
+        gameTestServer { property 'forge.enabledGameTestNamespaces', mod_id }
+        data {
+            workingDirectory project.file('run-data')
+            args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+        }
+    }
+}
+
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+// Non-ASCII comments and strings are normal in a Chinese-language project, but javac defaults to
+// the platform charset (GBK on a zh-CN Windows box) and then refuses to compile. Pin UTF-8 so the
+// build never depends on the machine's locale.
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+repositories {
+    // libs/ 下的 Epic Fight / Resurrection 是发布版 jar，只有走 flatDir 才能被 fg.deobf 处理
+    // （直接写 files(...) 会被 ForgeGradle 判定为不可 deobf，拿 SRG 名去编译必然报错）
+    flatDir { dirs 'libs' }
+    // 工坊的本地 maven 缓存在 mcstudio/.maven-local；工程搬到 D 盘后不再相对可达，
+    // 直接指到工坊目录（读不到也不影响，Gradle 会跳过不存在的仓库）
+    maven { url = uri('C:/Users/黑猫时辰/mcstudio/.maven-local') }
+    // ⚠ 顺序有讲究：BMCLAPI 会间歇性返回 403（它把 jar 重定向到带签名的 mocdn 链接），
+    //   把通用仓库放前面、BMCLAPI 放最后，能拿到绝大多数依赖；实测 asm:9.9.1 只有 aliyun/central 有。
+    maven { url = 'https://maven.aliyun.com/repository/public/' }
+    mavenCentral()
+    maven { url = 'https://maven.minecraftforge.net/' }
+    maven { url = 'https://libraries.minecraft.net/' }
+    maven { url = 'https://bmclapi2.bangbang93.com/maven/' }
+}
+
+// Epic Fight 与 EpicFight-Resurrection 都是「发布版 SRG jar」，没有可用的 Maven 坐标，
+// 所以放进 libs/ 用 fg.deobf 就地 remap。编译只需要编译期可见，runClient 需要运行时可见。
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+
+    implementation fg.deobf(group: 'libs', name: 'epic-fight-20.14.17-mc1.20.1-forge', version: '1.0')
+    implementation fg.deobf(group: 'libs', name: 'EpicFight-Resurrection-forge1.20.1-0.20.12.2', version: '1.0')
+    // 连招树（ComboNode / ComboBasicAttack）来自无坚不摧
+    implementation fg.deobf(group: 'libs', name: 'epic-fight-invincible-lib-20.14.8.2-mc1.20.1-forge', version: '1.0')
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    var replaceProperties = [
+            minecraft_version: minecraft_version, minecraft_version_range: '[1.20.1,1.99)',
+            forge_version: forge_version, forge_version_range: '[47,)',
+            loader_version_range: '[47,)',
+            mod_id: mod_id, mod_name: mod_name, mod_license: mod_license,
+            mod_version: mod_version, mod_authors: mod_authors, mod_description: mod_description,
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties + [project: project]
+    }
+}
+
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes([
+                'Specification-Title'     : mod_id,
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.jar.archiveVersion,
+                'Implementation-Vendor'   : mod_authors,
+        ])
+    }
+    finalizedBy 'reobfJar'
+}

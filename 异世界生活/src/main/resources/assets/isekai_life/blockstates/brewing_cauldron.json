@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "water=false": { "model": "isekai_life:block/brewing_cauldron" },
+    "water=true": { "model": "isekai_life:block/brewing_cauldron" }
+  }
+}

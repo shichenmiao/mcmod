@@ -1,0 +1,483 @@
+package com.example.isekai_life.skill;
+
+import com.example.isekai_life.oath.BloodOath;
+
+/**
+ * 技能树节点目录。
+ *
+ * <h2>一棵树长什么样</h2>
+ * 每个职业一棵树，节点用「列 + 行」表示位置，用 {@link #requiredId()} 表示前置、用
+ * {@link #exclusiveGroup()} 表示互斥组。界面只负责把这些数字画成连线，规则判断全在
+ * {@link SkillTreeRules}（纯逻辑、零 MC 依赖、可被 selfCheck 直接跑）。
+ *
+ * <pre>
+ * 狂战士（11 个节点，两条平行流派）：
+ *   承伤流（护甲换血）：
+ *     [1,0] 血之淬炼 ─── [2,0] 痛觉盛宴
+ *   [0,1] 无惧痛苦（根）
+ *     [1,2] 铁皮     ─── [2,2] 二次呼吸
+ *
+ *   血魔流（吸血）：
+ *   [0,3] 血魔之怒（并列根）─ [1,3] 鲜血代偿 ─ [2,3] 猩红残影
+ *          ─ [3,3] 血之狂宴 ─ [4,3] 血液沸腾 ─ [5,3] 生命养料
+ *
+ *   两排完全分开：承伤流占 row 0-2，血魔流整排落在 row 3，
+ *   连线不会穿过对方节点（0.5.29 从「血魔之怒 [0,2] / 鲜血代偿 [1,1]」改过来，
+ *   原来 [1,1] 夹在血之淬炼与铁皮中间，那条前置线斜穿过去看着像两棵树缠在一起）。
+ *
+ *   互斥组 "berserker_path"：血之淬炼 与 铁皮 只能选一条；
+ *   互斥组 "berserker_root"：无惧痛苦 与 血魔之怒 只能选一个。
+ *   选了血魔之怒 → 无惧痛苦永久不可学 → 它的整条分支（血之淬炼/铁皮/两个终端）也全部不可学。
+ *
+ *   ⚠ row 3 在树视口（下边界 y=200）之外，所以要往下拖才能看到血魔流——
+ *   这是故意的：视口高度只有 174px，放不下 4 行 60px 的格子。
+ * </pre>
+ *
+ * <h2>剑士 / 牧师 / 游侠（当前版本起各有一个流派根）</h2>
+ * <pre>
+ *   剑士： [0,1] 盾卫流派 ── [1,1] 盾牌反击      （同排平行，前置关系但不互斥）
+ *   游侠： [0,0] 极限流派                          （与迅捷流派互斥）
+ *          [0,2] 迅捷流派
+ *   牧师： [0,0] 治愈流派                          （与伤害流派互斥）
+ *          [0,2] 伤害流派
+ *   魔法师：[0,1] 魔符铭刻 ── [1,1] 定位魔符      （根 + 每个魔符一格，右向延伸）
+ * </pre>
+ * 三个职业此前是「筹备中」：可见但没有任何机制。本版给它们各补了首个流派节点，
+ * 所以 {@code BloodOath} 里对应的 {@code available} 已经打开——否则节点存在却刻印不了。
+ *
+ * <h2>约定</h2>
+ * <ul>
+ *   <li>{@code id} 同时是翻译键后缀（{@code isekai.skill.<id>}）与贴图文件名后缀
+ *       （{@code textures/gui/skill_<id>.png}），自检会逐条核对资源存在；</li>
+ *   <li>新节点只能追加在末尾（学习记录存的是 id 字符串，不用 ordinal，追加是安全的）；</li>
+ *   <li>每个非空树必须有且只有一个根（{@code requiredId == null}），就是「护甲换血」那个被动。</li>
+ * </ul>
+ */
+public enum SkillNode {
+
+    /** 根节点：狂战士的「护甲换血」，效果与 1.0 完全一致。 */
+    UNBREAKABLE("unbreakable", BloodOath.BERSERKER, 1, null, "berserker_root", 0, 1),
+
+    /** 互斥分支 A：单次回填上限 +5 个百分点。 */
+    BLOOD_TEMPERING("blood_tempering", BloodOath.BERSERKER, 1, "unbreakable", "berserker_path", 1, 0),
+
+    /** 互斥分支 B：池上限 +10%。 */
+    IRONHIDE("ironhide", BloodOath.BERSERKER, 1, "unbreakable", "berserker_path", 1, 2),
+
+    /** A 线终端：回填系数 +10%（需要血之淬炼）。 */
+    PAIN_FEAST("pain_feast", BloodOath.BERSERKER, 1, "blood_tempering", null, 2, 0),
+
+    /** B 线终端：池上限再 +10%（需要铁皮，与铁皮叠乘）。 */
+    SECOND_WIND("second_wind", BloodOath.BERSERKER, 1, "ironhide", null, 2, 2),
+
+    /**
+     * 并列根（分支天赋）：与「无惧痛苦」互斥的另一种形态。
+     *
+     * <p>护甲只发挥 40% 的效率（不换血），造成伤害转化生命值。放在 [0,3]：
+     * 与「无惧痛苦」同在 col 0（并列的两个起点），但整排下移，让血魔流自成一行。</p>
+     *
+     * <p>互斥组 {@code berserker_root} 与「无惧痛苦」相同，所以两者只能选一个——
+     * 选了它之后「血之淬炼 / 铁皮」因为前置缺失而全部不可学（这是有意的联动，不是遗漏）。</p>
+     */
+    BLOOD_DEMON_WRATH("blood_demon_wrath", BloodOath.BERSERKER, 1, null, "berserker_root", 0, 3),
+
+    /**
+     * 刺客的第一个天赋：暗杀专家。
+     *
+     * <p>刺客技能树的根节点，坐标 (0,1)。效果：护甲效率 20%、影子形态隐身且不被生物锁定、
+     * 潜行移速 +50%、身后右键处决（对 boss 改为攻击力 3 倍伤害）。</p>
+     */
+    ASSASSINATION_EXPERT("assassination_expert", BloodOath.ASSASSIN, 1, null, null, 0, 1),
+
+    /**
+     * 刺客的第二个天赋：暗影天性（0.5.0 新增）。
+     *
+     * <p>完美闪避（由附属模组「PerfectBlock」判定）后获得 <b>1 次</b>使用机会；战斗中再按一次
+     * 鼠标侧键就消耗它、立刻进入一次限时隐身（{@code AssassinRules.INSTINCT_DURATION_TICKS}）。
+     * 机会同时最多 1 次，不叠加。</p>
+     *
+     * <p>前置是「暗杀专家」：它给的那套隐身/护甲/处决是暗影天性的地基（复用同一份实现，
+     * 不另起一套隐身状态）。坐标 (1,1) 放在暗杀专家正右方，视觉上是一条直线。</p>
+     */
+    SHADOW_INSTINCT("shadow_instinct", BloodOath.ASSASSIN, 1, "assassination_expert", null, 1, 1),
+
+    /**
+     * 刺客的第三个天赋：瞬影杀（0.5.6 新增，主动技能）。
+     *
+     * <p>影子状态下按 V：把玩家瞬移到准星目标的背后，造成一次等同于攻击力的伤害。
+     * 若这次伤害击杀目标 → 触发处决表现、<b>不破除隐身</b>、冷却立刻清零（可以接着用）；
+     * 未击杀 → 走既有的「造成伤害致影子状态破除」路径，进入冷却。</p>
+     *
+     * <p>前置是「暗影天性」：它保证战斗中也能隐一次，而瞬影杀要求处于隐身状态。
+     * 坐标 (2,1) 接在暗影天性正右方，三个节点排成一条直线。</p>
+     */
+    BLINK_STRIKE("blink_strike", BloodOath.ASSASSIN, 1, "shadow_instinct", null, 2, 1),
+
+    /**
+     * 刺客的第四个天赋：暗影斗篷（0.5.8 新增，主动技能）。
+     *
+     * <p>按 V：清除身上所有负面状态并立刻进入隐身（直接开启常驻影子形态，复用既有隐身实现），
+     * 冷却 120 秒。与瞬影杀的区别：瞬影杀是进攻手段（侧键4 + 左键），斗篷是脱身/清状态手段。</p>
+     *
+     * <p>前置是「瞬影杀」：保持四个节点一条直线，也符合「先会打、再会跑」的成长顺序。</p>
+     */
+    SHADOW_CLOAK("shadow_cloak", BloodOath.ASSASSIN, 1, "blink_strike", null, 3, 1),
+
+    /**
+     * 刺客的第五个天赋：死兆（0.5.10 新增，主动标记）。
+     *
+     * <p>按鼠标侧键5 标记准星目标；此后每对它完成一次处决，都会给它叠一层易伤
+     * （伤害放大 50%），并减少暗影斗篷 5 秒冷却。</p>
+     *
+     * <p>前置是「暗影斗篷」：斗篷的冷却减免是死兆的收益之一，两个技能在数值上互相咬合。</p>
+     *
+     * <p>0.5.14 起与「灾兆群袭」同属互斥组 {@code assassin_execution}：两者都在改「处决打出去之后
+     * 发生什么」，一个是给目标叠易伤继续处决，一个是干脆放弃处决改群伤，语义上必须二选一。</p>
+     */
+    DEATH_OMEN("death_omen", BloodOath.ASSASSIN, 1, "shadow_cloak", "assassin_execution", 4, 1),
+
+    /**
+     * 刺客的第六个天赋：灾兆群袭（0.5.14 新增）——「死兆」的互斥分支。
+     *
+     * <p>学会后<b>对非 boss 的处决不再处决</b>，改为向周围 5 格内的所有单位各投掷一把飞刀，
+     * 每把造成攻击力 2 倍伤害；对 boss 的处决保持原样（攻击力 3 倍、不处决）。
+     * 飞刀外观直接用手持匕首的物品模型/贴图，所以「不同匕首 → 不同飞刀」不需要映射表。</p>
+     *
+     * <p>前置与死兆完全相同（暗影斗篷），坐标 (4,2)：死兆正下方，同列不同行，
+     * 两者在互斥组 {@code assassin_execution} 里二选一。</p>
+     */
+    CALAMITY_SWARM("calamity_swarm", BloodOath.ASSASSIN, 1, "shadow_cloak", "assassin_execution", 4, 2),
+
+    /**
+     * 刺客的第七个天赋：极限切割（显形处决）。
+     *
+     * <p>显形（没有影子形态 / 暗影天性隐身）时也能<b>勉强</b>打出处决：动作沿用 boss 处决那套
+     * 「只给玩家播」的直接播放动画（不新建动画、不由第三方结算伤害），随后自己结算。</p>
+     *
+     * <ul>
+     *   <li>默认只有<b>半额</b>处决伤害（{@code 攻击力 × 1.5}）；</li>
+     *   <li>动作开始后 <b>0.7 秒</b>内招架成功 → 升到正常处决伤害（{@code 攻击力 × 3}）；</li>
+     *   <li><b>0.4 秒</b>内完美招架（判定沿用「完美格挡组」的公开事件）→ 正常伤害 + 进入隐身；</li>
+     *   <li>学了灾兆群袭时：动画结束后沿用它那套投掷飞刀，半额 = 每把 {@code 攻击力 × 1}，
+     *       招架成功/完美 = 每把 {@code 攻击力 × 2}。</li>
+     * </ul>
+     *
+     * <p><b>位置与前置（0.5.26 修正）</b>：放在死兆 / 灾兆群袭<b>之后</b>——坐标 (5,1)，与死兆同排、
+     * 在它右侧；前置是<b>「死兆 或 灾兆群袭」二选一</b>（{@link #alternateRequiredId()}）。
+     * 用户口径是「选择死兆和选择灾兆群袭均可学习」，所以不能只挂其中一个当硬前置，
+     * 也不能进互斥组。两条连线在界面上都画出来。</p>
+     */
+    EXTREME_SLASH("extreme_slash", BloodOath.ASSASSIN, 1, "death_omen", null, 5, 1, "calamity_swarm"),
+
+    /**
+     * 狂战士 · 血魔流派的第一层天赋：鲜血代偿。
+     *
+     * <p>效果：血魔之怒的吸血（造成伤害转化生命值）随<b>已损失生命</b>提高——
+     * 满血 ×1.0，半血 ×1.5，残血 ×2.0（{@link SkillEffects#bloodCompensationMultiplier}）。
+     * 定位是「越危险越能续命」，把血魔之怒从固定比例吸血变成一条「残血收益曲线」。</p>
+     *
+     * <p><b>坐标 (1,3)</b>：与血魔之怒同排、紧邻右侧，血魔流整排落在 row 3，
+     * 与承伤流（row 0-2）完全分开，前置连线不会斜穿别人的节点。</p>
+     *
+     * <p><b>为什么不进互斥组</b>：它只在血魔之怒形态下有意义（前置就是血魔之怒），
+     * 学不到血魔之怒的人天然学不了它，不需要再叠一层互斥。</p>
+     */
+    BLOOD_COMPENSATION("blood_compensation", BloodOath.BERSERKER, 1, "blood_demon_wrath", null, 1, 3),
+
+    /**
+     * 狂战士 · 血魔流派的第二层天赋：猩红残影（血盾）。
+     *
+     * <p>效果：满血时继续吸血，<b>溢出的治疗量</b>转为「血盾」，
+     * 上限 = 最大生命的 {@value SkillEffects#CRIMSON_SHIELD_CAP_RATIO}（30%）。
+     * 血盾由原版 {@code absorption} 承载：受伤时引擎会先扣盾再扣血，血条上显示为金色心。</p>
+     *
+     * <p><b>为什么用 absorption 而不是新开一个字段</b>：absorption 本来就是「先于生命被扣除的临时血量」，
+     * 与血盾语义一致；它是 {@code SynchedEntityData}，客户端自动同步、原版血条自动画，
+     * 不用自己写同步包和 HUD。代价是重登不保留（临时盾，战斗内有效即可）。</p>
+     *
+     * <p><b>坐标 (2,3)</b>：接在鲜血代偿右侧，血魔流第三格。</p>
+     */
+    CRIMSON_AFTERIMAGE("crimson_afterimage", BloodOath.BERSERKER, 1, "blood_compensation", null, 2, 3),
+
+    /**
+     * 狂战士 · 血魔流派的第三层天赋：血之狂宴（主动，V 键）。
+     *
+     * <p>施放后 10 秒内，每 1 秒对 5 格内所有生物造成 2 点魔法伤害，
+     * 并把「实际伤害 × 50% × 鲜血代偿倍率」转成自身治疗（溢出再走猩红残影转盾）。
+     * 三件套合成一个循环：狂宴持续吸血 → 残血倍率抬升 → 满血溢出转盾。</p>
+     *
+     * <p><b>坐标 (3,3)</b>：血魔流第四格，整排仍在 row 3，与承伤流（row 0-2）平行不交错。</p>
+     */
+    BLOOD_FEAST("blood_feast", BloodOath.BERSERKER, 1, "crimson_afterimage", null, 3, 3),
+
+    /**
+     * 狂战士 · 血魔流派的第四层天赋：血液沸腾（主动，鼠标侧键4）。
+     *
+     * <p>开启后 30 秒内，<b>所有吸血都不再回复生命</b>，而是等量转成<b>真实伤害</b>，
+     * 打给「这一次吸血对应的那个目标」（来源已死亡则跳过）。真实伤害绕过护甲与抗性。
+     * 冷却 60 秒，且<b>从状态结束后才开始计时</b>——状态期间冷却不推进。</p>
+     *
+     * <p><b>为什么吸血量按「原始值」而不是「实际回复量」</b>：如果按实际回复量，满血时回复 0、
+     * 技能在满血时完全失效，与「开 30 秒爆发」的定位矛盾。按原始值则满血也能把吸血全部转成伤害，
+     * 与猩红残影「满血溢出转盾」是同一个设计口径（都承认满血也有产出）。</p>
+     *
+     * <p><b>坐标 (4,3)</b>：血魔流第五格，row 3 不变，与承伤流仍平行。</p>
+     */
+    BLOOD_BOILING("blood_boiling", BloodOath.BERSERKER, 1, "blood_feast", null, 4, 3),
+
+    /**
+     * 狂战士 · 血魔流派的第五层天赋：生命养料（被动）。
+     *
+     * <p>效果：<b>血液沸腾期间</b>每击杀一个生物，恢复自身最大生命的 {@value SkillEffects#LIFE_NOURISHMENT_HEAL_RATIO}
+     * （20 点血条 → 每次击杀回 1 点）。与沸腾是配套关系：沸腾把吸血转成伤害，这条把「击杀」
+     * 变成另一条回复渠道，让 30 秒爆发期不至于只剩输出、完全不回血。</p>
+     *
+     * <p><b>为什么只认「击杀者是自己」</b>：判定挂在 {@code LivingDeathEvent} 上，
+     * 直接读 {@code source.getEntity()}。若最后一下是摔落 / 岩浆 / 别的生物，击杀者不是玩家，
+     * 不给治疗——这就是「你击杀了生物」的字面口径。</p>
+     *
+     * <p><b>坐标 (5,3)</b>：血魔流第六格，row 3 不变，前置是「血液沸腾」，
+     * 与承伤流（row 0-2）依旧平行不交错。</p>
+     */
+    LIFE_NOURISHMENT("life_nourishment", BloodOath.BERSERKER, 1, "blood_boiling", null, 5, 3),
+
+    // ------------------------------------------------------------------
+    // 本版：游侠 / 牧师 / 剑士的首个流派节点
+    //
+    // 三个职业的树都是「并列根」形态：每个流派自己就是根，互相之间用互斥组二选一。
+    // 放 (0,0) 与 (0,2)：同列不同行，界面上上下并列、各自一条独立起点，
+    // 不会出现「点了 A 才解锁 B」这种假前置（流派之间是平级取舍，不是成长链）。
+    // ------------------------------------------------------------------
+
+    /**
+     * 游侠 · 极限流派（并列根，互斥组 {@code ranger_school}）。
+     *
+     * <p>用护甲与生存换输出：护甲效率 0（不享受护甲加成）、受到伤害 ×2、造成伤害 +100%；
+     * 闪避后再叠一层限时增伤（普通 ×1.5 / 完美 ×2）。数值见 {@link RangerEffects}。</p>
+     */
+    RANGER_EXTREME("ranger_extreme", BloodOath.RANGER, 1, null, "ranger_school", 0, 0),
+
+    /**
+     * 游侠 · 迅捷流派（并列根，互斥组 {@code ranger_school}）。
+     *
+     * <p>护甲只发挥 60%；闪避与完美闪避的判定窗口翻倍；普通闪避后下次射击多 1 箭、
+     * 完美闪避多 2 箭。与极限流派互斥。</p>
+     */
+    RANGER_SWIFT("ranger_swift", BloodOath.RANGER, 1, null, "ranger_school", 0, 2),
+
+    /**
+     * 牧师 · 治愈流派（并列根，互斥组 {@code priest_school}）。
+     *
+     * <p>治疗法术效力 +50%、伤害法术伤害 -80%。「法术」的口径以「新生魔艺」为准，
+     * 见 {@code PriestEffects} 与 {@code compat.ArsNouveauListener}。</p>
+     */
+    PRIEST_HEALING("priest_healing", BloodOath.PRIEST, 1, null, "priest_school", 0, 0),
+
+    /**
+     * 牧师 · 伤害流派（并列根，互斥组 {@code priest_school}）。
+     *
+     * <p>治疗法术不再治疗，改为扣除等量生命值；法术伤害的 50% 转化为周围队友的治疗。
+     * 与治愈流派互斥。</p>
+     */
+    PRIEST_DAMAGE("priest_damage", BloodOath.PRIEST, 1, null, "priest_school", 0, 2),
+
+    /**
+     * 剑士 · 盾卫流派（根节点）。
+     *
+     * <p>挑衅：附近敌对的生物优先把目标切成你。放在 (0,1)——技能树的默认选中行，
+     * 界面上与右侧的「盾牌反击」处于同一行，两个图标是平行摆放的。</p>
+     */
+    SWORDSMAN_SHIELD_GUARD("swordsman_shield_guard", BloodOath.SWORDSMAN, 1, null, null, 0, 1),
+
+    /**
+     * 剑士 · 盾牌反击（前置：盾卫流派，<b>不与它互斥</b>）。
+     *
+     * <p>防御形态（举盾/EF 招架）受伤后 0.5 秒内按攻击键，把这一次伤害完全无效并等额返还给来源。
+     * 坐标 (1,1)：与盾卫流派同排紧邻右侧，连线是水平的，所以界面上两枚图标平行展示。</p>
+     */
+    SWORDSMAN_SHIELD_COUNTER("swordsman_shield_counter", BloodOath.SWORDSMAN, 1,
+            "swordsman_shield_guard", null, 1, 1),
+
+    // ------------------------------------------------------------------
+    // 本版：魔法师（第一个自有魔符「定位魔符」）
+    //
+    // 结构刻意做成「根 + 每个魔符一格」的两层：根代表「会铭刻魔符」这件事本身，
+    // 之后每加一个魔符就在右边接一格（列号递增）。这样「部分魔符可通过天赋解锁」
+    // 在数据层就是一行 enum，不需要在 handler 里写 switch。
+    // ------------------------------------------------------------------
+
+    /**
+     * 魔法师 · 魔符铭刻（根节点）。
+     *
+     * <p>效果两层：</p>
+     * <ol>
+     *   <li><b>门禁</b>：本模组自有魔符都要求「已学本节点」才能施放
+     *       （{@code glyph.GlyphRules#canCast}）。没学它时法术书里选中定位魔符会被拒绝并提示；</li>
+     *   <li><b>数值</b>：新生魔艺的法术伤害 +10%（{@code MagicianEffects}），
+     *       落点是 {@code SpellDamageEvent.Pre}，与牧师的 −80% / 转治疗走同一个事件的不同分支。</li>
+     * </ol>
+     *
+     * <p><b>坐标 (0,1)</b>：与剑士「盾卫流派」同一格，是技能树默认选中行——
+     * 玩家打开魔法师树第一眼就落在根节点上。</p>
+     */
+    MAGICIAN_GLYPH_INSCRIPTION("magician_glyph_inscription", BloodOath.MAGICIAN, 1, null, null, 0, 1),
+
+    /**
+     * 魔法师 · 定位魔符（{@code glyph.IsekaiGlyph#LOCATE} 的解锁节点）。
+     *
+     * <p>学会后可以把「定位魔符」施放出去：把脚下的方块记成目标点，并把这条法术<b>之后</b>的部件
+     * 整段扣下来，延迟（默认 3 秒）之后以该方块为命中目标重新结算一次。
+     * 于是「定位 → 火焰/爆炸」是定点延时攻击，「定位 → 放置方块」是延时建造。</p>
+     *
+     * <p>数据与生命周期见 {@code glyph.GlyphTrigger}（目标点 + 三个时间戳 + 待执行链）与
+     * {@code glyph.GlyphHandler}（挂载 / tick / 覆盖 / 过期 / 取消）。</p>
+     *
+     * <p><b>坐标 (1,1)</b>：接在根节点正右方，两个图标水平并列、连线是一段横线——
+     * 与「剑士 · 盾卫流派 → 盾牌反击」是同一种排版，玩家不需要重新学怎么读这棵树。</p>
+     */
+    MAGICIAN_GLYPH_LOCATE("magician_glyph_locate", BloodOath.MAGICIAN, 1,
+            "magician_glyph_inscription", null, 1, 1);
+
+    private final String id;
+    private final BloodOath job;
+    private final int cost;
+    private final String requiredId;
+    /**
+     * 备选前置：与 {@link #requiredId} <b>二选一</b>（学过任一即可）。
+     *
+     * <p>目前只有「极限切割」用：它要求「死兆 或 灾兆群袭」——两者互斥，玩家只会学到其中一个。
+     * {@code null} 表示没有备选前置（绝大多数节点）。</p>
+     */
+    private final String alternateRequiredId;
+    private final String exclusiveGroup;
+    private final int column;
+    private final int row;
+
+    SkillNode(String id, BloodOath job, int cost, String requiredId, String exclusiveGroup,
+              int column, int row) {
+        this(id, job, cost, requiredId, exclusiveGroup, column, row, null);
+    }
+
+    SkillNode(String id, BloodOath job, int cost, String requiredId, String exclusiveGroup,
+              int column, int row, String alternateRequiredId) {
+        this.id = id;
+        this.job = job;
+        this.cost = cost;
+        this.requiredId = requiredId;
+        this.alternateRequiredId = alternateRequiredId;
+        this.exclusiveGroup = exclusiveGroup;
+        this.column = column;
+        this.row = row;
+    }
+
+    /** 稳定字符串 id，同时用作翻译键后缀与贴图名后缀。 */
+    public String id() {
+        return this.id;
+    }
+
+    /** 这个节点属于哪个职业的技能树。 */
+    public BloodOath job() {
+        return this.job;
+    }
+
+    /** 学习它要花多少技能点。 */
+    public int cost() {
+        return this.cost;
+    }
+
+    /** 前置节点 id；{@code null} 表示根节点。 */
+    public String requiredId() {
+        return this.requiredId;
+    }
+
+    /** 互斥组名；{@code null} 表示不与任何节点互斥。 */
+    public String exclusiveGroup() {
+        return this.exclusiveGroup;
+    }
+
+    /** 树里的列（0 = 根这一列，向右递增）。 */
+    public int column() {
+        return this.column;
+    }
+
+    /** 树里的行（0 = 上，2 = 下，根在 1）。 */
+    public int row() {
+        return this.row;
+    }
+
+    public String nameKey() {
+        return "isekai.skill." + this.id;
+    }
+
+    public String descKey() {
+        return this.nameKey() + ".desc";
+    }
+
+    /** 技能图标路径（相对 {@code assets/isekai_life}）。界面与自检读同一个来源。 */
+    public String iconPath() {
+        return "textures/gui/skill_" + this.id + ".png";
+    }
+
+    /** 前置节点对象；根节点返回 {@code null}。 */
+    public SkillNode required() {
+        return this.requiredId == null ? null : byId(this.requiredId);
+    }
+
+    /** 备选前置节点对象（与 {@link #required()} 二选一）；没有备选时返回 {@code null}。 */
+    public SkillNode alternateRequired() {
+        return this.alternateRequiredId == null ? null : byId(this.alternateRequiredId);
+    }
+
+    /** 是否有「二选一」的备选前置（目前只有「极限切割」）。 */
+    public boolean hasAlternatePrerequisite() {
+        return this.alternateRequiredId != null;
+    }
+
+    public net.minecraft.network.chat.Component displayName() {
+        return net.minecraft.network.chat.Component.translatable(this.nameKey());
+    }
+
+    public net.minecraft.network.chat.Component description() {
+        return net.minecraft.network.chat.Component.translatable(this.descKey());
+    }
+
+    /** 按 id 反查；未知值返回 {@code null}（脏存档里的旧技能 id 直接忽略，不报错）。 */
+    public static SkillNode byId(String id) {
+        if (id != null) {
+            for (SkillNode node : values()) {
+                if (node.id.equals(id)) {
+                    return node;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** 某个职业的全部节点，按枚举顺序（界面按列/行摆放，不依赖这个顺序）。 */
+    public static SkillNode[] tree(BloodOath job) {
+        int count = 0;
+        for (SkillNode node : values()) {
+            if (node.job == job) {
+                count++;
+            }
+        }
+        SkillNode[] result = new SkillNode[count];
+        int cursor = 0;
+        for (SkillNode node : values()) {
+            if (node.job == job) {
+                result[cursor++] = node;
+            }
+        }
+        return result;
+    }
+
+    /** 某个职业的根节点；没有树（筹备中职业）时返回 {@code null}。 */
+    public static SkillNode root(BloodOath job) {
+        for (SkillNode node : values()) {
+            if (node.job == job && node.requiredId == null) {
+                return node;
+            }
+        }
+        return null;
+    }
+}

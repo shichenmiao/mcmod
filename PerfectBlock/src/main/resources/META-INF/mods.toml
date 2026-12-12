@@ -1,0 +1,52 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="${mod_license}"
+issueTrackerURL="https://example.invalid/efperfectblock"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+description='''${mod_description}'''
+authors="${mod_authors}"
+
+# Unifies WOM CounterAttack's parry window with this mod's window.
+# Keep this file ASCII-only: processResources expands it with the platform charset on Windows.
+[[mixins]]
+config="${mod_id}.mixins.json"
+
+[[dependencies.${mod_id}]]
+    modId="forge"
+    mandatory=true
+    versionRange="${forge_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="epicfight"
+    mandatory=true
+    versionRange="[20.14.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+# Optional soft dependencies: the mixin/data only apply when these are present.
+[[dependencies.${mod_id}]]
+    modId="wom"
+    mandatory=false
+    versionRange="[2.0.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="efn"
+    mandatory=false
+    versionRange="[3.4.0,)"
+    ordering="AFTER"
+    side="BOTH"

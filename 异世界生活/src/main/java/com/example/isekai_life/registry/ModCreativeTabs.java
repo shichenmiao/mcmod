@@ -1,0 +1,54 @@
+package com.example.isekai_life.registry;
+
+import com.example.isekai_life.IsekaiLife;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.RegistryObject;
+
+/**
+ * 创造模式物品栏分页。1.0 只有一件物品，但仍然单开一页：
+ * 塞进原版「工具」页的话，1.1 加第二、第三件时会显得很挤，而且玩家找不到。
+ */
+public final class ModCreativeTabs {
+
+    public static final DeferredRegister<CreativeModeTab> TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, IsekaiLife.MOD_ID);
+
+    public static final RegistryObject<CreativeModeTab> MAIN = TABS.register("main",
+            () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.isekai_life.main"))
+                    // icon 的 lambda 在渲染时才执行，那时物品一定注册完了；写成常量会在构造期拿到 null
+                    .icon(() -> new ItemStack(ModItems.ISEKAI_LEDGER.get()))
+                    .displayItems((parameters, output) -> {
+                        output.accept(ModItems.ISEKAI_LEDGER.get());
+                        output.accept(ModItems.SKILL_POINT_SCROLL.get());
+                        // 炼药一套：锅 + 勺 + 一瓶示例。示例药水给的是「夜视 3 分钟」，
+                        // 让玩家在创造栏里就能看出这东西喝下去是什么样（没有炼药人，tooltip 不会多出那两行）。
+                        output.accept(ModItems.BREWING_CAULDRON.get());
+                        output.accept(ModItems.POTION_LADLE.get());
+                        output.accept(com.example.isekai_life.brewing.ItemBrewedPotion.create(
+                                java.util.List.of(new MobEffectInstance(MobEffects.NIGHT_VISION, 3600, 0)), null));
+                        // 喷溅/滞留的示例：同一条夜视配方，只是容器不同——
+                        // 玩家在创造栏里就能对上「火药 / 龙息」两步修饰的结果长什么样
+                        output.accept(com.example.isekai_life.brewing.ItemBrewedPotion.create(
+                                com.example.isekai_life.brewing.BrewedPotionType.SPLASH,
+                                java.util.List.of(new MobEffectInstance(MobEffects.NIGHT_VISION, 3600, 0)), null));
+                        output.accept(com.example.isekai_life.brewing.ItemBrewedPotion.create(
+                                com.example.isekai_life.brewing.BrewedPotionType.LINGERING,
+                                java.util.List.of(new MobEffectInstance(MobEffects.NIGHT_VISION, 3600, 0)), null));
+                    })
+                    .build());
+
+    private ModCreativeTabs() {
+    }
+
+    public static void register(IEventBus bus) {
+        TABS.register(bus);
+    }
+}

@@ -1,0 +1,112 @@
+buildscript {
+    repositories {
+        // MixinGradle：dev 环境需要它来把 mixin 配置注册进 MixinBootstrap（目录 mod 没有 MANIFEST）
+        maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+        maven { url = 'https://maven.aliyun.com/repository/public/' }
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'org.spongepowered:mixingradle:0.7.38'
+    }
+}
+
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'net.minecraftforge.gradle' version '6.0.54'
+}
+
+apply plugin: 'org.spongepowered.mixin'
+
+version = mod_version
+group = mod_group_id
+base { archivesName = mod_id }
+
+mixin {
+    add sourceSets.main, "${mod_id}.refmap.json"
+    config "${mod_id}.mixins.json"
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.console.level', 'debug'
+            // 关键：Epic Fight 发布 jar 里的 mixin refmap 是 SRG 名（m_xxxxx_），
+            // 而 dev 环境用 official 名。不开这两个属性，EF 的 MixinLivingEntity / MixinPlayer
+            // 等会在 dev 环境全部注入失败，服务器一进实体 tick 就崩（"Getting synched entity data"）。
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+            mods { "efperfectblock" { source sourceSets.main } }
+        }
+        client {}
+        server { args '--nogui' }
+    }
+}
+
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+// 源码里有中文注释，javac 默认按平台字符集（zh-CN 下是 GBK）读会乱码/报错，这里固定 UTF-8。
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+repositories {
+    // Epic Fight 是「发布版 SRG jar」，没有可用 Maven 坐标；放 libs/ 交给 fg.deobf 就地 remap。
+    // 直接写 files(...) 会被 ForgeGradle 判定为不可 deobf，用 SRG 名编译必然报错。
+    flatDir { dirs 'libs' }
+    maven { url = uri('C:/Users/黑猫时辰/mcstudio/.maven-local') }
+    maven { url = 'https://maven.aliyun.com/repository/public/' }
+    mavenCentral()
+    maven { url = 'https://maven.minecraftforge.net/' }
+    maven { url = 'https://libraries.minecraft.net/' }
+    maven { url = 'https://bmclapi2.bangbang93.com/maven/' }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    // 编译期与运行期都只需要 Epic Fight 本体（本模组不加任何第三方依赖）。
+    implementation fg.deobf(group: 'libs', name: 'epic-fight-20.14.17-mc1.20.1-forge', version: '1.0')
+    // WOM 只在 dev 环境可见：Mixin 的 targets 用字符串（不需要编译依赖），
+    // 但运行时必须能加载 reascer.wom.skill.guard.CounterAttack，Mixin 才做得了注入。
+    // 生产环境由整合包提供 WOM，这个 jar 不会打进产物。
+    runtimeOnly fg.deobf(group: 'libs', name: 'WeaponsOfMiracles-2.0.171-mc1.20.1-forge', version: '1.0')
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: '[1.20.1,1.21)',
+            forge_version          : forge_version,
+            forge_version_range    : '[47,)',
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : mod_description
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml']) {
+        expand replaceProperties + [project: project]
+    }
+}
+
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes([
+                'Specification-Title'   : mod_id,
+                'Specification-Vendor'  : mod_authors,
+                'Specification-Version' : '1',
+                'Implementation-Title'  : project.name,
+                'Implementation-Version': project.jar.archiveVersion,
+                'Implementation-Vendor' : mod_authors,
+                // 生产环境靠这行注册 mixin（dev 环境由 mods.toml 的 [[mixins]] 生效），两者都写才稳
+                'MixinConfigs'          : "${mod_id}.mixins.json"
+        ])
+    }
+    finalizedBy 'reobfJar'
+}

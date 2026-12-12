@@ -1,0 +1,13 @@
+{
+  "itemGroup.tachiaddon": "太刀附属",
+  "item.tachiaddon.s_wooden_tachi": "强化木制太刀",
+  "item.tachiaddon.s_stone_tachi": "强化石制太刀",
+  "item.tachiaddon.s_iron_tachi": "强化铁太刀",
+  "item.tachiaddon.s_golden_tachi": "强化金制太刀",
+  "item.tachiaddon.s_diamond_tachi": "强化钻石太刀",
+  "item.tachiaddon.s_netherite_tachi": "强化下界合金太刀",
+  "skill.tachiaddon.tachi_combo": "太刀连招",
+  "skill.tachiaddon.tachi_combo.tooltip": "左键短按：普攻四连（冲刺中：冲刺斩 / 空中：空中斩）\n左键长按约半秒：原版固有技「无想的一刀」\n侧键：纳刀待机，再按一次收刀\n纳刀时左键：拔刀斩（前冲 5 格）",
+  "key.tachiaddon.category": "太刀附属",
+  "key.tachiaddon.sheath": "纳刀 / 收刀"
+}

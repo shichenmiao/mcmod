@@ -1,0 +1,16 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.hm.efperfectblock.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "MixinCounterAttack"
+  ],
+  "client": [
+    "client.MixinSkillManager",
+    "client.MixinCapabilitySkill"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

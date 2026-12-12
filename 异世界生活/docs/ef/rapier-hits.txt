@@ -1,0 +1,14 @@
+[refm/en_us] creativetab.rapiers_tab = Rapier Mod
+[refm/en_us] epicfight.weapon_category.amethyst_rapier = Amethyst Rapier
+[refm/en_us] epicfight.weapon_category.ender_rapier = Enderite Rapier
+[refm/en_us] epicfight.weapon_category.ocean_rapier = Oceanite Rapier
+[refm/en_us] epicfight.weapon_category.rapier = Rapier
+[refm/en_us] epicfight.weapon_category.wither_rapier = Witherite Rapier
+[refm/en_us] item.refm.diamond_rapier = Diamond Rapier
+[refm/en_us] item.refm.enderite_rapier = Enderite Rapier
+[refm/en_us] item.refm.gold_rapier = Gold Rapier
+[refm/en_us] item.refm.iron_rapier = Iron Rapier
+[refm/en_us] item.refm.netherite_rapier = Netherite Rapier
+[refm/en_us] item.refm.oceanite_rapier = Oceanite Rapier
+[refm/en_us] item.refm.witherite_rapier = Witherite Rapier
+[refm/en_us] pack.all_rapiers_3D.title = Rapiers 3D

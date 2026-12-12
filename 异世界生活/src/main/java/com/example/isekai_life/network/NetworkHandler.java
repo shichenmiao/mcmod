@@ -1,0 +1,174 @@
+package com.example.isekai_life.network;
+
+import com.example.isekai_life.IsekaiLife;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.simple.SimpleChannel;
+import net.minecraft.network.FriendlyByteBuf;
+
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/**
+ * 三个包，覆盖「状态下发 / 打开界面 / 请求刻印」。
+ *
+ * <p>用 {@code SimpleChannel} 而不是自定义 payload：1.20.1 的 Forge 网络层已经处理了
+ * 握手、线程切换和连接校验，手写 {@code ClientboundCustomPayload} 只会重复一遍还更容易漏。</p>
+ *
+ * <p>⚠ 坑：协议版本字符串必须随包结构变化。改了字段顺序/类型却不改版本号，
+ * 表现是「老客户端连新服务端时静默反序列化错位」，不会崩，只会读到垃圾值。</p>
+ */
+public final class NetworkHandler {
+
+    /** 协议版本，改包结构时必须同步改这里。16 = 锻造师淬火印记请求包。 */
+    private static final String PROTOCOL = "16";
+
+    public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
+            .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))
+            .networkProtocolVersion(() -> PROTOCOL)
+            .clientAcceptedVersions(PROTOCOL::equals)
+            .serverAcceptedVersions(PROTOCOL::equals)
+            .simpleChannel();
+
+    private NetworkHandler() {
+    }
+
+    /** 在 {@code FMLCommonSetupEvent#enqueueWork} 里调用。 */
+    public static void register() {
+        int id = 0;
+        register(SyncBerserkerPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                SyncBerserkerPacket::encode,
+                SyncBerserkerPacket::decode,
+                SyncBerserkerPacket::handle);
+
+        register(OpenOathScreenPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                OpenOathScreenPacket::encode,
+                OpenOathScreenPacket::decode,
+                OpenOathScreenPacket::handle);
+
+        register(RequestOathPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                RequestOathPacket::encode,
+                RequestOathPacket::decode,
+                RequestOathPacket::handle);
+
+        // ---- 技能树（v2 新增，PROTOCOL 已同步改成 "2"）----
+        register(SyncSkillTreePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                SyncSkillTreePacket::encode,
+                SyncSkillTreePacket::decode,
+                SyncSkillTreePacket::handle);
+
+        register(RequestLearnSkillPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                RequestLearnSkillPacket::encode,
+                RequestLearnSkillPacket::decode,
+                RequestLearnSkillPacket::handle);
+
+        // ---- 技能遗忘（v3 新增，PROTOCOL 已同步改成 "3"）----
+        register(RequestForgetSkillPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                RequestForgetSkillPacket::encode,
+                RequestForgetSkillPacket::decode,
+                RequestForgetSkillPacket::handle);
+
+        // ---- 影子形态切换（v4 新增，PROTOCOL 已同步改成 "4"）：鼠标侧键 ----
+        register(ToggleShadowPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                ToggleShadowPacket::encode,
+                ToggleShadowPacket::decode,
+                ToggleShadowPacket::handle);
+
+        // ---- 瞬影杀（v5 新增，PROTOCOL 已同步改成 "5"）：默认 V 键 ----
+        register(BlinkStrikePacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                BlinkStrikePacket::encode,
+                BlinkStrikePacket::decode,
+                BlinkStrikePacket::handle);
+
+        // ---- 暗影斗篷（v6 新增，PROTOCOL 已同步改成 "6"）：V 键 ----
+        register(ShadowCloakPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                ShadowCloakPacket::encode,
+                ShadowCloakPacket::decode,
+                ShadowCloakPacket::handle);
+
+        // ---- 死兆（v7 新增，PROTOCOL 已同步改成 "7"）：鼠标侧键5 ----
+        register(DeathOmenPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                DeathOmenPacket::encode,
+                DeathOmenPacket::decode,
+                DeathOmenPacket::handle);
+
+        // ---- 极限切割（v10 新增，PROTOCOL 已同步改成 "10"）：鼠标侧键4 + 右键 ----
+        register(ExtremeSlashPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                ExtremeSlashPacket::encode,
+                ExtremeSlashPacket::decode,
+                ExtremeSlashPacket::handle);
+
+        // ---- 极限切割招架窗口（v11 新增，PROTOCOL 已同步改成 "11"）：处决动画开始后下发窗口 ----
+        register(ExtremeSlashWindowPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                ExtremeSlashWindowPacket::encode,
+                ExtremeSlashWindowPacket::decode,
+                ExtremeSlashWindowPacket::handle);
+
+        // ---- 血之狂宴（v12 新增，PROTOCOL 已同步改成 "12"）：狂战士按 V ----
+        register(BloodFeastPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                BloodFeastPacket::encode,
+                BloodFeastPacket::decode,
+                BloodFeastPacket::handle);
+
+        // ---- 血液沸腾（v13 新增，PROTOCOL 已同步改成 "13"）：狂战士按 G ----
+        register(BloodBoilingPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                BloodBoilingPacket::encode,
+                BloodBoilingPacket::decode,
+                BloodBoilingPacket::handle);
+
+        // ---- 副职业（v14 新增，PROTOCOL 已同步改成 "14"）----
+        // 开屏：服务端决定「现在该不该开」；同步：把职业与熟练度推到客户端缓存；
+        // 修习：客户端只发意图，判定全在 ProfessionHandler。
+        register(SyncProfessionPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                SyncProfessionPacket::encode,
+                SyncProfessionPacket::decode,
+                SyncProfessionPacket::handle);
+
+        register(OpenProfessionScreenPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                OpenProfessionScreenPacket::encode,
+                OpenProfessionScreenPacket::decode,
+                OpenProfessionScreenPacket::handle);
+
+        register(RequestProfessionPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                RequestProfessionPacket::encode,
+                RequestProfessionPacket::decode,
+                RequestProfessionPacket::handle);
+
+        // ---- 副职业天赋（v15 新增）：学习 / 遗忘 ----
+        register(RequestTalentPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                RequestTalentPacket::encode,
+                RequestTalentPacket::decode,
+                RequestTalentPacket::handle);
+
+        // ---- 锻造师淬火印记（v16 新增，PROTOCOL 已同步改成 "16"）----
+        // 只发「想要的印记等级」；职业/等级/材料/手上是不是匠魂工具全由服务端重判。
+        register(RequestQuenchPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                RequestQuenchPacket::encode,
+                RequestQuenchPacket::decode,
+                RequestQuenchPacket::handle);
+    }
+
+    private static <T> void register(Class<T> type, int id, NetworkDirection direction,
+                                     BiConsumer<T, FriendlyByteBuf> encoder,
+                                     Function<FriendlyByteBuf, T> decoder,
+                                     BiConsumer<T, Supplier<NetworkEvent.Context>> handler) {
+        CHANNEL.messageBuilder(type, id, direction)
+                .encoder(encoder)
+                .decoder(decoder)
+                .consumerMainThread(handler)
+                .add();
+    }
+
+    public static void sendToPlayer(ServerPlayer player, Object message) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), message);
+    }
+
+    public static void sendToServer(Object message) {
+        CHANNEL.sendToServer(message);
+    }
+}

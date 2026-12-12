@@ -1,0 +1,47 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+description='''${mod_description}'''
+
+[[dependencies.${mod_id}]]
+modId="forge"
+    mandatory=true
+    versionRange="${forge_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="minecraft"
+    mandatory=true
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+# 武器能力直接复用 cdmoveset 的 S_TACHI 预设，所以运行时必须装它
+[[dependencies.${mod_id}]]
+modId="epicfight"
+    mandatory=true
+    versionRange="[20.14.17,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="cdmoveset"
+    mandatory=true
+    versionRange="[2.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+# 武器的固有技改由无坚不摧的连招树承担（ComboBasicAttack / ComboNode）
+[[dependencies.${mod_id}]]
+modId="invincible"
+    mandatory=true
+    versionRange="[20.14.8,)"
+    ordering="AFTER"
+    side="BOTH"
