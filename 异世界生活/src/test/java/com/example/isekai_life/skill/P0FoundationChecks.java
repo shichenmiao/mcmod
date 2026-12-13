@@ -99,11 +99,13 @@ public final class P0FoundationChecks {
         }
 
         // 具体数量：对着当前树的真实形状钉死，改结构时会立刻红
-        check("狂战士 2 根（无惧痛苦 + 血魔之怒）",
-                SkillTreeRules.rootsOf(BloodOath.BERSERKER).size() == 2,
+        // P1 起狂战士与刺客都长到了「3 根 = 2 互斥流派根 + 1 通用根」的满编形态：
+        //   狂战士 无惧痛苦 / 血魔之怒 / 鲜血渴望；刺客 暗杀专家 / 影子大师 / 敏锐感知。
+        check("狂战士 3 根（无惧痛苦 + 血魔之怒 + 鲜血渴望）",
+                SkillTreeRules.rootsOf(BloodOath.BERSERKER).size() == 3,
                 "实际 " + SkillTreeRules.rootsOf(BloodOath.BERSERKER).size());
-        check("刺客 1 根（暗杀专家）",
-                SkillTreeRules.rootsOf(BloodOath.ASSASSIN).size() == 1,
+        check("刺客 3 根（暗杀专家 + 影子大师 + 敏锐感知）",
+                SkillTreeRules.rootsOf(BloodOath.ASSASSIN).size() == 3,
                 "实际 " + SkillTreeRules.rootsOf(BloodOath.ASSASSIN).size());
         check("剑士 1 根（盾卫流派）",
                 SkillTreeRules.rootsOf(BloodOath.SWORDSMAN).size() == 1,
@@ -452,6 +454,50 @@ public final class P0FoundationChecks {
         route("null 槽位：NONE", null, BloodOath.ASSASSIN, allAssassin, Action.NONE);
         route("剑士非侧键4 槽位也放行（V / 侧键5 不属于剑士）", Slot.SLOT5_V,
                 BloodOath.SWORDSMAN, allAssassin, Action.NONE);
+
+        // ---- P1：连击流 / 承伤流 / 血魔 B2 的新槽位映射 ----
+        // 这些分支的判定顺序带语义（先影舞再影步处决、血爆先于痛觉壁垒），
+        // 顺序写反不会编译失败，只会让玩家按出来的技能不是他点的那条——所以逐条钉住。
+        route("刺客连击流（已学影子大师）：SLOT1_SIDE4 → NONE（连击流没有影子形态）",
+                Slot.SLOT1_SIDE4, BloodOath.ASSASSIN,
+                Set.of(SkillNode.SHADOW_MASTER.id(), SkillNode.WEAKNESS_CLEAVE.id()),
+                Action.NONE);
+        route("刺客连击流：SLOT2 → 影舞", Slot.SLOT2_SIDE4_LEFT, BloodOath.ASSASSIN,
+                Set.of(SkillNode.SHADOW_MASTER.id(), SkillNode.SHADOW_DANCE.id()),
+                Action.SHADOW_DANCE);
+        route("刺客连击流：SLOT2 → 影步处决", Slot.SLOT2_SIDE4_LEFT, BloodOath.ASSASSIN,
+                Set.of(SkillNode.SHADOW_MASTER.id(), SkillNode.SHADOW_STEP_EXECUTION.id()),
+                Action.SHADOW_STEP_EXECUTION);
+        route("刺客 SLOT2 优先级：影舞 > 影步处决 > 瞬影杀",
+                Slot.SLOT2_SIDE4_LEFT, BloodOath.ASSASSIN,
+                Set.of(SkillNode.SHADOW_DANCE.id(), SkillNode.SHADOW_STEP_EXECUTION.id(),
+                        SkillNode.BLINK_STRIKE.id()),
+                Action.SHADOW_DANCE);
+        route("刺客学过弱点割裂：SLOT5_V → 弱点割裂（不再发暗影斗篷）",
+                Slot.SLOT5_V, BloodOath.ASSASSIN, Set.of(SkillNode.WEAKNESS_CLEAVE.id()),
+                Action.WEAKNESS_CLEAVE);
+        route("狂战士承伤流（已学无惧痛苦）：SLOT1_SIDE4 → NONE（单按侧键4 无动作）",
+                Slot.SLOT1_SIDE4, BloodOath.BERSERKER, Set.of(SkillNode.UNBREAKABLE.id()),
+                Action.NONE);
+        route("狂战士血魔 B2（已学猩红冲击波）：SLOT1_SIDE4 → 猩红冲击波",
+                Slot.SLOT1_SIDE4, BloodOath.BERSERKER,
+                Set.of(SkillNode.CRIMSON_SHOCKWAVE.id()), Action.CRIMSON_SHOCKWAVE);
+        route("狂战士承伤流：SLOT3 → 暴食之血", Slot.SLOT3_SIDE4_RIGHT, BloodOath.BERSERKER,
+                Set.of(SkillNode.GLUTTONOUS_BLOOD.id()), Action.GLUTTONOUS_BLOOD);
+        route("狂战士 SLOT5_V 优先级：血爆 > 痛觉壁垒 > 血之狂宴",
+                Slot.SLOT5_V, BloodOath.BERSERKER,
+                Set.of(SkillNode.BLOOD_BURST.id(), SkillNode.PAIN_BARRIER.id(),
+                        SkillNode.BLOOD_FEAST.id()),
+                Action.BLOOD_BURST);
+        route("狂战士 SLOT5_V：没有血爆时痛觉壁垒优先于血之狂宴",
+                Slot.SLOT5_V, BloodOath.BERSERKER,
+                Set.of(SkillNode.PAIN_BARRIER.id(), SkillNode.BLOOD_FEAST.id()),
+                Action.PAIN_BARRIER);
+        // 剑士侧键4 的哨兵在「学了连击流全部节点」时也必须成立——归属只看血誓
+        route("剑士即使学过影子大师 / 影舞，SLOT1_SIDE4 仍为 NONE",
+                Slot.SLOT1_SIDE4, BloodOath.SWORDSMAN,
+                Set.of(SkillNode.SHADOW_MASTER.id(), SkillNode.SHADOW_DANCE.id()),
+                Action.NONE);
     }
 
     // ------------------------------------------------------------------
@@ -511,6 +557,28 @@ public final class P0FoundationChecks {
         map("MAGICIAN_GLYPH_INSCRIPTION → 魔符",
                 SkillNode.MAGICIAN_GLYPH_INSCRIPTION, WeaponProfile.MAGICIAN_GLYPH);
         map("MAGICIAN_GLYPH_LOCATE → 魔符", SkillNode.MAGICIAN_GLYPH_LOCATE, WeaponProfile.MAGICIAN_GLYPH);
+        // ---- P1：狂战士承伤流的后端三节点 ----
+        // 痛苦壁垒 / 爆血 / 暴食之血都改写了战斗形态（换血盾、清空池爆发、受伤转治疗），
+        // 所以必须和根「无惧痛苦」挂同一档；只给根挂档会出现「学了壁垒反而能用匕首」的倒退。
+        map("PAIN_BARRIER → 承伤流", SkillNode.PAIN_BARRIER, WeaponProfile.BERSERKER_TANK);
+        map("BLOOD_BURST → 承伤流", SkillNode.BLOOD_BURST, WeaponProfile.BERSERKER_TANK);
+        map("GLUTTONOUS_BLOOD → 承伤流", SkillNode.GLUTTONOUS_BLOOD, WeaponProfile.BERSERKER_TANK);
+        // 血魔流 B2 的终端必须与 B1（血液沸腾）同档：两条分支互斥，
+        // 若只给 B1 挂档，选了 B2 的玩家会突然失去武器门禁——这是最容易漏的一处。
+        map("CRIMSON_SHOCKWAVE → 血魔流", SkillNode.CRIMSON_SHOCKWAVE, WeaponProfile.BERSERKER_BLOOD);
+
+        // ---- P1：刺客连击流的并列根 + 三个改写攻击形态的节点 ----
+        map("SHADOW_MASTER → 双持连击", SkillNode.SHADOW_MASTER, WeaponProfile.ASSASSIN_COMBO);
+        map("WEAKNESS_CLEAVE → 双持连击", SkillNode.WEAKNESS_CLEAVE, WeaponProfile.ASSASSIN_COMBO);
+        map("SHADOW_DANCE → 双持连击", SkillNode.SHADOW_DANCE, WeaponProfile.ASSASSIN_COMBO);
+        map("SHADOW_STEP_EXECUTION → 双持连击",
+                SkillNode.SHADOW_STEP_EXECUTION, WeaponProfile.ASSASSIN_COMBO);
+
+        // ---- P1：两棵通用树的根 ----
+        // 通用树对两条流派都开放，所以绝不能挂任何一派的门禁；挂了就等于强行二选一。
+        map("BLOOD_THIRST → 不限（通用根）", SkillNode.BLOOD_THIRST, WeaponProfile.NONE);
+        map("KEEN_SENSES → 不限（通用根）", SkillNode.KEEN_SENSES, WeaponProfile.NONE);
+
         map("null 节点 → 不限", null, WeaponProfile.NONE);
 
         // 同一条线上的中间节点不额外限制武器（学了下层不该反过来禁用上层武器）
@@ -519,6 +587,19 @@ public final class P0FoundationChecks {
         map("PAIN_FEAST → 不限", SkillNode.PAIN_FEAST, WeaponProfile.NONE);
         map("SHADOW_INSTINCT → 不限", SkillNode.SHADOW_INSTINCT, WeaponProfile.NONE);
         map("EXTREME_SLASH → 不限", SkillNode.EXTREME_SLASH, WeaponProfile.NONE);
+        // P1 的中间节点与通用树终端同样不额外限制武器（与铁皮 / 鲜血代偿同一条口径）
+        map("BLOOD_BONE → 不限", SkillNode.BLOOD_BONE, WeaponProfile.NONE);
+        map("CRIMSON_RESONANCE → 不限", SkillNode.CRIMSON_RESONANCE, WeaponProfile.NONE);
+        map("PAIN_FRENZY → 不限", SkillNode.PAIN_FRENZY, WeaponProfile.NONE);
+        map("LAST_STAND → 不限", SkillNode.LAST_STAND, WeaponProfile.NONE);
+        map("DESPERATE_FURY → 不限", SkillNode.DESPERATE_FURY, WeaponProfile.NONE);
+        map("BLOOD_FOR_BLOOD → 不限（通用终端）", SkillNode.BLOOD_FOR_BLOOD, WeaponProfile.NONE);
+        map("TECH_MASTER → 不限", SkillNode.TECH_MASTER, WeaponProfile.NONE);
+        map("BACKWATER_SHADOW_ARRAY → 不限", SkillNode.BACKWATER_SHADOW_ARRAY, WeaponProfile.NONE);
+        map("PERFECTIONISM → 不限", SkillNode.PERFECTIONISM, WeaponProfile.NONE);
+        map("SHADOW_FLOW → 不限", SkillNode.SHADOW_FLOW, WeaponProfile.NONE);
+        map("SHADOW_STEP_ESCAPE → 不限", SkillNode.SHADOW_STEP_ESCAPE, WeaponProfile.NONE);
+        map("OPPORTUNIST → 不限", SkillNode.OPPORTUNIST, WeaponProfile.NONE);
 
         // 全量覆盖：每个节点都能算出一个非 null 档位（防以后加节点时漏写分支）
         for (SkillNode node : SkillNode.values()) {

@@ -64,18 +64,22 @@ public final class SkillTreeChecks {
     // ------------------------------------------------------------------
     private static void checkTreeShape() {
         SkillNode[] berserker = SkillNode.tree(BloodOath.BERSERKER);
-        check("狂战士技能树有 11 个节点", berserker.length == 11, "实际 " + berserker.length);
+        // P1-2 起狂战士是「承伤流 9 + 血魔流 8 + 通用树 5」= 22 格：
+        //   承伤流补了 痛苦壁垒 / 浴血狂骨 / 爆血 / 暴食之血；
+        //   血魔流补了 猩红共鸣 / 猩红冲击波（血液沸腾的互斥分支）；
+        //   通用树（鲜血渴望 → 痛苦狂热 → 背水一战 / 破釜沉舟 → 血债血偿）5 格全新。
+        check("狂战士技能树有 22 个节点", berserker.length == 22, "实际 " + berserker.length);
 
-        // SkillTreeViewportChecks 里的 setContent(5, 3) 是按这组边界写死的：两头对上才叫同步。
-        // 以后再加一格（col 6）而忘了改视口断言时，这两组断言会同时红，不会出现「树变宽了但没人测拖动」。
+        // 行号被通用树的「困兽之怒 [2,6]」推到 6：row 0..6 共 7 行。
+        // 以后再加一格（row 7）而忘了改视口时，这两组断言会先后红，不会出现「树变高了但没人测拖动」。
         int maxCol = 0;
         int maxRow = 0;
         for (SkillNode node : berserker) {
             maxCol = Math.max(maxCol, node.column());
             maxRow = Math.max(maxRow, node.row());
         }
-        check("狂战士树占 6 列 4 行（视口断言按 maxCol=5 / maxRow=3 写）",
-                maxCol == 5 && maxRow == 3, "实际 maxCol=" + maxCol + " maxRow=" + maxRow);
+        check("狂战士树占 6 列 7 行（maxCol=5 / maxRow=6）",
+                maxCol == 5 && maxRow == 6, "实际 maxCol=" + maxCol + " maxRow=" + maxRow);
 
         // 当前版本起五个职业都有节点（游侠 / 牧师 / 剑士各补了首个流派根）
         for (BloodOath job : BloodOath.catalog()) {
@@ -121,7 +125,9 @@ public final class SkillTreeChecks {
         check("技能节点 id 唯一", ids.size() == SkillNode.values().length,
                 SkillNode.values().length + " 个节点 / " + ids.size() + " 个 id");
 
-        // 每个职业的非空树：至少有一个根；狂战士是「两个并列根」（无惧痛苦 / 血魔之怒）
+        // 每个职业的非空树：至少有一个根；
+        // 狂战士是「三个并列根」（无惧痛苦 / 血魔之怒 / 鲜血渴望），刺客也是三个
+        // （暗杀专家 / 影子大师 / 敏锐感知），与 MAX_ROOTS_PER_JOB = 3 对齐。
         for (BloodOath job : BloodOath.catalog()) {
             SkillNode[] nodes = SkillNode.tree(job);
             if (nodes.length == 0) {
@@ -130,8 +136,8 @@ public final class SkillTreeChecks {
             int roots = countRoots(job);
             check("[" + job.id() + "] 至少有一个根节点", roots >= 1, "实际 " + roots + " 个");
         }
-        check("狂战士有两个并列根（无惧痛苦 / 血魔之怒）",
-                countRoots(BloodOath.BERSERKER) == 2, "实际 " + countRoots(BloodOath.BERSERKER) + " 个");
+        check("狂战士有三个并列根（无惧痛苦 / 血魔之怒 / 鲜血渴望）",
+                countRoots(BloodOath.BERSERKER) == 3, "实际 " + countRoots(BloodOath.BERSERKER) + " 个");
         check("默认选中的根是「无惧痛苦」",
                 SkillNode.root(BloodOath.BERSERKER) == SkillNode.UNBREAKABLE,
                 String.valueOf(SkillNode.root(BloodOath.BERSERKER)));
@@ -188,7 +194,14 @@ public final class SkillTreeChecks {
         }
     }
 
-    /** 一棵树里有几个根（{@code requiredId == null}）。狂战士是 2：无惧痛苦 + 血魔之怒。 */
+    /**
+     * 一棵树里有几个根（{@code requiredId == null}）。
+     *
+     * <p>狂战士是 3：无惧痛苦（承伤流根）+ 血魔之怒（血魔流根）+ 鲜血渴望（通用树根）。
+     * 前两个同属互斥组 {@code berserker_root}，第三个是「两条流派都能点」的通用根。
+     * 这正是 {@code SkillTreeRules.MAX_ROOTS_PER_JOB = 3} 的真实形状。
+     * </p>
+     */
     private static int countRoots(BloodOath job) {
         int roots = 0;
         for (SkillNode node : SkillNode.tree(job)) {
@@ -370,16 +383,23 @@ public final class SkillTreeChecks {
         // ④ 不误伤：只沿连线，不碰互斥兄弟与无关节点
         check("级联不会带上并列根「血魔之怒」",
                 !cascade.nodes().contains(demon), "误伤了血魔之怒");
-        check("descendants(血魔之怒) 是「代偿 → 残影 → 狂宴 → 沸腾 → 养料」五个下游",
-                SkillTreeRules.descendants(demon).size() == 5
+        // 血魔流在「血之狂宴」之后分叉：B1 爆发真伤线（血液沸腾 → 生命养料）
+        // 与 B2 血盾坦战线（猩红共鸣 → 猩红冲击波）互斥。所以血魔之怒的下游是 7 个：
+        //   代偿 → 残影 → 狂宴 → 沸腾 → 养料（B1）
+        //                  └→ 共鸣 → 冲击波（B2）
+        check("descendants(血魔之怒) 是 7 个下游（B1 三节 + B2 两节 + 代偿 / 残影）",
+                SkillTreeRules.descendants(demon).size() == 7
                         && SkillTreeRules.descendants(demon).contains(SkillNode.BLOOD_COMPENSATION)
                         && SkillTreeRules.descendants(demon).contains(SkillNode.CRIMSON_AFTERIMAGE)
                         && SkillTreeRules.descendants(demon).contains(SkillNode.BLOOD_FEAST)
                         && SkillTreeRules.descendants(demon).contains(SkillNode.BLOOD_BOILING)
-                        && SkillTreeRules.descendants(demon).contains(SkillNode.LIFE_NOURISHMENT),
+                        && SkillTreeRules.descendants(demon).contains(SkillNode.LIFE_NOURISHMENT)
+                        && SkillTreeRules.descendants(demon).contains(SkillNode.CRIMSON_RESONANCE)
+                        && SkillTreeRules.descendants(demon).contains(SkillNode.CRIMSON_SHOCKWAVE),
                 String.valueOf(SkillTreeRules.descendants(demon)));
 
-        // 血魔流派现在是一条 6 节链（root + 5 下游）：遗忘血魔之怒必须连带退回后面五点。
+        // 这里只学了 B1 线（血魔之怒 + 5 个下游，共 6 个）：遗忘血魔之怒必须连带退回后面五点。
+        // B2 线的猩红共鸣 / 猩红冲击波没有学，所以不进计划——级联只收「已学」的节点。
         SkillTreeRules.ForgetPlan demonCascade = SkillTreeRules.forgetPlan(
                 demon, learned("blood_demon_wrath", "blood_compensation",
                         "crimson_afterimage", "blood_feast", "blood_boiling", "life_nourishment"));
@@ -393,8 +413,15 @@ public final class SkillTreeChecks {
                         && demonCascade.nodes().contains(SkillNode.BLOOD_BOILING)
                         && demonCascade.nodes().contains(SkillNode.LIFE_NOURISHMENT),
                 String.valueOf(demonCascade.nodes()));
-        check("descendants(无惧痛苦) 是 4 个下游",
-                SkillTreeRules.descendants(root).size() == 4,
+        // 承伤流：两条互斥数值线（淬炼→盛宴 / 铁皮→二次呼吸）在「痛苦壁垒 [3,1]」处汇入主干，
+        // 再分叉成 浴血狂骨 [4,0] / 爆血 [4,2]，最后一起汇到暴食之血 [5,1]。
+        // 所以无惧痛苦的下游是 8 个，且「二选一前置」的两条边都要能被递归到。
+        check("descendants(无惧痛苦) 是 8 个下游（含痛苦壁垒 / 浴血狂骨 / 爆血 / 暴食之血）",
+                SkillTreeRules.descendants(root).size() == 8
+                        && SkillTreeRules.descendants(root).contains(SkillNode.PAIN_BARRIER)
+                        && SkillTreeRules.descendants(root).contains(SkillNode.BLOOD_BONE)
+                        && SkillTreeRules.descendants(root).contains(SkillNode.BLOOD_BURST)
+                        && SkillTreeRules.descendants(root).contains(SkillNode.GLUTTONOUS_BLOOD),
                 String.valueOf(SkillTreeRules.descendants(root).size()));
         check("遗忘分支不会连带遗忘根节点",
                 !SkillTreeRules.forgetPlan(SkillNode.BLOOD_TEMPERING,
@@ -487,7 +514,14 @@ public final class SkillTreeChecks {
         // ---- 药水效果图标（mob_effect）----
         // 1.20.1 的 HUD 按 18×18 绘制；缺文件就会画紫黑 missing texture。
         // 这里把「加了新效果却忘记配图标」挡在构建期——比进游戏看 HUD 可靠。
-        for (String effectId : new String[]{"omen", "omen_vulnerability", "blood_feast", "blood_boiling"}) {
+        //
+        // P1 新增 7 个：刺客的 弱点割裂 / 影舞；狂战士的 痛苦壁垒 / 爆血无敌 /
+        // 暴食之血 / 猩红虚弱 / 血债血偿。清单是「全部已注册效果」的镜像——
+        // 只加效果不加图标，这条会先红，而不是等玩家在 HUD 上看到紫黑格。
+        for (String effectId : new String[]{
+                "omen", "omen_vulnerability", "blood_feast", "blood_boiling",
+                "weakness_cleave", "shadow_dance", "pain_barrier", "blood_burst_invuln",
+                "gluttonous_blood", "crimson_weakness", "blood_for_blood"}) {
             String path = ASSET_ROOT + "textures/mob_effect/" + effectId + ".png";
             byte[] png = readBytes(path);
             check("[" + effectId + "] 效果图标存在（缺了会显示紫黑格）", png != null, path);

@@ -87,7 +87,7 @@ public enum SkillNode {
      * <p>刺客技能树的根节点，坐标 (0,1)。效果：护甲效率 20%、影子形态隐身且不被生物锁定、
      * 潜行移速 +50%、身后右键处决（对 boss 改为攻击力 3 倍伤害）。</p>
      */
-    ASSASSINATION_EXPERT("assassination_expert", BloodOath.ASSASSIN, 1, null, null, 0, 1),
+    ASSASSINATION_EXPERT("assassination_expert", BloodOath.ASSASSIN, 1, null, "assassin_root", 0, 1),
 
     /**
      * 刺客的第二个天赋：暗影天性（0.5.0 新增）。
@@ -223,7 +223,7 @@ public enum SkillNode {
      *
      * <p><b>坐标 (4,3)</b>：血魔流第五格，row 3 不变，与承伤流仍平行。</p>
      */
-    BLOOD_BOILING("blood_boiling", BloodOath.BERSERKER, 1, "blood_feast", null, 4, 3),
+    BLOOD_BOILING("blood_boiling", BloodOath.BERSERKER, 1, "blood_feast", "berserker_blood_branch", 4, 3),
 
     /**
      * 狂战士 · 血魔流派的第五层天赋：生命养料（被动）。
@@ -336,7 +336,127 @@ public enum SkillNode {
      * 与「剑士 · 盾卫流派 → 盾牌反击」是同一种排版，玩家不需要重新学怎么读这棵树。</p>
      */
     MAGICIAN_GLYPH_LOCATE("magician_glyph_locate", BloodOath.MAGICIAN, 1,
-            "magician_glyph_inscription", null, 1, 1);
+            "magician_glyph_inscription", null, 1, 1),
+
+    // ==================================================================
+    // P1 共享基础层：22 个新节点（一律追加在末尾，既有节点顺序与 id 一个字都不动）
+    //
+    // ⚠ 三条约定，后续动这棵树的人先读：
+    //   1) 学习记录存的是 id 字符串、技能树界面按 (column,row) 摆放，所以「追加」永远安全；
+    //   2) {@link #root(BloodOath)} 现在只返回「枚举里第一个 requiredId == null 的节点」
+    //      （刺客 → 暗杀专家，狂战士 → 无惧痛苦）。P1 给两个职业各加了并列根，
+    //      并列根<b>不靠 root() 区分</b>，靠 exclusiveGroup 二选一，别去改 root() 的语义；
+    //   3) 互斥组一览：assassin_root / assassin_combo_branch / assassin_common_branch /
+    //      berserker_blood_branch / berserker_tank_branch / berserker_common_branch。
+    // ==================================================================
+
+    /**
+     * 刺客 · 影子大师：<b>连击流的并列根</b>（互斥组 {@code assassin_root}，与「暗杀专家」二选一）。
+     *
+     * <p>坐标 (0,3)：与暗杀专家同列不同行，界面上是第二条独立起点。选了它 → 暗杀专家永久不可学，
+     * 潜行流整条链（暗影天性 → 瞬影杀 → 暗影斗篷 → 死兆 / 灾兆群袭 → 极限切割）随之全部锁死。
+     * 这是有意联动：两条流派互斥，不是遗漏。</p>
+     *
+     * <p>连击流没有影子形态，所以学了它之后侧键4 不再切形态（见 {@code KeySlotRouter}）。</p>
+     */
+    SHADOW_MASTER("shadow_master", BloodOath.ASSASSIN, 1, null, "assassin_root", 0, 3),
+
+    /** 刺客连击流第二格：技巧大师。前置影子大师，(1,3) 紧邻右侧，主链直线。 */
+    TECH_MASTER("tech_master", BloodOath.ASSASSIN, 1, "shadow_master", null, 1, 3),
+
+    /**
+     * 刺客连击流第三格：弱点割裂（主动，V 键）。
+     *
+     * <p>连击流的分叉点：往下走「背水影阵 → 完美主义 → 影舞」（互斥组 {@code assassin_combo_branch}），
+     * 或往右下走「影流 → 影步处决」。两格同属 (3,3)/(3,4) 一带，视觉上是一个岔口。</p>
+     */
+    WEAKNESS_CLEAVE("weakness_cleave", BloodOath.ASSASSIN, 1, "tech_master", null, 2, 3),
+
+    /** 刺客连击流 A 线：背水影阵（互斥组 {@code assassin_combo_branch}，与「影流」二选一）。 */
+    BACKWATER_SHADOW_ARRAY("backwater_shadow_array", BloodOath.ASSASSIN, 1,
+            "weakness_cleave", "assassin_combo_branch", 3, 3),
+
+    /** 刺客连击流 A 线：完美主义（前置背水影阵）。 */
+    PERFECTIONISM("perfectionism", BloodOath.ASSASSIN, 1, "backwater_shadow_array", null, 4, 3),
+
+    /** 刺客连击流 A 线终端：影舞（主动，侧键4 + 左键）。前置完美主义，(5,3) 主链最右。 */
+    SHADOW_DANCE("shadow_dance", BloodOath.ASSASSIN, 1, "perfectionism", null, 5, 3),
+
+    /** 刺客连击流 B 线：影流（互斥组 {@code assassin_combo_branch}，与「背水影阵」二选一）。 */
+    SHADOW_FLOW("shadow_flow", BloodOath.ASSASSIN, 1, "weakness_cleave", "assassin_combo_branch", 3, 4),
+
+    /** 刺客连击流 B 线终端：影步处决（主动，侧键4 + 左键）。与「影舞」因互斥分支不会并存。 */
+    SHADOW_STEP_EXECUTION("shadow_step_execution", BloodOath.ASSASSIN, 1, "shadow_flow", null, 4, 4),
+
+    /**
+     * 刺客 · 敏锐感知：<b>通用树的并列根</b>（不与任何节点互斥）。
+     *
+     * <p>坐标 (0,5)：与暗杀专家 (0,1)、影子大师 (0,3) 同一列，是第三个独立起点。
+     * 通用树的定位是「两条流派都能点的中立强化」，所以 exclusiveGroup 为 {@code null}。</p>
+     */
+    KEEN_SENSES("keen_senses", BloodOath.ASSASSIN, 1, null, null, 0, 5),
+
+    /** 刺客通用树：影步·遁（互斥组 {@code assassin_common_branch}，与「伺机而动」二选一）。 */
+    SHADOW_STEP_ESCAPE("shadow_step_escape", BloodOath.ASSASSIN, 1,
+            "keen_senses", "assassin_common_branch", 1, 4),
+
+    /** 刺客通用树：伺机而动（互斥组 {@code assassin_common_branch}，与「影步·遁」二选一）。 */
+    OPPORTUNIST("opportunist", BloodOath.ASSASSIN, 1, "keen_senses", "assassin_common_branch", 1, 6),
+
+    /**
+     * 狂战士 · 痛觉壁垒（主动，V 键）：承伤流的后端入口。
+     *
+     * <p><b>备选前置</b>：「痛觉盛宴」<b>或</b>「二次呼吸」二选一（{@link #hasAlternatePrerequisite()}）——
+     * 承伤流 A/B 两线在第二层就分叉了（血之淬炼 / 铁皮），第三层要收拢回一条主干，
+     * 所以两个终端都得能当前置。坐标 (3,1) 放在 row 1，正好在 (2,0) 与 (2,2) 中间收束。</p>
+     */
+    PAIN_BARRIER("pain_barrier", BloodOath.BERSERKER, 1, "pain_feast", null, 3, 1, "second_wind"),
+
+    /** 狂战士承伤流 A 线：血骨（互斥组 {@code berserker_tank_branch}，与「血爆」二选一）。 */
+    BLOOD_BONE("blood_bone", BloodOath.BERSERKER, 1, "pain_barrier", "berserker_tank_branch", 4, 0),
+
+    /** 狂战士承伤流 B 线：血爆（主动，V 键；互斥组 {@code berserker_tank_branch}，与「血骨」二选一）。 */
+    BLOOD_BURST("blood_burst", BloodOath.BERSERKER, 1, "pain_barrier", "berserker_tank_branch", 4, 2),
+
+    /**
+     * 狂战士承伤流终端：暴食之血（主动，侧键4 + 右键）。
+     *
+     * <p><b>备选前置</b>：「血骨」<b>或</b>「血爆」二选一（后者要按 V 才能触发，可能不是每个玩家都点），
+     * 所以两条线都能汇到这一个终端。坐标 (5,1) 收束在 row 1 中线。</p>
+     */
+    GLUTTONOUS_BLOOD("gluttonous_blood", BloodOath.BERSERKER, 1, "blood_bone", null, 5, 1, "blood_burst"),
+
+    /** 狂战士血魔流 B2 分支：猩红共鸣（互斥组 {@code berserker_blood_branch}，与「血液沸腾」二选一）。 */
+    CRIMSON_RESONANCE("crimson_resonance", BloodOath.BERSERKER, 1,
+            "blood_feast", "berserker_blood_branch", 4, 4),
+
+    /** 狂战士血魔流 B2 终端：猩红冲击波（主动，侧键4）。前置猩红共鸣，(5,4) 与 B1 线平行。 */
+    CRIMSON_SHOCKWAVE("crimson_shockwave", BloodOath.BERSERKER, 1, "crimson_resonance", null, 5, 4),
+
+    /**
+     * 狂战士 · 嗜血：<b>通用树的并列根</b>（不与任何节点互斥）。
+     *
+     * <p>坐标 (0,5)：承伤流占 row 0-2、血魔流占 row 3-4，通用树另起 row 5-6，
+     * 三块区域上下不重叠，前置连线不会斜穿别人的节点。</p>
+     */
+    BLOOD_THIRST("blood_thirst", BloodOath.BERSERKER, 1, null, null, 0, 5),
+
+    /** 狂战士通用树：痛觉狂乱（前置信嗜）。 */
+    PAIN_FRENZY("pain_frenzy", BloodOath.BERSERKER, 1, "blood_thirst", null, 1, 5),
+
+    /** 狂战士通用树：背水一战（互斥组 {@code berserker_common_branch}，与「困兽之怒」二选一）。 */
+    LAST_STAND("last_stand", BloodOath.BERSERKER, 1, "pain_frenzy", "berserker_common_branch", 2, 4),
+
+    /** 狂战士通用树：困兽之怒（互斥组 {@code berserker_common_branch}，与「背水一战」二选一）。 */
+    DESPERATE_FURY("desperate_fury", BloodOath.BERSERKER, 1, "pain_frenzy", "berserker_common_branch", 2, 6),
+
+    /**
+     * 狂战士通用树终端：血债血偿。
+     *
+     * <p><b>备选前置</b>：「背水一战」<b>或</b>「困兽之怒」二选一（两者互斥，玩家只会学到其中一个），
+     * 与「极限切割」的「死兆 或 灾兆群袭」是同一种写法。坐标 (3,5) 收束在中线。</p>
+     */
+    BLOOD_FOR_BLOOD("blood_for_blood", BloodOath.BERSERKER, 1, "last_stand", null, 3, 5, "desperate_fury");
 
     private final String id;
     private final BloodOath job;

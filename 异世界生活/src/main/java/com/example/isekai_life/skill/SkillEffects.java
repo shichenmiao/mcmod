@@ -1,5 +1,7 @@
 package com.example.isekai_life.skill;
 
+import com.example.isekai_life.berserker.BerserkerP1Rules;
+
 import java.util.Set;
 
 /**
@@ -397,9 +399,40 @@ public final class SkillEffects {
         return learned != null && learned.contains(SkillNode.CRIMSON_AFTERIMAGE.id());
     }
 
+    /**
+     * 是否学了「猩红共鸣」（血魔流 B2，P1）。
+     *
+     * <p>走 {@link SkillTreeRules#normalise}：它与「血液沸腾」同属互斥组
+     * {@code berserker_blood_branch}，手改存档导致两个都「学过」时必须按枚举顺序稳定
+     * 只认一个。否则会出现「既吃 50% 血盾上限、又保留沸腾」两套同时生效。</p>
+     */
+    public static boolean hasCrimsonResonance(Set<String> learned) {
+        return learned != null
+                && SkillTreeRules.normalise(learned).contains(SkillNode.CRIMSON_RESONANCE.id());
+    }
+
     /** 血盾上限（= 最大生命 × 30%）。 */
     public static double crimsonShieldCap(float maxHealth) {
         return maxHealth <= 0.0F ? 0.0D : (double) maxHealth * CRIMSON_SHIELD_CAP_RATIO;
+    }
+
+    /**
+     * 血盾上限（按已学节点）：学了「猩红共鸣」是 50%，否则沿用 30%。
+     *
+     * <p>⚠ 旧签名 {@link #crimsonShieldCap(float)} 必须保持 30% 不动：命令层
+     * {@code /isekai state} 与既有断言用的是「未学共鸣」的基准值。要按节点算请走这个重载。</p>
+     *
+     * @param learned   已学节点 id；{@code null} 等同没学
+     * @param maxHealth 最大生命
+     */
+    public static double crimsonShieldCap(Set<String> learned, float maxHealth) {
+        if (maxHealth <= 0.0F) {
+            return 0.0D;
+        }
+        double ratio = hasCrimsonResonance(learned)
+                ? BerserkerP1Rules.CRIMSON_RESONANCE_SHIELD_CAP_RATIO
+                : CRIMSON_SHIELD_CAP_RATIO;
+        return (double) maxHealth * ratio;
     }
 
     /**
@@ -427,7 +460,7 @@ public final class SkillEffects {
         if (overflow <= 0.0D) {
             return 0.0D;
         }
-        double room = crimsonShieldCap(maxHealth) - currentShield;
+        double room = crimsonShieldCap(learned, maxHealth) - currentShield;
         if (room <= 0.0D) {
             return 0.0D;
         }

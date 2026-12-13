@@ -19,19 +19,24 @@ import com.example.isekai_life.skill.SkillTreeViewportChecks;
  *
  * <p>退出码即失败条数，方便接进任何脚本或 CI。</p>
  *
- * <p>目前六组断言：</p>
+ * <p>目前十三组断言：</p>
  * <ol>
  *   <li>{@link BerserkerMathChecks} —— 护甲换血的纯数学（25 条）；</li>
  *   <li>{@link ClassCatalogChecks} —— 职业目录与六张职业图标（44 条）；</li>
  *   <li>{@link SkillTreeChecks} —— 技能树结构、互斥、点数、效果、图标与翻译（不定条数）；</li>
  *   <li>{@link SkillTreeViewportChecks} —— 技能树视口拖动（26 条）；</li>
- *   <li>{@link AssassinChecks} —— 刺客技能与规则（482 条）；</li>
+ *   <li>{@link AssassinChecks} —— 刺客技能与规则（潜行流 7 节点 + 极限切割）；</li>
  *   <li>{@link BerserkerWeaponRulesChecks} —— 血液沸腾的武器限制（大剑/双持剑/单手斧/镰刀）；</li>
  *   <li>{@link BrewingRulesChecks} —— 炼药容量/阶段/产量与炼药师熟练度曲线；</li>
  *   <li>{@link AlchemistTalentChecks} —— 炼药师天赋树结构/点数/级联遗忘/加成/资源；</li>
  *   <li>{@link GlyphChecks} —— 魔法师的魔符目录/坐标点/准入规则/与技能树的解锁联动/翻译；</li>
  *   <li>{@link P0FoundationChecks} —— P0 基础层：三根技能树、12 流派武器门禁与禁盾、
- *       友军过滤、Boss 百分比封顶、技能点的里程碑与卷轴上限。</li>
+ *       友军过滤、Boss 百分比封顶、技能点的里程碑与卷轴上限；</li>
+ *   <li>{@code skill.AssassinComboChecks} —— P1-1 刺客连击流：影点 / 影舞 / 影步处决 /
+ *       连击流武器门禁；</li>
+ *   <li>{@code berserker.BerserkerP1Checks} —— P1-2 狂战士：承伤流后端、血魔 B2 分支、
+ *       通用树与血债血偿；</li>
+ *   <li>{@link SchoolChecks} —— 流派武器档位与技能树流派归属的交叉一致。</li>
  * </ol>
  */
 public final class SelfCheck {
@@ -53,6 +58,11 @@ public final class SelfCheck {
         failures += ForgesmithChecks.run();
         failures += GlyphChecks.run();
         failures += P0FoundationChecks.run();
+        // P1 两组：刺客连击流（影点 / 影舞 / 影步处决）与狂战士 P1（承伤流后端 + 通用树）。
+        // 放在最后是为了让 P0 的基础断言先跑——P1 的失败常常是 P0 口径被改坏导致的连锁。
+        // AssassinComboChecks 在 skill 包（不像 BerserkerP1Checks 与本类同包），所以写全限定名。
+        failures += com.example.isekai_life.skill.AssassinComboChecks.run();
+        failures += BerserkerP1Checks.run();
         System.exit(failures == 0 ? 0 : 1);
     }
 }

@@ -177,6 +177,9 @@ public final class BerserkerHandler {
         com.example.isekai_life.glyph.GlyphHandler.reapplySkills(player);
 
         BerserkerAttributes.removeArmorNull(player);
+        // P1-2：狂战士新增的移速/攻速/击退抗性修饰器一并摘掉，
+        // 否则取消血誓后玩家还带着嗜血/困兽之怒的加值。
+        BerserkerP1Handler.clearAttributes(player);
         markDirty(player);
         syncNow(player);
 
@@ -230,6 +233,11 @@ public final class BerserkerHandler {
 
     /** 池子吸收一次伤害；剩余量写回事件，继续走原版扣血。 */
     private static void absorbIntoPool(ServerPlayer player, LivingDamageEvent event) {
+        // P1-2：暴食之血已经取消伤害、血爆无敌帧也不该吃伤害。这里再挡一道，
+        // 避免「明明无敌，额外血池却被白扣」——数字对不上，日志里却看不出哪一步扣的。
+        if (BerserkerP1Handler.isInvulnerableOrGluttonous(player)) {
+            return;
+        }
         if (!isSkillActive(player)) {
             return;
         }
@@ -627,6 +635,9 @@ public final class BerserkerHandler {
         if (player.level().isClientSide) {
             return;
         }
+        // P1-2：先摘掉本类挂的属性修饰器，再按当前形态重新挂。
+        // 换职业/重生/换维度/学完技能都会走这里，是「状态不残留」的唯一入口。
+        BerserkerP1Handler.clearAttributes(player);
         SkillEffects.Mode mode = modeOf(player);
         if (mode == SkillEffects.Mode.NONE) {
             BerserkerAttributes.removeArmorNull(player);

@@ -54,12 +54,20 @@ public final class AssassinChecks {
         check("暗杀专家花费 1 点", node.cost() == 1, "实际 " + node.cost());
         check("暗杀专家没有前置（刺客第一个节点）", node.requiredId() == null,
                 String.valueOf(node.requiredId()));
-        check("暗杀专家没有互斥组", node.exclusiveGroup() == null,
+        // P1-1 起「影子大师」是连击流的并列根，与暗杀专家同属互斥组 assassin_root：
+        // 选了其中一个就永久锁死另一个（连同它整条树的下游节点）。这与狂战士的
+        // berserker_root（无惧痛苦 / 血魔之怒）是同一种写法。
+        check("暗杀专家属于互斥组 assassin_root（与影子大师二选一）",
+                "assassin_root".equals(node.exclusiveGroup()),
                 String.valueOf(node.exclusiveGroup()));
 
         check("刺客已开放（可刻印）", BloodOath.ASSASSIN.isAvailable(), "仍是筹备中");
-        check("刺客技能树有 7 个节点（暗杀专家 + 暗影天性 + 瞬影杀 + 暗影斗篷 + 死兆 + 灾兆群袭 + 极限切割）",
-                SkillNode.tree(BloodOath.ASSASSIN).length == 7,
+        // P1-1 起刺客是「潜行流 7 + 连击流 8 + 通用树 3」= 18 格：
+        //   潜行流 暗杀专家 → 暗影天性 → 瞬影杀 → 暗影斗篷 → 死兆 / 灾兆群袭 → 极限切割；
+        //   连击流 大师之影 → 技术高手 → 弱点割裂 → 背水影阵 / 影流 → 完美主义 / 影步处决 → 影舞；
+        //   通用树 敏锐感知 → 绝境影遁 / 趁虚而入。前两棵的根互斥，通用树的根不互斥。
+        check("刺客技能树有 18 个节点（潜行流 7 + 连击流 8 + 通用树 3）",
+                SkillNode.tree(BloodOath.ASSASSIN).length == 18,
                 "实际 " + SkillNode.tree(BloodOath.ASSASSIN).length);
 
         // ---- 第二天赋：暗影天性 ----

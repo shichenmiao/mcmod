@@ -41,9 +41,19 @@ public final class ClientModEvents {
         event.enqueueWork(SkillEditorOverlapHider::register);
     }
 
+    /**
+     * HUD 图层注册。
+     *
+     * <p>两个图层都挂在 {@code EXPERIENCE_BAR} 之上、都在同一个 {@code height - 44} 行：
+     * 血池（狂战士）与影点（刺客连击流）职业互斥，不会同时出现，所以叠在同一行不会互相遮挡。</p>
+     *
+     * <p>⚠ 注册名必须唯一：{@code registerAbove} 的第二个参数是图层 id，撞名会在
+     * 客户端启动期抛「duplicate overlay id」，而不是静默覆盖。</p>
+     */
     @SubscribeEvent
     public static void onRegisterOverlays(RegisterGuiOverlaysEvent event) {
         event.registerAbove(VanillaGuiOverlay.EXPERIENCE_BAR.id(), "berserker_pool", new BerserkerHud());
+        event.registerAbove(VanillaGuiOverlay.EXPERIENCE_BAR.id(), "assassin_combo", new AssassinComboHud());
     }
 
     /**

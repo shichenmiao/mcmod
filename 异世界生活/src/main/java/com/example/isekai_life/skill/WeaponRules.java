@@ -306,11 +306,22 @@ public final class WeaponRules {
             return WeaponProfile.NONE;
         }
         return switch (node) {
-            // 狂战士：无惧痛苦 = 承伤流；血魔之怒 / 血液沸腾 = 血魔流
-            case UNBREAKABLE -> WeaponProfile.BERSERKER_TANK;
-            case BLOOD_DEMON_WRATH, BLOOD_BOILING -> WeaponProfile.BERSERKER_BLOOD;
-            // 刺客：暗杀专家 = 潜行匕首
+            // 狂战士 · 承伤流：无惧痛苦（根）+ P1 的痛觉壁垒 / 血爆 / 暴食之血。
+            // 后端三个节点都改写了战斗形态（壁垒、爆发、吸血终结技），所以不是「只有根才限武器」——
+            // 否则会出现「学了痛觉壁垒反而能用匕首」的倒退。
+            case UNBREAKABLE, PAIN_BARRIER, BLOOD_BURST, GLUTTONOUS_BLOOD -> WeaponProfile.BERSERKER_TANK;
+            // 狂战士 · 血魔流：血魔之怒（并列根）/ 血液沸腾（B1 终端）/ 猩红冲击波（B2 终端，P1）。
+            // 沸腾与猩红共鸣同属互斥组 berserker_blood_branch，两条分支的终端必须挂同一档，
+            // 否则「选了 B2 分支的人武器门禁突然放开」——这是最容易漏的一处。
+            case BLOOD_DEMON_WRATH, BLOOD_BOILING, CRIMSON_SHOCKWAVE -> WeaponProfile.BERSERKER_BLOOD;
+            // 刺客 · 潜行：暗杀专家（根）
             case ASSASSINATION_EXPERT -> WeaponProfile.ASSASSIN_STEALTH;
+            // 刺客 · 双持连击（P1）：影子大师是连击流并列根，另三个是改写攻击形态的核心节点
+            // （弱点割裂、影舞、影步处决），四者都要求「双手各一把单手剑」。
+            // 只列这 4 个：技巧大师 / 完美主义 / 影流 / 背水影阵等中间节点仍返回 NONE，
+            // 理由是它们不改变持械姿态（与铁皮、鲜血代偿同一条口径）。
+            case SHADOW_MASTER, WEAKNESS_CLEAVE, SHADOW_DANCE, SHADOW_STEP_EXECUTION ->
+                    WeaponProfile.ASSASSIN_COMBO;
             // 剑士：盾卫流派与盾牌反击都属盾卫档
             case SWORDSMAN_SHIELD_GUARD, SWORDSMAN_SHIELD_COUNTER -> WeaponProfile.SWORDSMAN_SHIELD;
             // 游侠 / 牧师：两个互斥流派各自一档

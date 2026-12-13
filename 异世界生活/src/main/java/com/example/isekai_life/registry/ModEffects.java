@@ -64,6 +64,61 @@ public final class ModEffects {
     public static final RegistryObject<MobEffect> BLOOD_BOILING = EFFECTS.register("blood_boiling",
             () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0xD0200E));
 
+    // ==================================================================
+    // P1 共享基础层：7 个新状态标记
+    //
+    // 分类口径（用户明确要求，不要随手改成 HARMFUL）：
+    //   - 只有「挂在<b>目标</b>身上的减益」才用 NEUTRAL，因为整合包里不少 BOSS 会拒绝负面效果，
+    //     用 HARMFUL 会导致标记根本挂不上去、玩家看不到提示；
+    //   - 「挂在<b>自己</b>身上的增益」用 BENEFICIAL，避免被「清除负面效果」的能力顺手擦掉。
+    // 所有条目都只是状态显示 + 客户端渲染判据，<b>不带任何数值副作用</b>——
+    // 真实逻辑在对应的 Handler 里，改这里的分类不会改数值。
+    // ==================================================================
+
+    /**
+     * 弱点割裂标记（挂在目标身上）：被刺客连击流标记为「割裂」。
+     *
+     * <p>用 {@link MobEffectCategory#NEUTRAL}：这是给目标挂的减益，但必须能上 BOSS 身，
+     * 也不需要出现在「负面效果」清算里。</p>
+     */
+    public static final RegistryObject<MobEffect> WEAKNESS_CLEAVE = EFFECTS.register("weakness_cleave",
+            () -> new MarkerEffect(MobEffectCategory.NEUTRAL, 0x9B30FF));
+
+    /**
+     * 影舞状态（挂在自己身上）：连击流影舞施放期间的标记与剩余时间显示。
+     *
+     * <p>用 {@link MobEffectCategory#BENEFICIAL}：它是自己的爆发窗口，不该被清负面擦掉；
+     * 客户端 HUD / 渲染也靠 {@code hasEffect(SHADOW_DANCE)} 判断。</p>
+     */
+    public static final RegistryObject<MobEffect> SHADOW_DANCE = EFFECTS.register("shadow_dance",
+            () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0x5B2C8D));
+
+    /** 痛觉壁垒（挂在自己身上）：狂战士承伤流的减伤/护盾状态，同时是 V 键技能的持续时间来源。 */
+    public static final RegistryObject<MobEffect> PAIN_BARRIER = EFFECTS.register("pain_barrier",
+            () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0xC0392B));
+
+    /**
+     * 血爆无敌帧（挂在自己身上）。
+     *
+     * <p>它和血爆技能本体是两回事：那个由 Handler 的字段/冷却表达，这个只覆盖「爆发那几帧的无敌」。
+     * 单独一条是为了让伤害拦截逻辑能只查「现在是否在无敌帧」而不必再算时间差——
+     * 效果剩余时长本身就是时钟。</p>
+     */
+    public static final RegistryObject<MobEffect> BLOOD_BURST_INVULN = EFFECTS.register("blood_burst_invuln",
+            () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0xE74C3C));
+
+    /** 暴食之血（挂在自己身上）：吸血终结技的持续标记。 */
+    public static final RegistryObject<MobEffect> GLUTTONOUS_BLOOD = EFFECTS.register("gluttonous_blood",
+            () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0x8E0000));
+
+    /** 猩红易伤（挂在目标身上）：猩红冲击波造成的易伤层数，等级 = 层数。用 NEUTRAL 以便上 BOSS 身。 */
+    public static final RegistryObject<MobEffect> CRIMSON_WEAKNESS = EFFECTS.register("crimson_weakness",
+            () -> new MarkerEffect(MobEffectCategory.NEUTRAL, 0xA93226));
+
+    /** 血债血偿（挂在自己身上）：狂战士通用树终端的爆发状态。 */
+    public static final RegistryObject<MobEffect> BLOOD_FOR_BLOOD = EFFECTS.register("blood_for_blood",
+            () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0x641E16));
+
     private ModEffects() {
     }
 

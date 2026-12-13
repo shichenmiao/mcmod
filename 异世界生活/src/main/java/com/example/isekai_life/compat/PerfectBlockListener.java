@@ -62,5 +62,6 @@ public final class PerfectBlockListener {
         // 不在显形处决窗口内时它什么也不做（不消耗、不改任何状态）。
         AssassinHandler.onPerfectParry(event.getPlayer(), event.getElapsedTicks(),
                 event.getType() == PerfectActionType.PERFECT_BLOCK);
+        com.example.isekai_life.skill.AssassinComboHandler.onPerfectAction(event.getPlayer(), event.getType() == PerfectActionType.PERFECT_BLOCK);
     }
 }

@@ -21,10 +21,10 @@ import java.util.Set;
  * <h2>五个槽位（对应 5 个物理输入）</h2>
  * <pre>
  * SLOT1_SIDE4        侧键4 单击（按下/松开由事件层做成状态机）
- * SLOT2_SIDE4_LEFT   侧键4 + 左键   （瞬影杀）
- * SLOT3_SIDE4_RIGHT  侧键4 + 右键   （极限切割）
+ * SLOT2_SIDE4_LEFT   侧键4 + 左键   （瞬影杀 / 影舞 / 影步处决）
+ * SLOT3_SIDE4_RIGHT  侧键4 + 右键   （极限切割 / 暴食之血）
  * SLOT4_SIDE5        侧键5          （死兆）
- * SLOT5_V            V 键           （暗影斗篷 / 血之狂宴）
+ * SLOT5_V            V 键           （暗影斗篷 / 弱点割裂；血之狂宴 / 痛觉壁垒 / 血爆）
  * </pre>
  *
  * <h2>剑士 SLOT1_SIDE4 恒为 {@link Action#NONE}</h2>
@@ -42,15 +42,15 @@ public final class KeySlotRouter {
 
     /** 5 个物理输入槽位（名字里的 SIDE4/SIDE5 是鼠标拇指侧键，V 是键盘）。 */
     public enum Slot {
-        /** 侧键4 单击：刺客切影子形态 / 狂战士血液沸腾。 */
+        /** 侧键4 单击：刺客切影子形态（连击流除外）/ 狂战士血液沸腾或猩红冲击波。 */
         SLOT1_SIDE4,
-        /** 侧键4 + 左键：刺客瞬影杀。 */
+        /** 侧键4 + 左键：刺客瞬影杀 / 影舞 / 影步处决。 */
         SLOT2_SIDE4_LEFT,
-        /** 侧键4 + 右键：刺客极限切割。 */
+        /** 侧键4 + 右键：刺客极限切割 / 狂战士暴食之血。 */
         SLOT3_SIDE4_RIGHT,
         /** 侧键5：刺客死兆。 */
         SLOT4_SIDE5,
-        /** V：刺客暗影斗篷 / 狂战士血之狂宴。 */
+        /** V：刺客暗影斗篷或弱点割裂 / 狂战士血之狂宴、痛觉壁垒或血爆。 */
         SLOT5_V
     }
 
@@ -71,7 +71,24 @@ public final class KeySlotRouter {
         /** 血之狂宴（狂战士，需已学）。 */
         BLOOD_FEAST,
         /** 血液沸腾（狂战士）。 */
-        BLOOD_BOILING
+        BLOOD_BOILING,
+
+        // ---- P1 新增的 7 个动作（追加在末尾，既有名字/顺序不动）----
+
+        /** 弱点割裂（刺客连击流，V 键）。 */
+        WEAKNESS_CLEAVE,
+        /** 影舞（刺客连击流，侧键4 + 左键）。与影步处决因互斥分支不会并存。 */
+        SHADOW_DANCE,
+        /** 影步处决（刺客连击流，侧键4 + 左键）。与影舞因互斥分支不会并存。 */
+        SHADOW_STEP_EXECUTION,
+        /** 痛觉壁垒（狂战士承伤流，V 键；同槽与血爆共存时血爆优先）。 */
+        PAIN_BARRIER,
+        /** 血爆（狂战士承伤流，V 键）。 */
+        BLOOD_BURST,
+        /** 暴食之血（狂战士承伤流，侧键4 + 右键）。 */
+        GLUTTONOUS_BLOOD,
+        /** 猩红冲击波（狂战士血魔流 B2，侧键4）。 */
+        CRIMSON_SHOCKWAVE
     }
 
     private KeySlotRouter() {
@@ -98,33 +115,91 @@ public final class KeySlotRouter {
 
         boolean has = learned != null;
         return switch (slot) {
-            // 侧键4 单击：刺客无条件切形态（常驻影子形态是暗杀专家的被动，不看是否学过某节点）；
-            // 狂战士走血液沸腾（是否学沸腾 / 武器是否合格由事件层与服务端再判，这里只归属）
-            case SLOT1_SIDE4 -> oath == BloodOath.ASSASSIN
-                    ? Action.SHADOW_TOGGLE
-                    : (oath == BloodOath.BERSERKER ? Action.BLOOD_BOILING : Action.NONE);
+            // 侧键4 单击（P1 起分四种情况，判定顺序有语义，别调换）：
+            //   刺客 · 连击流（学了影子大师）→ 连击流没有影子形态，什么都不发；
+            //   刺客 · 潜行流 → 切形态（常驻影子形态是暗杀专家的被动，不看是否学过某节点）；
+            //   狂战士 · 血魔流 B2（学了猩红冲击波）→ 猩红冲击波；
+            //   狂战士 · 承伤流（学了无惧痛苦）→ 单按侧键4 无动作，原样放行；
+            //   狂战士 · 其余 → 血液沸腾（是否学沸腾 / 武器是否合格由事件层与服务端再判）
+            case SLOT1_SIDE4 -> {
+                if (oath == BloodOath.ASSASSIN) {
+                    yield has && learned.contains(SkillNode.SHADOW_MASTER.id())
+                            ? Action.NONE : Action.SHADOW_TOGGLE;
+                }
+                if (oath == BloodOath.BERSERKER && has) {
+                    if (learned.contains(SkillNode.CRIMSON_SHOCKWAVE.id())) {
+                        yield Action.CRIMSON_SHOCKWAVE;
+                    }
+                    if (learned.contains(SkillNode.UNBREAKABLE.id())) {
+                        yield Action.NONE;
+                    }
+                }
+                yield oath == BloodOath.BERSERKER ? Action.BLOOD_BOILING : Action.NONE;
+            }
 
-            // 侧键4 + 左键：只有刺客且学过瞬影杀才归我们（其余放行给 EF 的冲刺攻击）
-            case SLOT2_SIDE4_LEFT -> oath == BloodOath.ASSASSIN && has
-                    && learned.contains(SkillNode.BLINK_STRIKE.id())
-                    ? Action.BLINK_STRIKE : Action.NONE;
+            // 侧键4 + 左键：刺客按「影舞 → 影步处决 → 瞬影杀」取第一个学过的。
+            // 影舞与影步处决同属互斥组 assassin_combo_branch，理论上不会并存；
+            // 但瞬影杀（潜行流）与它们不互斥，所以必须显式定优先级，不能写成互斥假设。
+            // 其余情况一律放行给 EF 的冲刺攻击。
+            case SLOT2_SIDE4_LEFT -> {
+                if (oath == BloodOath.ASSASSIN && has) {
+                    if (learned.contains(SkillNode.SHADOW_DANCE.id())) {
+                        yield Action.SHADOW_DANCE;
+                    }
+                    if (learned.contains(SkillNode.SHADOW_STEP_EXECUTION.id())) {
+                        yield Action.SHADOW_STEP_EXECUTION;
+                    }
+                    if (learned.contains(SkillNode.BLINK_STRIKE.id())) {
+                        yield Action.BLINK_STRIKE;
+                    }
+                }
+                yield Action.NONE;
+            }
 
-            // 侧键4 + 右键：刺客且学过极限切割
-            case SLOT3_SIDE4_RIGHT -> oath == BloodOath.ASSASSIN && has
-                    && learned.contains(SkillNode.EXTREME_SLASH.id())
-                    ? Action.EXTREME_SLASH : Action.NONE;
+            // 侧键4 + 右键：刺客极限切割（潜行流）/ 狂战士暴食之血（承伤流）
+            case SLOT3_SIDE4_RIGHT -> {
+                if (has && oath == BloodOath.ASSASSIN
+                        && learned.contains(SkillNode.EXTREME_SLASH.id())) {
+                    yield Action.EXTREME_SLASH;
+                }
+                if (has && oath == BloodOath.BERSERKER
+                        && learned.contains(SkillNode.GLUTTONOUS_BLOOD.id())) {
+                    yield Action.GLUTTONOUS_BLOOD;
+                }
+                yield Action.NONE;
+            }
 
-            // 侧键5：刺客且学过死兆
+            // 侧键5：刺客且学过死兆（P1 未给这个槽位加新动作，保持原样）
             case SLOT4_SIDE5 -> oath == BloodOath.ASSASSIN && has
                     && learned.contains(SkillNode.DEATH_OMEN.id())
                     ? Action.DEATH_OMEN : Action.NONE;
 
-            // V：狂战士优先（先学狂宴才发狂宴，否则什么都不发——不再误发暗影斗篷）；
-            //    刺客 V 恒为暗影斗篷
-            case SLOT5_V -> oath == BloodOath.BERSERKER && has
-                    && learned.contains(SkillNode.BLOOD_FEAST.id())
-                    ? Action.BLOOD_FEAST
-                    : (oath == BloodOath.ASSASSIN ? Action.SHADOW_CLOAK : Action.NONE);
+            // V（P1 起按「血爆 → 痛觉壁垒 → 血之狂宴」取第一个学过的）：
+            //   承伤流与血魔流互斥，一个玩家最多命中前两个之一；狂宴是血魔流的老行为，留作兜底，
+            //   三选全空则什么都不发（不再误发暗影斗篷）。
+            //   刺客 V：学了弱点割裂就发它，否则恒为暗影斗篷（潜行流老行为一字不变）。
+            case SLOT5_V -> {
+                if (oath == BloodOath.BERSERKER) {
+                    if (!has) {
+                        yield Action.NONE;
+                    }
+                    if (learned.contains(SkillNode.BLOOD_BURST.id())) {
+                        yield Action.BLOOD_BURST;
+                    }
+                    if (learned.contains(SkillNode.PAIN_BARRIER.id())) {
+                        yield Action.PAIN_BARRIER;
+                    }
+                    if (learned.contains(SkillNode.BLOOD_FEAST.id())) {
+                        yield Action.BLOOD_FEAST;
+                    }
+                    yield Action.NONE;
+                }
+                if (oath == BloodOath.ASSASSIN) {
+                    yield has && learned.contains(SkillNode.WEAKNESS_CLEAVE.id())
+                            ? Action.WEAKNESS_CLEAVE : Action.SHADOW_CLOAK;
+                }
+                yield Action.NONE;
+            }
         };
     }
 }

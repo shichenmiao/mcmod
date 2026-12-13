@@ -220,9 +220,19 @@ public final class SkillTreeRules {
         return out;
     }
 
+    /**
+     * 递归收集全部下游。
+     *
+     * <p>⚠ 去重必须用 {@link java.util.List#contains} 显式判断：{@code List.add} 的返回值<b>恒为 true</b>
+     * （{@code Collection.add} 的布尔返回值是「集合是否因此改变」，{@code ArrayList} 永远返回 true）。
+     * 写成 {@code if (out.add(child))} 会把「去重」误当成「判断新元素」，菱形前置图
+     * （痛苦壁垒同时挂在痛觉盛宴与二次呼吸下、暴食之血同时挂在浴血狂骨与爆血下）就会被重复收集，
+     * 而重入的子树会再展开一次它的下游。</p>
+     */
     private static void collectAll(SkillNode node, java.util.List<SkillNode> out) {
         for (SkillNode child : childrenOf(node)) {
-            if (out.add(child)) {
+            if (!out.contains(child)) {
+                out.add(child);
                 collectAll(child, out);
             }
         }

@@ -25,8 +25,13 @@ import java.util.function.Supplier;
  */
 public final class NetworkHandler {
 
-    /** 协议版本，改包结构时必须同步改这里。16 = 锻造师淬火印记请求包。 */
-    private static final String PROTOCOL = "16";
+    /**
+     * 协议版本，改包结构时必须同步改这里。
+     *
+     * <p>历史：16 = 锻造师淬火印记请求包；<b>17 = P1 共享基础层</b>
+     * （刺客连击流状态下发 + 通用施放意图包 CastSkillPacket）。</p>
+     */
+    private static final String PROTOCOL = "17";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))
@@ -151,6 +156,23 @@ public final class NetworkHandler {
                 RequestQuenchPacket::encode,
                 RequestQuenchPacket::decode,
                 RequestQuenchPacket::handle);
+
+        // ---- P1 共享基础层（v17 新增，PROTOCOL 已同步改成 "17"）----
+
+        // 刺客连击流状态下发：影子点 / 上限 / 残影 / 影舞剩余 tick。
+        // 与 SyncBerserkerPacket 一样只发本人，节流在服务端 handler 的脏标记里做。
+        register(SyncAssassinComboPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                SyncAssassinComboPacket::encode,
+                SyncAssassinComboPacket::decode,
+                SyncAssassinComboPacket::handle);
+
+        // 通用施放意图（C2S）：一个包覆盖所有主动技能。服务端按 action 查
+        // CastSkillPacket.DISPATCHERS 分发，具体 Handler 由各技能自己在初始化期注册——
+        // 所以 Wave 2 加技能时本文件与 CastSkillPacket 都不用改。
+        register(CastSkillPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                CastSkillPacket::encode,
+                CastSkillPacket::decode,
+                CastSkillPacket::handle);
     }
 
     private static <T> void register(Class<T> type, int id, NetworkDirection direction,
