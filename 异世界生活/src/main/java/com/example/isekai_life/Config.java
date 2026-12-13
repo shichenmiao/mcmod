@@ -18,6 +18,17 @@ public final class Config {
     public static final ForgeConfigSpec.IntValue STARTING_TREE_POINTS;
     // ---- 技能点卷轴：每次使用给多少技能树点 ----
     public static final ForgeConfigSpec.IntValue SKILL_POINT_PER_SCROLL;
+    // ---- 技能点经济：里程碑上限与卷轴上限 ----
+    public static final ForgeConfigSpec.IntValue MAX_MILESTONE_POINTS;
+    public static final ForgeConfigSpec.IntValue MAX_SCROLL_POINTS;
+
+    // ---- Boss ----
+    public static final ForgeConfigSpec.BooleanValue BOSS_DROPS_SKILL_SCROLL;
+    public static final ForgeConfigSpec.DoubleValue BOSS_PERCENT_DAMAGE_MAX_ATTACK_MULT;
+
+    // ---- 全局倍率（技能伤害 / 冷却）----
+    public static final ForgeConfigSpec.DoubleValue GLOBAL_SKILL_DAMAGE_MULTIPLIER;
+    public static final ForgeConfigSpec.DoubleValue GLOBAL_SKILL_COOLDOWN_MULTIPLIER;
 
     // ---- 狂战士 · 无惧痛苦 ----
     public static final ForgeConfigSpec.DoubleValue POOL_PER_ARMOR;
@@ -55,6 +66,52 @@ public final class Config {
                 .comment("「技能点卷轴」每次使用给多少技能树点。",
                         "1 = 一张卷轴 1 点；调大只影响卷轴，不影响新玩家起始点数。")
                 .defineInRange("skillPointPerScroll", 1, 0, 64);
+        MAX_MILESTONE_POINTS = builder
+                .comment("等级里程碑最多发多少技能点。",
+                        "里程碑固定是 15 / 30 / 45 级（SkillPointEconomy.MILESTONE_LEVELS），每个到点发 1 点；",
+                        "默认 3 = 三个里程碑全发。调到 0 等于关掉「升级给点」，只靠卷轴。",
+                        "⚠ 调小不会回收已经发出去的点：判定是增量式的，超发的部分保留。")
+                .defineInRange("maxMilestonePoints",
+                        com.example.isekai_life.skill.SkillPointEconomy.DEFAULT_MAX_MILESTONE_POINTS, 0, 10);
+        MAX_SCROLL_POINTS = builder
+                .comment("「技能点卷轴」最多能用多少次（非创造模式）。",
+                        "默认 3：与里程碑的 3 点合计 6 点，够点满两条分支但仍需取舍。",
+                        "0 = 完全禁用卷轴；创造模式不受此限（服主现场发点用）。")
+                .defineInRange("maxScrollPoints",
+                        com.example.isekai_life.skill.SkillPointEconomy.DEFAULT_MAX_SCROLL_POINTS, 0, 64);
+        GLOBAL_SKILL_DAMAGE_MULTIPLIER = builder
+                .comment("全局技能伤害倍率。1.0 = 不改动（默认）。",
+                        "设计用途：乘在所有由本模组结算的技能伤害上，在实机整体压/抬数值，",
+                        "不必逐个技能改常量。范围 0.1-5.0。",
+                        "⚠ 本任务卡只登记配置项，接入点在后续任务卡；现在改它不改变实际伤害。")
+                .defineInRange("globalSkillDamageMultiplier", 1.0D, 0.1D, 5.0D);
+        GLOBAL_SKILL_COOLDOWN_MULTIPLIER = builder
+                .comment("全局技能冷却倍率。1.0 = 不改动（默认）。",
+                        "设计用途：乘在所有本模组技能的冷却时长上（0.5 = 冷却减半，2.0 = 冷却翻倍），",
+                        "只影响冷却、不影响持续时间。范围 0.1-5.0。",
+                        "⚠ 本任务卡只登记配置项，接入点在后续任务卡；现在改它不改变实际冷却。")
+                .defineInRange("globalSkillCooldownMultiplier", 1.0D, 0.1D, 5.0D);
+        builder.pop();
+
+        builder.comment(
+                "Boss 相关：",
+                "百分比伤害封顶：对 Boss 的单次百分比伤害不得超过「玩家攻击力 × 倍率」，",
+                "避免百分比效果跳过 Boss 的设计血量（见 BossDamageRules）。",
+                "",
+                "Boss 口径与刺客处决一致：末影龙 / 凋灵 / 最大生命 ≥ 100。",
+                "⚠ 本任务卡提供规则（BossDamageRules）与数值，接入点在后续任务卡；",
+                "现在改下面两项不改变实际伤害，只影响之后接进去的结算。").push("boss");
+        BOSS_DROPS_SKILL_SCROLL = builder
+                .comment("Boss 被玩家击杀时是否掉落 1 张技能点卷轴。默认 true。",
+                        "关掉后卷轴只能靠命令 / 任务 / 战利品表发放。")
+                .define("dropsSkillScroll", true);
+        BOSS_PERCENT_DAMAGE_MAX_ATTACK_MULT = builder
+                .comment("对 Boss 的百分比伤害最多等于「玩家攻击力 × 本值」。默认 5.0。",
+                        "调小会显著削弱处决 / 真实伤害类效果对 Boss 的收益；",
+                        "调大则重新接近「无视 Boss 血量」的原始行为。范围 1.0-50.0。")
+                .defineInRange("percentDamageMaxAttackMult",
+                        com.example.isekai_life.skill.BossDamageRules.DEFAULT_BOSS_PERCENT_MAX_ATTACK_MULT,
+                        1.0D, 50.0D);
         builder.pop();
 
         builder.comment(

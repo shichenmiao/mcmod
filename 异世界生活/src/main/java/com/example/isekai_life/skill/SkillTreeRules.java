@@ -271,4 +271,62 @@ public final class SkillTreeRules {
         }
         return result;
     }
+
+    // ------------------------------------------------------------------
+    // 三根技能树的上限校验
+    // ------------------------------------------------------------------
+
+    /**
+     * 一个职业最多允许的根节点数：<b>最多 2 个互斥流派根 + 1 个通用根</b>。
+     *
+     * <p>为什么是「3」而不是「1」：从本版开始一个职业不再是单根树。狂战士有两条平行流派
+     * （承伤 / 血魔）、游侠与牧师各有两个互斥流派，剑士 / 刺客 / 魔法师则是「一个流派根」。
+     * 再加一个不属于任何互斥组的「通用根」（例如护甲换血、魔符铭刻）就是 3 个上限。
+     * 超过 3 个意味着界面上会出现第四棵并排的起点——那是设计事故，不是自由度。</p>
+     */
+    public static final int MAX_ROOTS_PER_JOB = 3;
+
+    /**
+     * 某个职业的<b>全部根节点</b>（{@code requiredId == null}），按枚举顺序。
+     *
+     * <p>和 {@code SkillNode.root(job)} 的区别：那个只返回第一个根，是「单根树」时代的遗留口径；
+     * 这个返回全部并列根，供三根校验与界面/文档使用。{@code job} 为 {@code null} 或该职业没有节点时
+     * 返回空表（不返回 {@code null}，调用方不用判空）。</p>
+     */
+    public static java.util.List<SkillNode> rootsOf(BloodOath job) {
+        java.util.List<SkillNode> roots = new java.util.ArrayList<>();
+        if (job == null) {
+            return roots;
+        }
+        for (SkillNode node : SkillNode.values()) {
+            if (node.job() == job && node.requiredId() == null) {
+                roots.add(node);
+            }
+        }
+        return roots;
+    }
+
+    /**
+     * 该职业的根节点配置是否合法：根数不超过 {@link #MAX_ROOTS_PER_JOB}，
+     * 且<b>不属于任何互斥组的「通用根」最多 1 个</b>。
+     *
+     * <p>为什么通用根要额外限 1：互斥根之间靠 {@code exclusiveGroup} 二选一，玩家天然只能点一条；
+     * 而通用根没有互斥组约束，两个通用根就是「两条都能点满的平行主线」——点数预算会被直接翻倍，
+     * 这与「3 点起手、一条分支刚好花完」的既有经济模型冲突。所以通用根只允许一个。</p>
+     *
+     * <p>筹备中（没有节点）的职业返回 {@code true}：空树不算违规，它只是还没长出来。</p>
+     */
+    public static boolean hasValidRoots(BloodOath job) {
+        java.util.List<SkillNode> roots = rootsOf(job);
+        if (roots.size() > MAX_ROOTS_PER_JOB) {
+            return false;
+        }
+        int genericRoots = 0;
+        for (SkillNode root : roots) {
+            if (root.exclusiveGroup() == null) {
+                genericRoots++;
+            }
+        }
+        return genericRoots <= 1;
+    }
 }

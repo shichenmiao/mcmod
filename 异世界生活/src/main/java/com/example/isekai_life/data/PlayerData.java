@@ -48,8 +48,32 @@ public final class PlayerData {
     /** 极限切割（显形处决）的冷却结束游戏刻（long；0 = 从未用过）。 */
     public static final String NBT_EXTREME_SLASH_READY = "isekai:extreme_slash_ready";
 
+    /**
+     * 已经通过「等级里程碑」发放过的技能点数（上限 {@code Config.MAX_MILESTONE_POINTS}）。
+     *
+     * <p>⚠ 必须跨死亡保留：迁到新实体时若归零，玩家下次升级会<b>重复</b>拿到里程碑点数，
+     * 等于「死一次就能刷技能点」。所以 {@link #copyFrom} 里显式复制它。</p>
+     */
+    public static final String NBT_MILESTONE_GRANTED = "isekai:milestone_granted";
+
+    /**
+     * 「技能点卷轴」已经成功使用的次数（上限 {@code Config.MAX_SCROLL_POINTS}）。
+     *
+     * <p>同样必须跨死亡保留，否则每次死亡都能把卷轴额度刷回去。</p>
+     */
+    public static final String NBT_SCROLL_USED = "isekai:scroll_used";
+
+    /**
+     * 定位魔符的锚点方块坐标（由 {@code glyph.GlyphHandler} 自己读写，格式归它管）。
+     *
+     * <p>这里声明常量只为一件事：{@link #copyFrom} 时把这个键一并带过去。它不属于本类的
+     * schema 迁移（v10 曾清理过旧值，见 {@link #migrate}），但死亡克隆时丢掉它会让玩家
+     * 「死后魔符找不到之前记下的点」——那是实机可感知的回归。</p>
+     */
+    public static final String NBT_GLYPH_ANCHOR = "isekai:glyph_anchor";
+
     /** 当前数据版本。每次新增字段都要 +1，并在 {@link #migrate} 里补默认值。 */
-    public static final int SCHEMA_VERSION = 11;
+    public static final int SCHEMA_VERSION = 12;
 
     private PlayerData() {
     }
@@ -193,6 +217,28 @@ public final class PlayerData {
     }
 
     // ------------------------------------------------------------------
+    // 技能点经济（v12 新增：里程碑已发点数 + 卷轴已用次数）
+    // ------------------------------------------------------------------
+
+    /** 已经发放过的里程碑技能点数（0 = 一个都没发过）。 */
+    public static int getMilestoneGranted(Player player) {
+        return Math.max(0, tag(player).getInt(NBT_MILESTONE_GRANTED));
+    }
+
+    public static void setMilestoneGranted(Player player, int value) {
+        tag(player).putInt(NBT_MILESTONE_GRANTED, Math.max(0, value));
+    }
+
+    /** 已经成功使用过的技能点卷轴次数。 */
+    public static int getScrollUsed(Player player) {
+        return Math.max(0, tag(player).getInt(NBT_SCROLL_USED));
+    }
+
+    public static void setScrollUsed(Player player, int value) {
+        tag(player).putInt(NBT_SCROLL_USED, Math.max(0, value));
+    }
+
+    // ------------------------------------------------------------------
     // 初始化与迁移
     // ------------------------------------------------------------------
 
@@ -216,6 +262,8 @@ public final class PlayerData {
             data.putLong(NBT_BLINK_READY, 0L);
             data.putLong(NBT_CLOAK_READY, 0L);
             data.putLong(NBT_EXTREME_SLASH_READY, 0L);
+            data.putInt(NBT_MILESTONE_GRANTED, 0);
+            data.putInt(NBT_SCROLL_USED, 0);
             return;
         }
         migrate(player, data.getInt(NBT_SCHEMA));
@@ -269,6 +317,17 @@ public final class PlayerData {
             // v7 及更早没有极限切割：默认 0 = 从未用过，立刻可用
             data.putLong(NBT_EXTREME_SLASH_READY, 0L);
         }
+        if (!data.contains(NBT_MILESTONE_GRANTED)) {
+            // v11 及更早没有里程碑：默认 0 = 一个都没发过。
+            // ⚠ 老档如果已经 45 级，下次登录会按增量补发（这是有意的：他们确实升到了这些等级，
+            //   不能用「加字段那天之前升的级不算」来削掉应得的点数）。
+            data.putInt(NBT_MILESTONE_GRANTED, 0);
+        }
+        if (!data.contains(NBT_SCROLL_USED)) {
+            // v11 及更早没有卷轴计数：默认 0。老档此前用过的卷轴不计入上限——
+            // 那个年代根本没有上限，补记会变成倒扣。
+            data.putInt(NBT_SCROLL_USED, 0);
+        }
         // v10：定位魔符从「只存坐标」改成「定点延时触发」，键名换成 isekai:glyph_trigger，
         // 归 GlyphHandler 自己管（它有自己的有效期与生命周期，不适合塞进这个 schema 迁移）。
         // 这里只负责<b>清掉 v9 那个已经没有任何读取路径的旧键</b>——留着它就是玩家存档里
@@ -286,8 +345,29 @@ public final class PlayerData {
      *
      * <p>⚠ 坑：{@code merge} 是「用 source 覆盖 target 的同名键」，正好是我们要的方向。
      * 不要反过来写，那样会让新玩家的空白数据盖掉老数据。</p>
+     *
+     * <p>既然 {@code merge} 已经整份复制了，下面三行为什么还要再显式复制一次？</p>
+     * <ol>
+     *   <li><b>把「必须跨死亡保留」变成代码里的显式声明</b>：以后若有人把这里改成白名单复制
+     *       （很常见的「只复制需要的键」重构），这三个键不会静默丢失；</li>
+     *   <li>{@code merge} 的行为依赖 Forge 实现，显式再写一次的成本是三次 contains 查询；</li>
+     *   <li>技能点计数丢失的后果是<b>可以刷点数</b>（死亡复位 → 再升级重复发），
+     *       魔符锚点丢失的后果是玩家记下的点凭空消失——两者都值得多一层保险。</li>
+     * </ol>
      */
     public static void copyFrom(Player source, Player target) {
         target.getPersistentData().merge(source.getPersistentData());
+        copyKey(source, target, NBT_MILESTONE_GRANTED);
+        copyKey(source, target, NBT_SCROLL_USED);
+        copyKey(source, target, NBT_GLYPH_ANCHOR);
+    }
+
+    /** 把 {@code source} 的某个键原样复制到 {@code target}（不存在则不动）。 */
+    private static void copyKey(Player source, Player target, String key) {
+        CompoundTag from = source.getPersistentData();
+        if (from.contains(key)) {
+            // copy() 是必须的：NBT 标签是可变对象，直接 put 会让新旧玩家共享同一份数据
+            target.getPersistentData().put(key, from.get(key).copy());
+        }
     }
 }

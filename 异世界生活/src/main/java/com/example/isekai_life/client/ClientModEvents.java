@@ -9,6 +9,7 @@ import com.example.isekai_life.registry.ModItems;
 import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
@@ -77,5 +78,22 @@ public final class ClientModEvents {
         event.registerEntityRenderer(ModEntities.THROWN_DAGGER.get(), ThrownDaggerRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.BREWING_CAULDRON.get(),
                 BrewingCauldronRenderer::new);
+    }
+
+    /**
+     * 技能树「适配武器」悬浮框的工厂注册（P0-3）。
+     *
+     * <p>原版 tooltip 管线只认 {@code TooltipComponent → ClientTooltipComponent} 的映射表：
+     * 界面里把 {@link WeaponIconTooltipComponent.Data} 塞进
+     * {@code graphics.renderTooltip(...)} 的 {@code Optional<TooltipComponent>} 之后，
+     * 是靠这张表才找到 {@link WeaponIconTooltipComponent} 去画的。漏注册的表现是
+     * 「图标行静默消失、只剩文字」，而且不报错——所以这条必须和界面一起进。</p>
+     *
+     * <p>⚠ 这是 MOD 总线事件（{@code IModBusEvent}），与 {@link #onClientSetup} 同一个 bus；
+     * 不能挂到 FORGE 总线上，否则永远不触发。</p>
+     */
+    @SubscribeEvent
+    public static void onRegisterTooltipComponents(RegisterClientTooltipComponentFactoriesEvent event) {
+        event.register(WeaponIconTooltipComponent.Data.class, WeaponIconTooltipComponent::new);
     }
 }

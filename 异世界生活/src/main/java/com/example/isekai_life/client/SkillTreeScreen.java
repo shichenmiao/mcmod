@@ -1,21 +1,27 @@
 package com.example.isekai_life.client;
 
 import com.example.isekai_life.IsekaiLife;
+import com.example.isekai_life.compat.WeaponGate;
 import com.example.isekai_life.network.NetworkHandler;
 import com.example.isekai_life.network.RequestForgetSkillPacket;
 import com.example.isekai_life.network.RequestLearnSkillPacket;
 import com.example.isekai_life.oath.BloodOath;
 import com.example.isekai_life.skill.SkillNode;
 import com.example.isekai_life.skill.SkillTreeRules;
+import com.example.isekai_life.skill.WeaponRules;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 职业技能树界面：左边一棵树，右边节点详情 + 学习/遗忘按钮，底部可以回到职业列表。
@@ -298,6 +304,80 @@ public class SkillTreeScreen extends Screen {
         }
 
         super.render(graphics, mouseX, mouseY, partialTick);
+
+        // 悬浮框必须画在最后：super.render 会画三个按钮、renderViewportChrome 会画视口边框，
+        // 早一步画都会被它们盖住——tooltip 的语义就是「最上层」。
+        this.renderWeaponTooltip(graphics, mouseX, mouseY);
+    }
+
+    /**
+     * 流派根节点的「适配武器」悬浮框（P0-3）。
+     *
+     * <h2>为什么每帧实时判定，而不是选中节点时算一次</h2>
+     * 这个提示回答的是「<b>现在</b>手里这套装备算不算适配」，玩家可能一边开着技能树一边换武器
+     * （切副手、卸盾）。缓存会立刻过期，于是玩家看到「已适配」却放不出技能——比没有提示更糟。
+     * {@code WeaponGate.allows} 的读取开销是「两次物品读取 + 一次反射缓存查询」，
+     * 一帧一次完全可忽略。
+     *
+     * <h2>为什么用客户端宽松档（authoritative = false）</h2>
+     * 与按键预判同一个口径：读不到武器类别时放行，由服务端最终判定。
+     * 这里是纯展示，宁可显示「已适配」而服务端拒绝（有 actionbar 提示），
+     * 也不要在装了 EF 时因为一次探测失败就把所有节点标红。
+     *
+     * <h2>为什么只有「改了战斗形态」的节点才提示</h2>
+     * {@link WeaponRules#profileOf} 对中间节点返回 {@code NONE}（例如铁皮、暗影天性），
+     * 这些节点不额外限制武器。给它们也弹「适配武器」会让玩家误以为「学铁皮要特定武器」。
+     */
+    private void renderWeaponTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        SkillNode hovered = this.hoveredNode(mouseX, mouseY);
+        if (hovered == null) {
+            return;
+        }
+        WeaponRules.WeaponProfile profile = WeaponRules.profileOf(hovered);
+        if (profile == WeaponRules.WeaponProfile.NONE) {
+            return;
+        }
+        // minecraft 在 Screen 生命周期里通常非空，但 render 可能被别的模组在异常路径上调用，
+        // 空判一次比 NPE 打黑整个界面便宜
+        boolean matched = this.minecraft != null && this.minecraft.player != null
+                && WeaponGate.allows(this.minecraft.player, profile, false);
+
+        List<Component> lines = new ArrayList<>(3);
+        lines.add(Component.translatable("isekai.tooltip.weapon_gate.title")
+                .withStyle(ChatFormatting.GOLD));
+        lines.add(Component.translatable(matched
+                        ? "isekai.tooltip.weapon_gate.matched"
+                        : "isekai.tooltip.weapon_gate.unmatched")
+                .withStyle(matched ? ChatFormatting.GREEN : ChatFormatting.RED));
+        if (WeaponRules.isShieldForbidden(profile)) {
+            lines.add(Component.translatable("isekai.tooltip.weapon_gate.no_shield")
+                    .withStyle(ChatFormatting.GRAY));
+        }
+
+        // ⚠ 泛型不变性：Optional<Data> 不能直接传给 Optional<TooltipComponent>，
+        //   必须先落到 TooltipComponent 类型的局部变量上，让 Optional.of 推断出正确类型参数。
+        TooltipComponent icons = WeaponIconTooltipComponent.of(profile, matched);
+        graphics.renderTooltip(this.font, lines, Optional.of(icons), mouseX, mouseY);
+    }
+
+    /**
+     * 鼠标下的技能节点（只在树视口内算）。
+     *
+     * <p>为什么要限视口：节点坐标是「面板 + 平移」算出来的，拖出去的那些节点在屏幕坐标上
+     * 可能落在右边详情区或按钮上；不禁视口的话，鼠标划过详情区会莫名其妙弹出一个
+     * 已经看不见的节点的武器提示。</p>
+     */
+    private SkillNode hoveredNode(int mouseX, int mouseY) {
+        if (!this.viewport.contains(mouseX - this.panelX, mouseY - this.panelY)) {
+            return null;
+        }
+        for (SkillNode node : SkillNode.tree(this.job)) {
+            if (hitTest(this.nodeScreenX(node.column()), this.nodeScreenY(node.row()),
+                    NODE_SIZE, NODE_SIZE, mouseX, mouseY)) {
+                return node;
+            }
+        }
+        return null;
     }
 
     /** 筹备中职业：只说明情况，不画任何可点的节点。 */

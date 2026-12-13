@@ -13,6 +13,9 @@ import com.example.isekai_life.network.ShadowCloakPacket;
 import com.example.isekai_life.network.ToggleShadowPacket;
 import com.example.isekai_life.oath.BloodOath;
 import com.example.isekai_life.skill.AssassinRules;
+import com.example.isekai_life.skill.KeySlotRouter;
+import com.example.isekai_life.skill.KeySlotRouter.Action;
+import com.example.isekai_life.skill.KeySlotRouter.Slot;
 import com.example.isekai_life.skill.SkillNode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -25,6 +28,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.Set;
 
 /**
  * 客户端 FORGE 总线：断线时清缓存 + 鼠标侧键切影子形态。
@@ -83,32 +88,44 @@ public final class ClientForgeEvents {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
+        // 分流事实只读一次：血誓 + 已学技能。整段 tick 内不重读，避免同一 tick 里
+        // 两份缓存前后不一致导致「V 键判成狂宴、松开又判成斗篷」这种撕裂。
+        BloodOath oath = ClientBerserkerData.getOath();
+        Set<String> learned = ClientSkillTreeData.learned();
 
-        // 清掉点击队列：切换改由「松开」时发送，否则按下就会离开影子状态
+        // 清掉点击队列：切换改由「松开」时发送，否则按下就会离开影子状态。
+        // 侧键4 绑了两个 KeyMapping（SHADOW_TOGGLE / BLOOD_BOILING），两个队列都要排空，
+        // 否则没排空的那个会一直累积，切界面回来时一次性放出来。
         while (ClientKeys.SHADOW_TOGGLE.consumeClick()) {
             // no-op：由下面的按下/松开状态机决定
         }
-        // 暗影斗篷（V）：刺客专属。狂战士学「血之狂宴」后，同一个 V 键改发狂宴请求。
-        // 为什么共用一个键：两个流派不会同时存在（血誓只能刻一个），V 对各自都是空着的；
-        // 分流只按「当前血誓 + 是否学过」判，两个都满足才算狂战士场景。
+        // V（暗影斗篷 / 血之狂宴）：归属交给 KeySlotRouter，事件层只负责发包。
+        // 两个流派不会同时存在（血誓只能刻一个），V 对各自都是空着的。
         while (ClientKeys.SHADOW_CLOAK.consumeClick()) {
-            if (shouldCastBloodFeast()) {
+            Action action = KeySlotRouter.route(Slot.SLOT5_V, oath, learned);
+            if (action == Action.BLOOD_FEAST) {
                 LOGGER.debug("[client] 血之狂宴键位触发，发送施放请求");
                 NetworkHandler.sendToServer(new BloodFeastPacket());
-            } else {
+            } else if (action == Action.SHADOW_CLOAK) {
                 LOGGER.debug("[client] 暗影斗篷键位触发，发送施放请求");
                 NetworkHandler.sendToServer(new ShadowCloakPacket());
+            } else {
+                LOGGER.debug("[client] V 键不属于当前流派，放行");
             }
         }
-        // 死兆（鼠标侧键5）：标记 / 取消标记准星目标
+        // 侧键5（死兆）：归属交给路由表——只有「刺客 + 已学死兆」才发标记请求。
         while (ClientKeys.DEATH_OMEN.consumeClick()) {
-            LOGGER.debug("[client] 死兆键位触发，发送标记请求");
-            NetworkHandler.sendToServer(new DeathOmenPacket());
+            if (KeySlotRouter.route(Slot.SLOT4_SIDE5, oath, learned) == Action.DEATH_OMEN) {
+                LOGGER.debug("[client] 死兆键位触发，发送标记请求");
+                NetworkHandler.sendToServer(new DeathOmenPacket());
+            }
         }
-        // 血液沸腾（鼠标侧键4）：狂战士专属。0.5.33 从 G 改过来——G 被整合包别的模组占了。
-        // 与刺客的侧键4 同键：这里只按「狂战士 + 学过沸腾」发包，刺客按侧键4 不会误放沸腾。
+        // 侧键4（血液沸腾）：狂战士专属。0.5.33 从 G 改过来——G 被整合包别的模组占了。
+        // 与刺客的侧键4 同键：归属由路由表判（狂战士 → BLOOD_BOILING），刺客按侧键4 不会误放沸腾。
+        // 路由只回答「归谁」；「能不能放」仍由 shouldCastBloodBoiling 做武器预判（含本地提示）。
         while (ClientKeys.BLOOD_BOILING.consumeClick()) {
-            if (shouldCastBloodBoiling()) {
+            if (KeySlotRouter.route(Slot.SLOT1_SIDE4, oath, learned) == Action.BLOOD_BOILING
+                    && shouldCastBloodBoiling()) {
                 LOGGER.debug("[client] 血液沸腾键位触发，发送施放请求");
                 NetworkHandler.sendToServer(new BloodBoilingPacket());
             }
@@ -122,18 +139,22 @@ public final class ClientForgeEvents {
             return;
         }
 
-        // 0.5.33：血液沸腾也绑在侧键4 上，所以刺客这套「侧键4 状态机」只在刺客身上跑。
-        // 不限定职业的话，狂战士按侧键4 松开时还会多发一个 ToggleShadowPacket
-        // （服务端会静默拒绝，但客户端这层本来就不该发）；组合键的边沿标记也会被无谓地翻动。
-        boolean assassin = ClientBerserkerData.getOath() == BloodOath.ASSASSIN;
-        if (!assassin) {
+        // 0.5.33：血液沸腾也绑在侧键4 上，所以刺客这套「侧键4 状态机」只在侧键4 归刺客时跑。
+        // P0-2 起归属不再由 `oath == ASSASSIN` 硬判，而是查 KeySlotRouter——
+        // 剑士的 SLOT1_SIDE4 恒为 NONE（保护 TachiAddon 太刀纳刀），狂战士是 BLOOD_BOILING，
+        // 只有刺客才是 SHADOW_TOGGLE。不限定的话，狂战士按下再松开侧键4 会多发一个
+        // ToggleShadowPacket（服务端会静默拒绝，但客户端这层本来就不该发）；
+        // 组合键的边沿标记也会被无谓地翻动。
+        boolean side4Owned = KeySlotRouter.route(Slot.SLOT1_SIDE4, oath, learned)
+                == Action.SHADOW_TOGGLE;
+        if (!side4Owned) {
             shadowHeld = false;
             comboConsumed = false;
             attackEdgeHandled = false;
             useEdgeHandled = false;
         }
 
-        boolean down = assassin && isHeld(ClientKeys.SHADOW_TOGGLE);
+        boolean down = side4Owned && isHeld(ClientKeys.SHADOW_TOGGLE);
         boolean attackDown = isHeld(minecraft.options.keyAttack);
         boolean useDown = isHeld(minecraft.options.keyUse);
 
@@ -160,7 +181,12 @@ public final class ClientForgeEvents {
         if (shadowHeld && attackDown && !attackEdgeHandled && !comboConsumed) {
             attackEdgeHandled = true;
             comboConsumed = true;
-            if (shouldInterceptBlinkCombo()) {
+            // 槽位归属先查路由表，再由 shouldInterceptBlinkCombo 补运行时条件（当前是否隐身）。
+            // ⚠ comboConsumed 必须在路由判定之前置位：即使这次左键不归我们（没学 / 非隐身），
+            //   这一次按住也只算「组合过」，松开侧键4 不再切换形态——这是 0.5.13 定下的手感。
+            boolean blinkSlot = KeySlotRouter.route(Slot.SLOT2_SIDE4_LEFT, oath, learned)
+                    == Action.BLINK_STRIKE;
+            if (blinkSlot && shouldInterceptBlinkCombo()) {
                 LOGGER.debug("[client] 侧键4 + 左键：瞬影杀");
                 NetworkHandler.sendToServer(new BlinkStrikePacket());
             } else {
@@ -179,7 +205,9 @@ public final class ClientForgeEvents {
         if (shadowHeld && useDown && !useEdgeHandled && !comboConsumed) {
             useEdgeHandled = true;
             comboConsumed = true;
-            if (shouldInterceptExtremeCombo()) {
+            // 与左键同款：先查槽位归属（刺客 + 已学极限切割），再补运行时条件（显形）。
+            if (KeySlotRouter.route(Slot.SLOT3_SIDE4_RIGHT, oath, learned) == Action.EXTREME_SLASH
+                    && shouldInterceptExtremeCombo()) {
                 LOGGER.debug("[client] 侧键4 + 右键：极限切割");
                 NetworkHandler.sendToServer(new ExtremeSlashPacket());
             } else {
@@ -202,30 +230,6 @@ public final class ClientForgeEvents {
         if (!useDown) {
             useEdgeHandled = false;
         }
-    }
-
-    /**
-     * 这一次「侧键4 + 左键」该不该由我们接管（取消攻击 + 请求瞬影杀）。
-     *
-     * <p>判定放在 {@link AssassinRules#blinkComboAction} 里（纯函数、selfCheck 钉住），
-     * 这里只负责收集三个输入：<b>刺客职业</b>（血誓缓存）、<b>学过瞬影杀</b>（技能树缓存）、
-     * <b>当前隐身</b>（隐身效果）。</p>
-     *
-     * <p>为什么用「隐身效果」当客户端判据：服务端的 {@code isStealthActive}
-     * （常驻影子形态 / 暗影天性那一次 / 暗影斗篷）最终都是同一个 {@code applyInvisibility}，
-     * 所以「身上有隐身效果」就是它的共同输出，不需要再开一条同步通道。</p>
-     *
-     * <p>⚠ 已知边界：别的来源给的隐身（例如隐身药水）也会让这里判成「该拦」，
-     * 服务端随后会用真实的 {@code isStealthActive} 拒绝并静默，表现为那一次左键被吃掉。
-     * 刺客喝隐身药水按组合键才会碰到，属于可接受范围。</p>
-     */
-    private static boolean shouldCastBloodFeast() {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null) {
-            return false;
-        }
-        return ClientBerserkerData.getOath() == BloodOath.BERSERKER
-                && ClientSkillTreeData.has(SkillNode.BLOOD_FEAST);
     }
 
     /**
@@ -256,6 +260,22 @@ public final class ClientForgeEvents {
         return true;
     }
 
+    /**
+     * 这一次「侧键4 + 左键」该不该由我们接管（取消攻击 + 请求瞬影杀）。
+     *
+     * <p>判定放在 {@link AssassinRules#blinkComboAction} 里（纯函数、selfCheck 钉住），
+     * 这里只负责收集三个输入：<b>刺客职业</b>（血誓缓存）、<b>学过瞬影杀</b>（技能树缓存）、
+     * <b>当前隐身</b>（隐身效果）。槽位归属本身在 {@link KeySlotRouter}（同样是纯函数），
+     * 这里只补路由表看不到的运行时状态（隐身）。</p>
+     *
+     * <p>为什么用「隐身效果」当客户端判据：服务端的 {@code isStealthActive}
+     * （常驻影子形态 / 暗影天性那一次 / 暗影斗篷）最终都是同一个 {@code applyInvisibility}，
+     * 所以「身上有隐身效果」就是它的共同输出，不需要再开一条同步通道。</p>
+     *
+     * <p>⚠ 已知边界：别的来源给的隐身（例如隐身药水）也会让这里判成「该拦」，
+     * 服务端随后会用真实的 {@code isStealthActive} 拒绝并静默，表现为那一次左键被吃掉。
+     * 刺客喝隐身药水按组合键才会碰到，属于可接受范围。</p>
+     */
     private static boolean shouldInterceptBlinkCombo() {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) {
@@ -324,6 +344,12 @@ public final class ClientForgeEvents {
         if (!shadowHeld || comboConsumed) {
             return;
         }
+        // 槽位归属先过路由表（刺客 + 已学瞬影杀），再补运行时条件（隐身）。
+        // 两道都过才取消攻击；任一不过都放行给 Epic Fight 的冲刺攻击。
+        if (KeySlotRouter.route(Slot.SLOT2_SIDE4_LEFT, ClientBerserkerData.getOath(),
+                ClientSkillTreeData.learned()) != Action.BLINK_STRIKE) {
+            return;
+        }
         if (!shouldInterceptBlinkCombo()) {
             return;   // 让 EF 的冲刺攻击正常走
         }
@@ -364,7 +390,10 @@ public final class ClientForgeEvents {
         // 极限切割：侧键4 按住 + 右键。先把这次右键取消，避免同一下同时打开村民交易 /
         // 给宠物喂食 / 放方块；真正的施放请求在 onClientTick 里按「右键按下边沿」发一次。
         // 只有「刺客 + 学过极限切割 + 显形」才拦，其余一律放行（右键保持原版语义）。
-        if (shadowHeld && shouldInterceptExtremeCombo()) {
+        // 职业/已学由路由表判，显形由 shouldInterceptExtremeCombo 补——与 onClientTick 同一套判定。
+        boolean extremeSlot = KeySlotRouter.route(Slot.SLOT3_SIDE4_RIGHT,
+                ClientBerserkerData.getOath(), ClientSkillTreeData.learned()) == Action.EXTREME_SLASH;
+        if (shadowHeld && extremeSlot && shouldInterceptExtremeCombo()) {
             event.setSwingHand(false);
             event.setCanceled(true);
             return;

@@ -25,6 +25,18 @@ import org.lwjgl.glfw.GLFW;
  * 与本模组的「侧键4 + 左键」直接撞车。归属按状态分配——
  * 非隐身放行给冲刺攻击，隐身才走瞬影杀（0.5.13，见
  * {@code ClientForgeEvents#shouldInterceptBlinkCombo} 与 {@code AssassinRules.blinkComboAction}）。</p>
+ *
+ * <h2>P0-2：本类只管「物理键位」，不管「归谁」</h2>
+ * <p>5 个槽位（侧键4 单击 / 侧键4 + 左键 / 侧键4 + 右键 / 侧键5 / V）的动作归属
+ * 全部收敛到 {@link com.example.isekai_life.skill.KeySlotRouter}——那是纯函数表，
+ * 能被 {@code selfCheck} 逐条钉住，事件层只负责「读物理输入 + 查表 + 发包」。</p>
+ *
+ * <p><b>无 G 键</b>：狂战士的「血液沸腾」原本绑 G 键，0.5.33 因 G 被整合包别的模组占用而改到侧键4。
+ * P0-2 复查确认本类与 {@code ClientForgeEvents} 都<b>不再出现 G 键的键码常量</b>
+ * （{@code P0FoundationChecks} 里有源码扫描哨兵，谁再绑回去会立刻红）。</p>
+ *
+ * <p>{@link #SHADOW_TOGGLE} 与 {@link #BLOOD_BOILING} 绑在同一个物理键是<b>刻意</b>的：
+ * 两个流派互斥（血誓只能刻一个），同键不会同时想要两种动作；分流由路由表按血誓做。</p>
  */
 @Mod.EventBusSubscriber(modid = IsekaiLife.MOD_ID, value = Dist.CLIENT,
         bus = Mod.EventBusSubscriber.Bus.MOD)

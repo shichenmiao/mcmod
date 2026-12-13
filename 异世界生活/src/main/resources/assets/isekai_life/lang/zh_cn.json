@@ -422,5 +422,12 @@
   "isekai.message.glyph_retarget": "定位魔符：后续效果已指向脚下的方块（%s, %s, %s）",
   "isekai.message.glyph_anchor_set": "定位魔符：锚点已记录（%s, %s, %s）",
   "isekai.message.glyph_anchor_missing": "定位魔符：还没有记录过锚点——先用「弹射物 + 定位」或「接触 + 定位」标记一处",
-  "isekai.message.glyph_anchor_wrong_dim": "定位魔符：锚点在另一个维度，跨维度定位不了"
+  "isekai.message.glyph_anchor_wrong_dim": "定位魔符：锚点在另一个维度，跨维度定位不了",
+  "isekai.message.weapon_gate_blocked": "当前手持武器的组合不符合该流派的门禁，动作已取消",
+  "isekai.message.skill_milestone_gain": "等级里程碑达成：技能点 +%s",
+  "isekai.message.skill_scroll_cap": "技能点卷轴的额度已用完（上限 %s 次）",
+  "isekai.tooltip.weapon_gate.title": "适配武器",
+  "isekai.tooltip.weapon_gate.matched": "当前手持：已适配",
+  "isekai.tooltip.weapon_gate.unmatched": "当前手持：未适配",
+  "isekai.tooltip.weapon_gate.no_shield": "禁止持盾（带盾会被武器门禁拒绝）"
 }

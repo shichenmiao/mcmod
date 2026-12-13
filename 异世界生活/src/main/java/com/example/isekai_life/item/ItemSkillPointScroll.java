@@ -1,7 +1,10 @@
 package com.example.isekai_life.item;
 
 import com.example.isekai_life.Config;
+import com.example.isekai_life.data.PlayerData;
+import com.example.isekai_life.skill.SkillPointEconomy;
 import com.example.isekai_life.skill.SkillTreeData;
+import com.example.isekai_life.skill.SkillTreeHandler;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -47,16 +50,35 @@ public class ItemSkillPointScroll extends Item {
             return InteractionResultHolder.pass(stack);
         }
         SkillTreeData.ensureDefaults(serverPlayer);
+
+        boolean creative = serverPlayer.getAbilities().instabuild;
+        int used = PlayerData.getScrollUsed(serverPlayer);
+        // 上限判定在纯逻辑层（SkillPointEconomy），这里的 canUseScroll 只是读数+调用：
+        // 创造模式总是放行，非创造模式按「已用次数 < maxScrollPoints」判
+        if (!SkillPointEconomy.canUseScroll(used, Config.MAX_SCROLL_POINTS.get(), creative)) {
+            serverPlayer.displayClientMessage(
+                    Component.translatable("isekai.message.skill_scroll_cap",
+                            Config.MAX_SCROLL_POINTS.get()), true);
+            // fail 而不是 pass：pass 会摆动手但什么都不发生，玩家会以为「按坏了」
+            return InteractionResultHolder.fail(stack);
+        }
+
         int gain = Config.SKILL_POINT_PER_SCROLL.get();
         int before = SkillTreeData.points(serverPlayer);
         SkillTreeData.setPoints(serverPlayer, before + gain);
-        if (!serverPlayer.getAbilities().instabuild) {
+        if (!creative) {
             stack.shrink(1);
+            // 只有真正消耗了卷轴才计入上限：创造模式不扣物品，若也计数，
+            // 服主现场测试几次就会把生存模式的额度用光
+            PlayerData.setScrollUsed(serverPlayer, used + 1);
         }
+        // 点数变了必须同步：技能树界面开在脸上时，不同步会显示旧点数直到下次登录
+        SkillTreeHandler.sync(serverPlayer);
         serverPlayer.displayClientMessage(
                 Component.translatable("isekai.message.skill_scroll_used", gain), true);
-        LOGGER.info("[skill] 技能点卷轴 player={} 技能点 {}->{}",
-                serverPlayer.getGameProfile().getName(), before, before + gain);
+        LOGGER.info("[skill] 技能点卷轴 player={} 技能点 {}->{} 已用={}/{}",
+                serverPlayer.getGameProfile().getName(), before, before + gain,
+                PlayerData.getScrollUsed(serverPlayer), Config.MAX_SCROLL_POINTS.get());
         return InteractionResultHolder.sidedSuccess(stack, false);
     }
 
