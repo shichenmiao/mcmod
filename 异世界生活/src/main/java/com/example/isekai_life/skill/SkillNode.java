@@ -549,7 +549,134 @@ public enum SkillNode {
             "parry_mastery", "swordsman_common_branch", 1, 4),
 
     /** 剑士通用树：迅捷突刺（互斥组 {@code swordsman_common_branch}，与「坚定架势」二选一）。坐标 (1,6)。 */
-    SWIFT_LUNGE("swift_lunge", BloodOath.SWORDSMAN, 1, "parry_mastery", "swordsman_common_branch", 1, 6);
+    SWIFT_LUNGE("swift_lunge", BloodOath.SWORDSMAN, 1, "parry_mastery", "swordsman_common_branch", 1, 6),
+
+    // ==================================================================
+    // P2-2 游侠共享基础层：16 个新节点（一律追加在末尾，既有节点顺序与 id 一个字都不动）
+    //
+    // 三块区域，互不重叠：
+    //   极限流后端  row 0-1：极限流派(0,0) → 致命专注(1,0) → 鹰眼穿刺(2,0) → 致命一箭(3,0)
+    //                                        └ 抵近射击(2,1) → 疾风连射(3,1)
+    //   迅捷流后端  row 2-3：迅捷流派(0,2) → 迅捷装填(1,2) → 箭矢引爆(2,2) → 过载狩猎(3,2)
+    //                                        └ 伏特箭(2,3)   → 风暴共鸣(3,3)
+    //   通用树      row 4-7：箭袋节约(0,5) ─ 杂技闪避(1,4) / 稳定瞄准(1,6)  二选一
+    //                                    ─ 后跳射击(2,5)（前置二选一：杂技闪避 或 稳定瞄准）
+    //                                    ─ 陷阱大师(1,7) → 野兽契约(2,7)     不进互斥组
+    //
+    // ⚠ 根数：游侠原有 2 个互斥根（极限 / 迅捷），本波只加 1 个通用根（箭袋节约），
+    //   合计 3 个，正好等于 {@link SkillTreeRules#MAX_ROOTS_PER_JOB}，不超。
+    //   通用树刻意只留「箭袋节约」一个根：若给「杂技闪避 / 稳定瞄准」各开一个根，
+    //   根数会变成 4 而直接撞上限（{@code SkillTreeRules#checkRoots} 会报错）。
+    //
+    // ⚠ 陷阱线（陷阱大师 → 野兽契约）的父节点是通用根、但<b>不进互斥组</b>：
+    //   于是「点弓箭方向」与「点自然/陷阱方向」可以并存，互斥只发生在 1,4 与 1,6 这一对。
+    //
+    // ⚠ row 4-7 在树视口（下边界 y=200）之外，玩家要往下拖才能看到通用树——
+    //   与狂战士血魔流（row 3-4）、剑士剑势流（row 3-4）是同一个既有现象，不是新问题。
+    //
+    // 互斥组一览（新增 3 个）：
+    //   ranger_extreme_branch  鹰眼穿刺 / 抵近射击 二选一（极限流的两个后端方向）
+    //   ranger_swift_branch    箭矢引爆 / 伏特箭   二选一（迅捷流的两个后端方向）
+    //   ranger_common_branch   杂技闪避 / 稳定瞄准 二选一（通用树）
+    // 与既有四棵树同一口径：互斥只表达「二选一」，前置缺失造成的连锁锁定是有意联动，不是遗漏。
+    //
+    // ⚠ 本波（Wave 1）只铺「树结构 + id + 坐标 + 门禁映射」，所有实际效果由 Wave 2 的
+    //   {@code RangerHandler} 落地；因此下面的注释只描述设计意图与位置，不写死数值。
+    // ==================================================================
+
+    /**
+     * 游侠 · 极限流后端首格：致命专注。
+     *
+     * <p>极限流派根（{@link #RANGER_EXTREME}）之后的第一个后端节点，让「护甲换输出」这条线
+     * 有一个明确的成长台阶。坐标 (1,0) 接在极限流派正右方，主链保持 row 0 一条直线。</p>
+     */
+    LETHAL_FOCUS("lethal_focus", BloodOath.RANGER, 1, "ranger_extreme", null, 1, 0),
+
+    /** 游侠极限流 A 线：鹰眼穿刺（互斥组 {@code ranger_extreme_branch}，与「抵近射击」二选一）。坐标 (2,0)。 */
+    HAWKEYE_PIERCE("hawkeye_pierce", BloodOath.RANGER, 1,
+            "lethal_focus", "ranger_extreme_branch", 2, 0),
+
+    /**
+     * 游侠极限流 A 线终端：致命一箭（主动，V 键）。
+     *
+     * <p>坐标 (3,0)：鹰眼穿刺正右方，与 B 线终端「疾风连射」(3,1) 上下并列；
+     * 两者因互斥分支不会并存（界面上仍各画一条线，符合既有排版）。</p>
+     */
+    DEADEYE_SHOT("deadeye_shot", BloodOath.RANGER, 1, "hawkeye_pierce", null, 3, 0),
+
+    /** 游侠极限流 B 线：抵近射击（互斥组 {@code ranger_extreme_branch}，与「鹰眼穿刺」二选一）。坐标 (2,1)。 */
+    POINT_BLANK_SHOT("point_blank_shot", BloodOath.RANGER, 1,
+            "lethal_focus", "ranger_extreme_branch", 2, 1),
+
+    /** 游侠极限流 B 线终端：疾风连射（主动，V 键）。坐标 (3,1)，与 A 线终端 (3,0) 同列并列。 */
+    GALE_VOLLEY("gale_volley", BloodOath.RANGER, 1, "point_blank_shot", null, 3, 1),
+
+    /**
+     * 游侠 · 迅捷流后端首格：迅捷装填。
+     *
+     * <p>前置是迅捷流派根（{@link #RANGER_SWIFT}），坐标 (1,2) 接在它正右方。
+     * row 2 与极限流的 row 0-1 分开，两条流派的连线不会互相穿插——
+     * 与「承伤流占 row 0-2 / 血魔流占 row 3」是同一种排版纪律。</p>
+     */
+    SWIFT_RELOAD("swift_reload", BloodOath.RANGER, 1, "ranger_swift", null, 1, 2),
+
+    /** 游侠迅捷流 A 线：箭矢引爆（互斥组 {@code ranger_swift_branch}，与「伏特箭」二选一）。坐标 (2,2)。 */
+    ARROW_DETONATION("arrow_detonation", BloodOath.RANGER, 1,
+            "swift_reload", "ranger_swift_branch", 2, 2),
+
+    /** 游侠迅捷流 A 线终端：过载狩猎（主动，V 键）。坐标 (3,2)，与 B 线终端 (3,3) 同列并列。 */
+    HUNTING_OVERLOAD("hunting_overload", BloodOath.RANGER, 1, "arrow_detonation", null, 3, 2),
+
+    /** 游侠迅捷流 B 线：伏特箭（互斥组 {@code ranger_swift_branch}，与「箭矢引爆」二选一）。坐标 (2,3)。 */
+    VOLT_ARROW("volt_arrow", BloodOath.RANGER, 1, "swift_reload", "ranger_swift_branch", 2, 3),
+
+    /** 游侠迅捷流 B 线终端：风暴共鸣。坐标 (3,3)，与 A 线终端 (3,2) 同列并列。 */
+    STORM_RESONANCE("storm_resonance", BloodOath.RANGER, 1, "volt_arrow", null, 3, 3),
+
+    /**
+     * 游侠 · 箭袋节约：<b>通用树「人与自然」的唯一根</b>（{@code exclusiveGroup == null}）。
+     *
+     * <p>坐标 (0,5)：与极限流派 (0,0)、迅捷流派 (0,2) 同一列，是游侠树的第三个独立起点。
+     * 通用树的定位是「两条流派都能点的中立强化」，所以不进任何互斥组。</p>
+     *
+     * <p><b>为什么只留一个根</b>：{@link SkillTreeRules#MAX_ROOTS_PER_JOB} 是 3，
+     * 前两个根已经被两条互斥流派占用；再给自然线单开一个根就会变成 4 个根而被自检拒绝。
+     * 陷阱线因此挂在通用根下、靠「不进互斥组」实现与弓箭线并存。</p>
+     */
+    QUIVER_CONSERVATION("quiver_conservation", BloodOath.RANGER, 1, null, null, 0, 5),
+
+    /** 游侠通用树：杂技闪避（互斥组 {@code ranger_common_branch}，与「稳定瞄准」二选一）。坐标 (1,4)。 */
+    ACROBATIC_EVADE("acrobatic_evade", BloodOath.RANGER, 1,
+            "quiver_conservation", "ranger_common_branch", 1, 4),
+
+    /** 游侠通用树：稳定瞄准（互斥组 {@code ranger_common_branch}，与「杂技闪避」二选一）。坐标 (1,6)。 */
+    STEADY_AIM("steady_aim", BloodOath.RANGER, 1, "quiver_conservation", "ranger_common_branch", 1, 6),
+
+    /**
+     * 游侠通用树终端：后跳射击（主动，侧键4 + 右键）。
+     *
+     * <p><b>备选前置</b>：「杂技闪避」<b>或</b>「稳定瞄准」二选一（{@link #hasAlternatePrerequisite()}）——
+     * 两者互斥，玩家只会学到其中一个，所以两条线都得能汇到这格。
+     * 与「极限切割」「痛觉壁垒」「暴食之血」「血债血偿」是同一种写法。</p>
+     *
+     * <p>坐标 (2,5)：收束在 col 2、两父节点之间的行，与「箭袋节约 → 后跳射击」的连线在视觉上居中。</p>
+     */
+    BACKSTEP_SHOT("backstep_shot", BloodOath.RANGER, 1, "acrobatic_evade", null, 2, 5, "steady_aim"),
+
+    /**
+     * 游侠通用树 · 自然线：陷阱大师（<b>不进互斥组</b>）。
+     *
+     * <p>它是「人与自然」里自然/陷阱方向的入口，前置是通用根箭袋节约，坐标 (1,7)
+     * 放在稳定瞄准 (1,6) 下方。**刻意不进 {@code ranger_common_branch}**：
+     * 这样玩家可以「杂技闪避 + 陷阱大师」同时点（弓箭线与自然线并存），
+     * 互斥只发生在 1,4 与 1,6 这一对。</p>
+     *
+     * <p>侧键5 在学了它之后变成「布置陷阱」（见 {@code KeySlotRouter}）。</p>
+     */
+    TRAP_MASTER("trap_master", BloodOath.RANGER, 1, "quiver_conservation", null, 1, 7),
+
+    /** 游侠通用树 · 自然线终端：野兽契约。前置陷阱大师，坐标 (2,7) 与陷阱大师同排。 */
+    BEAST_PACT("beast_pact", BloodOath.RANGER, 1, "trap_master", null, 2, 7);
 
     private final String id;
     private final BloodOath job;
@@ -558,7 +685,9 @@ public enum SkillNode {
     /**
      * 备选前置：与 {@link #requiredId} <b>二选一</b>（学过任一即可）。
      *
-     * <p>目前只有「极限切割」用：它要求「死兆 或 灾兆群袭」——两者互斥，玩家只会学到其中一个。
+     * <p>用法：当前有「极限切割」（死兆 或 灾兆群袭）、「痛觉壁垒」「暴食之血」「血债血偿」
+     * （承伤流两条互斥线收紧回主干）、「后跳射击」（杂技闪避 或 稳定瞄准）。
+     * 共同点是两个前置本身互斥，玩家只会学到其中一个，所以两条线都得能汇到下一格。
      * {@code null} 表示没有备选前置（绝大多数节点）。</p>
      */
     private final String alternateRequiredId;
@@ -641,7 +770,7 @@ public enum SkillNode {
         return this.alternateRequiredId == null ? null : byId(this.alternateRequiredId);
     }
 
-    /** 是否有「二选一」的备选前置（目前只有「极限切割」）。 */
+    /** 是否有「二选一」的备选前置（清单见 {@link #alternateRequiredId} 的字段注释）。 */
     public boolean hasAlternatePrerequisite() {
         return this.alternateRequiredId != null;
     }

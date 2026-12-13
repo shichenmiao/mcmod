@@ -66,6 +66,9 @@ public final class SelfCheck {
         // P2-1 剑士共享基础层（盾卫流 + 剑势流 + 通用树）。
         // 与 AssassinComboChecks 同理：该类在 skill 包，所以写全限定名。
         failures += com.example.isekai_life.skill.SwordsmanP2Checks.run();
+        // P2-2 游侠共享基础层（极限流 + 迅捷流 + 通用树「人与自然」 + 陷阱轮盘）。
+        // 同样在 skill 包，写全限定名。
+        failures += com.example.isekai_life.skill.RangerP2Checks.run();
         System.exit(failures == 0 ? 0 : 1);
     }
 }

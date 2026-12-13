@@ -113,8 +113,11 @@ public final class P0FoundationChecks {
         check("剑士 3 根（盾卫流派 + 剑意 + 剑术根基）",
                 SkillTreeRules.rootsOf(BloodOath.SWORDSMAN).size() == 3,
                 "实际 " + SkillTreeRules.rootsOf(BloodOath.SWORDSMAN).size());
-        check("游侠 2 根（极限 + 迅捷）",
-                SkillTreeRules.rootsOf(BloodOath.RANGER).size() == 2,
+        // P2-2 起游侠也长到「3 根 = 2 互斥流派根 + 1 通用根」：
+        //   极限流派（ranger_extreme）/ 迅捷流派（ranger_swift）同属 ranger_school 二选一，
+        //   箭袋整备（quiver_conservation）是两条流派都能点的通用根（exclusiveGroup == null）。
+        check("游侠 3 根（极限 + 迅捷 + 箭袋整备）",
+                SkillTreeRules.rootsOf(BloodOath.RANGER).size() == 3,
                 "实际 " + SkillTreeRules.rootsOf(BloodOath.RANGER).size());
         check("牧师 2 根（治愈 + 伤害）",
                 SkillTreeRules.rootsOf(BloodOath.PRIEST).size() == 2,
@@ -532,6 +535,37 @@ public final class P0FoundationChecks {
                 Set.of(SkillNode.BULWARK_VOW.id(), SkillNode.IMMOVABLE_FORTRESS.id(),
                         SkillNode.STANCE_BREAKER_THRUST.id(), SkillNode.BLADE_AFTERSHOCK.id()),
                 Action.NONE);
+
+        // ---- P2-2：游侠 4 个动作 ----
+        // 死眼一击 / 疾风齐射同属 ranger_extreme_branch 互斥，正常流程下不会并存；
+        // 但「互斥」是数据层约定，路由层不能把它当保证（与刺客连击流、剑士 V 键同一条纪律），
+        // 所以优先级必须显式钉住，顺序写反只会让玩家按出来的技能不是他点的那条。
+        route("游侠极限流：SLOT5_V → 死眼一击", Slot.SLOT5_V, BloodOath.RANGER,
+                Set.of(SkillNode.DEADEYE_SHOT.id()), Action.DEADEYE_SHOT);
+        route("游侠极限流：SLOT5_V → 疾风齐射", Slot.SLOT5_V, BloodOath.RANGER,
+                Set.of(SkillNode.GALE_VOLLEY.id()), Action.GALE_VOLLEY);
+        route("游侠 SLOT5_V 优先级：死眼一击 > 疾风齐射", Slot.SLOT5_V, BloodOath.RANGER,
+                Set.of(SkillNode.DEADEYE_SHOT.id(), SkillNode.GALE_VOLLEY.id()),
+                Action.DEADEYE_SHOT);
+        route("游侠未学 V 键终端：SLOT5_V → NONE（不误吃 V 键）", Slot.SLOT5_V,
+                BloodOath.RANGER, Set.of(SkillNode.QUIVER_CONSERVATION.id()), Action.NONE);
+        route("游侠已学后跃撤步射击：SLOT3 → 后跃撤步射击", Slot.SLOT3_SIDE4_RIGHT,
+                BloodOath.RANGER, Set.of(SkillNode.BACKSTEP_SHOT.id()), Action.BACKSTEP_SHOT);
+        route("游侠未学后跃撤步射击：SLOT3 → NONE（右键保持原版交互）",
+                Slot.SLOT3_SIDE4_RIGHT, BloodOath.RANGER,
+                Set.of(SkillNode.QUIVER_CONSERVATION.id()), Action.NONE);
+        route("游侠已学陷阱大师：SLOT4 → 布置陷阱", Slot.SLOT4_SIDE5, BloodOath.RANGER,
+                Set.of(SkillNode.TRAP_MASTER.id()), Action.TRAP_DEPLOY);
+        route("游侠未学陷阱大师：SLOT4 → NONE（侧键5 不归本模组）", Slot.SLOT4_SIDE5,
+                BloodOath.RANGER, Set.of(SkillNode.QUIVER_CONSERVATION.id()), Action.NONE);
+        // 游侠侧键4 单击 / 侧键4 + 左键都没有动作：侧键4 在游侠身上只作为「组合键前缀」，
+        // 单按必须放行，否则 Epic Fight 的冲刺攻击与其它模组的侧键功能会被吃掉。
+        route("游侠 SLOT1_SIDE4 → NONE（单按无动作，放行）", Slot.SLOT1_SIDE4,
+                BloodOath.RANGER,
+                Set.of(SkillNode.BACKSTEP_SHOT.id(), SkillNode.TRAP_MASTER.id()), Action.NONE);
+        route("游侠 SLOT2_SIDE4_LEFT → NONE（不吃左键）", Slot.SLOT2_SIDE4_LEFT,
+                BloodOath.RANGER,
+                Set.of(SkillNode.BACKSTEP_SHOT.id(), SkillNode.TRAP_MASTER.id()), Action.NONE);
     }
 
     // ------------------------------------------------------------------
@@ -636,6 +670,24 @@ public final class P0FoundationChecks {
         map("PARRY_MASTERY → 不限（通用根）", SkillNode.PARRY_MASTERY, WeaponProfile.NONE);
         map("STEADFAST_STANCE → 不限", SkillNode.STEADFAST_STANCE, WeaponProfile.NONE);
         map("SWIFT_LUNGE → 不限（通用终端）", SkillNode.SWIFT_LUNGE, WeaponProfile.NONE);
+
+        // ---- P2-2：游侠极限流的两个终端必须与根同档 ----
+        // 死眼一击与疾风齐射同属互斥组 ranger_extreme_branch，若只给其中一个挂档，
+        // 选了另一条分支的玩家会突然失去武器门禁——与血魔流 B2 终端（猩红冲击波）完全同一个坑。
+        map("DEADEYE_SHOT → 极限", SkillNode.DEADEYE_SHOT, WeaponProfile.RANGER_EXTREME);
+        map("GALE_VOLLEY → 极限", SkillNode.GALE_VOLLEY, WeaponProfile.RANGER_EXTREME);
+        // 迅捷流的两个终端按用户口径不单独挂档：仍由根 RANGER_SWIFT 的档位覆盖，
+        // 中间节点不重复限武器（与「铁皮 / 鲜血代偿」同一条口径）。
+        map("HUNTING_OVERLOAD → 不限（由迅捷根覆盖）", SkillNode.HUNTING_OVERLOAD, WeaponProfile.NONE);
+        map("STORM_RESONANCE → 不限（由迅捷根覆盖）", SkillNode.STORM_RESONANCE, WeaponProfile.NONE);
+        // 游侠通用树（人与自然）两条流派都能点，绝不能挂任何一派的门禁：
+        // 挂了就会变成「学了个陷阱反而不能用弓」的倒退。
+        map("QUIVER_CONSERVATION → 不限（通用根）", SkillNode.QUIVER_CONSERVATION, WeaponProfile.NONE);
+        map("ACROBATIC_EVADE → 不限", SkillNode.ACROBATIC_EVADE, WeaponProfile.NONE);
+        map("STEADY_AIM → 不限", SkillNode.STEADY_AIM, WeaponProfile.NONE);
+        map("BACKSTEP_SHOT → 不限（通用终端）", SkillNode.BACKSTEP_SHOT, WeaponProfile.NONE);
+        map("TRAP_MASTER → 不限", SkillNode.TRAP_MASTER, WeaponProfile.NONE);
+        map("BEAST_PACT → 不限", SkillNode.BEAST_PACT, WeaponProfile.NONE);
 
         map("null 节点 → 不限", null, WeaponProfile.NONE);
 

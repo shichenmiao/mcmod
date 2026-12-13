@@ -145,6 +145,41 @@ public final class ModEffects {
     public static final RegistryObject<MobEffect> BLADE_AFTERSHOCK = EFFECTS.register("blade_aftershock",
             () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0x00E5FF));
 
+    // ==================================================================
+    // P2-2 游侠共享基础层：4 个状态标记
+    //
+    // 分类口径与 P1 / P2-1 完全一致（别再改）：
+    //   - 挂在<b>自己</b>身上的增益 → {@link MobEffectCategory#BENEFICIAL}，
+    //     避免被「清除负面效果」的能力顺手擦掉；
+    //   - 挂在<b>目标</b>身上的标记 → {@link MobEffectCategory#NEUTRAL}，
+    //     因为整合包里不少 BOSS 会拒绝负面效果，用 HARMFUL 会导致标记根本挂不上、玩家看不到提示。
+    // 同样只做状态显示 + 客户端渲染/时长判据，不带数值副作用——真实逻辑在 Wave 2 的 RangerHandler 里。
+    // ⚠ 与 P2-1 同一条「有意对齐」：id 与 {@code SkillNode} 的节点名/语义对齐，
+    //   效果名 = 技能表现名，HUD 与技能树读同一套字符串，不维护映射表。
+    // ==================================================================
+
+    /**
+     * 致命一箭就绪（挂在自己身上）：游侠极限流 A 线终端的「下一箭强化」窗口。
+     *
+     * <p>用 {@link MobEffectCategory#BENEFICIAL}：它是自己的爆发窗口。
+     * 客户端 HUD 靠 {@code hasEffect(DEADEYE_READY)} 判断要不要画准星高亮，
+     * 剩余时长本身就是倒计时，不需要额外同步字段。</p>
+     */
+    public static final RegistryObject<MobEffect> DEADEYE_READY = EFFECTS.register("deadeye_ready",
+            () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0xFF4500));
+
+    /** 狩猎标记（挂在目标身上）：被游侠锁定的目标，NEUTRAL 以便能上 BOSS 身。 */
+    public static final RegistryObject<MobEffect> HUNTING_MARK = EFFECTS.register("hunting_mark",
+            () -> new MarkerEffect(MobEffectCategory.NEUTRAL, 0xD4AF37));
+
+    /** 伏特麻痹（挂在目标身上）：迅捷流伏特箭造成的短时麻痹/迟滞，等级可表示强度。用 NEUTRAL 以便上 BOSS 身。 */
+    public static final RegistryObject<MobEffect> VOLT_PARALYZE = EFFECTS.register("volt_paralyze",
+            () -> new MarkerEffect(MobEffectCategory.NEUTRAL, 0x00D4FF));
+
+    /** 狩猎陷阱易伤（挂在目标身上）：踩中狩猎陷阱后的易伤层数，等级 = 层数。用 NEUTRAL 以便上 BOSS 身。 */
+    public static final RegistryObject<MobEffect> HUNTING_TRAP_VULN = EFFECTS.register("hunting_trap_vuln",
+            () -> new MarkerEffect(MobEffectCategory.NEUTRAL, 0xFF6B35));
+
     private ModEffects() {
     }
 

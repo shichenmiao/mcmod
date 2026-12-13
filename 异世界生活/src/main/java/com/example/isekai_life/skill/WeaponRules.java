@@ -333,7 +333,16 @@ public final class WeaponRules {
             case SWORDSMAN_BLADE_INTENT, STANCE_BREAKER_THRUST, BLADE_AFTERSHOCK ->
                     WeaponProfile.SWORDSMAN_BLADE;
             // 游侠 / 牧师：两个互斥流派各自一档
-            case RANGER_EXTREME -> WeaponProfile.RANGER_EXTREME;
+            //
+            // P2-2 游侠后端：极限流的两个终端（致命一箭 / 疾风连射）必须挂同一档，
+            // 否则「选了疾风连射的人武器门禁突然放开」——与血魔流 B2 终端（猩红冲击波）
+            // 完全同一个坑，是本 switch 里最容易漏的一处。
+            // 迅捷流的两个终端（过载狩猎 / 风暴共鸣）按用户口径<b>不</b>单独挂档：
+            // 它们仍由根节点 RANGER_SWIFT 的档位覆盖，中间节点不重复限武器。
+            // 通用树（箭袋节约 / 杂技闪避 / 稳定瞄准 / 后跳射击 / 陷阱大师 / 野兽契约）
+            // 一律落到 default → NONE：「人与自然」是两条流派都能点的中立强化，
+            // 挂档会造成「学了个陷阱反而不能用弓」的倒退（与铁皮、鲜血代偿同一条口径）。
+            case RANGER_EXTREME, DEADEYE_SHOT, GALE_VOLLEY -> WeaponProfile.RANGER_EXTREME;
             case RANGER_SWIFT -> WeaponProfile.RANGER_SWIFT;
             case PRIEST_HEALING -> WeaponProfile.PRIEST_HEALING;
             case PRIEST_DAMAGE -> WeaponProfile.PRIEST_DAMAGE;

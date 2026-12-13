@@ -105,7 +105,30 @@ public final class KeySlotRouter {
         /** 破势突刺（剑士剑势流 A 线终端，V 键）。 */
         STANCE_BREAKER_THRUST,
         /** 刃之余震（剑士剑势流 B 线终端，V 键）。 */
-        BLADE_AFTERSHOCK
+        BLADE_AFTERSHOCK,
+
+        // ---- P2-2 新增的 4 个游侠动作（追加在末尾，既有名字/顺序不动）----
+
+        /**
+         * 致命一箭（游侠极限流 A 线终端，V 键）。
+         *
+         * <p>与 {@link #GALE_VOLLEY} 同属互斥组 {@code ranger_extreme_branch}，
+         * 理论上不会并存；但本表仍写显式优先级（与刺客连击流、剑士 V 键同一条纪律），
+         * 因为「互斥」是数据层约定，路由层不能把它当保证。</p>
+         */
+        DEADEYE_SHOT,
+        /** 疾风连射（游侠极限流 B 线终端，V 键）。 */
+        GALE_VOLLEY,
+        /** 后跳射击（游侠通用树终端，侧键4 + 右键）。 */
+        BACKSTEP_SHOT,
+        /**
+         * 布置陷阱（游侠通用树自然线，侧键5）。
+         *
+         * <p>这个动作只表达「我要布置陷阱」；<b>布置哪一种</b>由客户端另发的
+         * {@code RangerTrapPacket} 携带（陷阱轮盘选择），两者是不同的包，不要合并——
+         * 陷阱种类是客户端偏好，槽位归属是规则，混在一起会让本类重新依赖客户端状态。</p>
+         */
+        TRAP_DEPLOY
     }
 
     private KeySlotRouter() {
@@ -173,7 +196,8 @@ public final class KeySlotRouter {
                 yield Action.NONE;
             }
 
-            // 侧键4 + 右键：刺客极限切割（潜行流）/ 狂战士暴食之血（承伤流）
+            // 侧键4 + 右键：刺客极限切割（潜行流）/ 狂战士暴食之血（承伤流）/
+            //               游侠后跳射击（通用树，学过后才接管）
             case SLOT3_SIDE4_RIGHT -> {
                 if (has && oath == BloodOath.ASSASSIN
                         && learned.contains(SkillNode.EXTREME_SLASH.id())) {
@@ -183,13 +207,30 @@ public final class KeySlotRouter {
                         && learned.contains(SkillNode.GLUTTONOUS_BLOOD.id())) {
                     yield Action.GLUTTONOUS_BLOOD;
                 }
+                // 游侠：后跳射击是通用树终端，两条流派都能点，所以只判「学过」不判流派根。
+                // 放在刺客 / 狂战士之后不影响它们：三者职业互斥，同一时间只会命中一个分支。
+                if (has && oath == BloodOath.RANGER
+                        && learned.contains(SkillNode.BACKSTEP_SHOT.id())) {
+                    yield Action.BACKSTEP_SHOT;
+                }
                 yield Action.NONE;
             }
 
-            // 侧键5：刺客且学过死兆（P1 未给这个槽位加新动作，保持原样）
-            case SLOT4_SIDE5 -> oath == BloodOath.ASSASSIN && has
-                    && learned.contains(SkillNode.DEATH_OMEN.id())
-                    ? Action.DEATH_OMEN : Action.NONE;
+            // 侧键5：刺客且学过死兆 → 死兆；
+            //        游侠且学过陷阱大师 → 布置陷阱（P2-2 新增）。
+            //        改成块而不是三元表达式，就是因为从「单条件」变成「两个职业各一个条件」，
+            //        再堆三元会变成难读的嵌套。
+            case SLOT4_SIDE5 -> {
+                if (has && oath == BloodOath.ASSASSIN
+                        && learned.contains(SkillNode.DEATH_OMEN.id())) {
+                    yield Action.DEATH_OMEN;
+                }
+                if (has && oath == BloodOath.RANGER
+                        && learned.contains(SkillNode.TRAP_MASTER.id())) {
+                    yield Action.TRAP_DEPLOY;
+                }
+                yield Action.NONE;
+            }
 
             // V（P1 起按「血爆 → 痛觉壁垒 → 血之狂宴」取第一个学过的）：
             //   承伤流与血魔流互斥，一个玩家最多命中前两个之一；狂宴是血魔流的老行为，留作兜底，
@@ -235,6 +276,23 @@ public final class KeySlotRouter {
                     }
                     if (learned.contains(SkillNode.BLADE_AFTERSHOCK.id())) {
                         yield Action.BLADE_AFTERSHOCK;
+                    }
+                    yield Action.NONE;
+                }
+                // 游侠 V（P2-2）：按「致命一箭 → 疾风连射」取第一个学过的。
+                // 两者同属互斥组 ranger_extreme_branch，理论上不会并存；与剑士 V 段同一条纪律，
+                // 仍写显式优先级，不把「互斥」当成本表的保证。
+                // 两选全空 → NONE：游侠的 V 键在没学这两个终端时不该被本模组吃掉
+                // （与剑士 V 键同一口径：显式返回 NONE 而不是落到别职业的动作）。
+                if (oath == BloodOath.RANGER) {
+                    if (!has) {
+                        yield Action.NONE;
+                    }
+                    if (learned.contains(SkillNode.DEADEYE_SHOT.id())) {
+                        yield Action.DEADEYE_SHOT;
+                    }
+                    if (learned.contains(SkillNode.GALE_VOLLEY.id())) {
+                        yield Action.GALE_VOLLEY;
                     }
                     yield Action.NONE;
                 }

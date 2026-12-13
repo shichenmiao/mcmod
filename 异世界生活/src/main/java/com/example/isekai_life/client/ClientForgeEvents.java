@@ -10,6 +10,7 @@ import com.example.isekai_life.network.CastSkillPacket;
 import com.example.isekai_life.network.DeathOmenPacket;
 import com.example.isekai_life.network.ExtremeSlashPacket;
 import com.example.isekai_life.network.NetworkHandler;
+import com.example.isekai_life.network.RangerTrapPacket;
 import com.example.isekai_life.network.ShadowCloakPacket;
 import com.example.isekai_life.network.ToggleShadowPacket;
 import com.example.isekai_life.oath.BloodOath;
@@ -67,6 +68,30 @@ public final class ClientForgeEvents {
     /** 右键按下的边沿是否已处理（侧键4 + 右键 的极限切割 / 暴食之血同样只认按下那一刻）。 */
     private static boolean useEdgeHandled;
 
+    /**
+     * 侧键5 已连续按住的 tick 数（游侠：不足 {@link #TRAP_WHEEL_HOLD_TICKS} 算短按 = 布置，
+     * 达到阈值算长按 = 开陷阱轮盘）。
+     *
+     * <p>刺客的「死兆」不看这个字段——它仍是「点一下发一次包」的老行为。</p>
+     */
+    private static int side5HeldTicks;
+
+    /**
+     * 本次按住侧键5 期间是否已经打开过陷阱轮盘。
+     *
+     * <p>用途有两个：① 长按开过轮盘后，松开时不再补发一次「短按布置」；
+     * ② 玩家用 Esc 取消轮盘但没有松手时，不会在同一个按住周期里反复弹出轮盘。</p>
+     */
+    private static boolean trapWheelOpened;
+
+    /**
+     * 侧键5 长按多久算「长按」= 5 tick = 0.25 秒。
+     *
+     * <p>与 {@code 职业系统.md} 里「短按部署，长按 ≥0.25s 呼出陷阱轮盘」的口径一致。
+     * 用 tick 而不是毫秒：客户端 tick 是唯一与服务端同步的时钟，改它不会在低帧率下漂移。</p>
+     */
+    private static final int TRAP_WHEEL_HOLD_TICKS = 5;
+
     private ClientForgeEvents() {
     }
 
@@ -83,6 +108,12 @@ public final class ClientForgeEvents {
         // 剑士共享基础层资源（盾势 / 剑势 / 刃上限 / 余震 / 壁垒誓约 / 不动要塞）：与血池同生命周期。
         // 不清的话换存档后 HUD 会先闪一帧上一局的盾势与剑势格数。
         ClientSwordsmanData.reset();
+        // 游侠共享基础层（选中陷阱 / 已布置数 / 致命一箭 tick / 野兽契约睡眠）：同样按存档生命周期清。
+        // 不清的体感 bug 是「换存档后 HUD 先闪一下上一个存档的陷阱栏，轮盘也停在旧选择上」。
+        ClientRangerData.reset();
+        // 侧键5 的长按计时是纯客户端边沿状态：换存档时若正按着，计数不清会让新存档的第一下
+        // 按键被当成「已经按了很久」，一进游戏就弹轮盘。
+        resetSide5TrapState();
     }
 
     /**
@@ -153,15 +184,42 @@ public final class ClientForgeEvents {
                     LOGGER.debug("[client] V 键：{}", action);
                     NetworkHandler.sendToServer(new CastSkillPacket(action, false));
                 }
+                // 游侠 2 个 V 键终端（P2-2）：致命一箭（极限流 A 线）/ 疾风连射（极限流 B 线）。
+                // 与剑士 V 键同一条路径：客户端只发「想放哪个」，武器门禁 / 冷却 / 是否满足前置
+                // 全部留在服务端 RangerHandler 判定（这里拦会变成静默无反应）。
+                // ⚠ 潜行位传 false：游侠的「屏息瞄准」看的是静止/潜行本身，与刺客的影子形态布尔无关，
+                //   别顺手复用上面的 sneaking。
+                case DEADEYE_SHOT, GALE_VOLLEY -> {
+                    LOGGER.debug("[client] V 键：{}", action);
+                    NetworkHandler.sendToServer(new CastSkillPacket(action, false));
+                }
                 default -> LOGGER.debug("[client] V 键不属于当前流派，放行");
             }
         }
-        // 侧键5（死兆）：归属交给路由表——只有「刺客 + 已学死兆」才发标记请求。
-        while (ClientKeys.DEATH_OMEN.consumeClick()) {
-            if (KeySlotRouter.route(Slot.SLOT4_SIDE5, oath, learned) == Action.DEATH_OMEN) {
+        // 侧键5：刺客「死兆」单击即发；游侠「陷阱」按长短分成两种语义（P2-2）。
+        //
+        // 为什么游侠不能继续用 consumeClick：它只回答「点过」，回答不了「按了多久」，
+        // 而「短按布置 / 长按开轮盘」的全部信息就在时长里。所以游侠改走物理状态轮询。
+        //
+        // ⚠ 这段必须留在下面「screen != null 就 return」之前：轮盘打开后 screen 非空，
+        //   但「松开侧键5」这个边沿仍然只有这里能看见，否则长按周期永远收不了尾。
+        Action side5 = KeySlotRouter.route(Slot.SLOT4_SIDE5, oath, learned);
+        if (side5 == Action.DEATH_OMEN) {
+            // 刺客：一字不改的老行为——按下那一刻就发标记请求。
+            while (ClientKeys.DEATH_OMEN.consumeClick()) {
                 LOGGER.debug("[client] 死兆键位触发，发送标记请求");
                 NetworkHandler.sendToServer(new DeathOmenPacket());
             }
+            // 切职业 / 取消学习时把游侠的长按状态清掉，避免残留计数在切回来时立刻弹轮盘。
+            resetSide5TrapState();
+        } else if (side5 == Action.TRAP_DEPLOY) {
+            tickRangerTrapSide5(minecraft);
+        } else {
+            // 不归本模组的职业：排空点击队列，否则它会一直累积、切界面回来时一次性放出来。
+            while (ClientKeys.DEATH_OMEN.consumeClick()) {
+                // no-op
+            }
+            resetSide5TrapState();
         }
 
         if (minecraft.player == null || minecraft.screen != null) {
@@ -249,6 +307,12 @@ public final class ClientForgeEvents {
             } else if (s3 == Action.GLUTTONOUS_BLOOD) {
                 LOGGER.debug("[client] 侧键4 + 右键：暴食之血");
                 NetworkHandler.sendToServer(new CastSkillPacket(s3, false));
+            } else if (s3 == Action.BACKSTEP_SHOT) {
+                // 游侠 · 后跳射击（P2-2）：后跳 4 格 + 射出 80% 伤害的减速箭。
+                // 与暴食之血同一个入口，但游侠没有显形 / 隐身的运行时条件要补——
+                // 归属只由路由表（游侠 + 已学后跳射击）决定，取消右键原版交互在 onInteractionKey 里做。
+                LOGGER.debug("[client] 侧键4 + 右键：后跳射击");
+                NetworkHandler.sendToServer(new CastSkillPacket(Action.BACKSTEP_SHOT, false));
             }
         }
         // 极限切割的招架输入（0.5.28）：服务端确认处决动画开始后，窗口内再按一次右键 = 招架。
@@ -267,6 +331,76 @@ public final class ClientForgeEvents {
         if (!useDown) {
             useEdgeHandled = false;
         }
+    }
+
+    /**
+     * 游侠侧键5 的长短按状态机：短按布置、长按开轮盘。
+     *
+     * <h2>为什么用「物理按下 + tick 计数」而不是按键事件</h2>
+     * 键位可能被玩家改到鼠标别的键或键盘上，{@code Screen} / Forge 的按键事件在界面切换、
+     * 焦点丢失、另一个模组先消费掉时都可能收不到；而 {@code KeyMapping#getKey()} 加
+     * {@link #isHeld} 是直接问窗口系统，只要键还按着就一定读得到。轮盘的「松开」判定也依赖它。
+     *
+     * <h2>三种结局</h2>
+     * <ol>
+     *   <li><b>短按</b>（松手时不足 {@link #TRAP_WHEEL_HOLD_TICKS}）：发
+     *       {@code RangerTrapPacket(当前选择, deployNow = true)}，布置当前选中的陷阱；</li>
+     *   <li><b>长按</b>（达到阈值）：打开 {@link TrapWheelScreen}，<b>不在松开时</b>再发部署包——
+     *       轮盘自己负责「改变选择」并关屏；</li>
+     *   <li><b>有界面时</b>：只计数不开轮盘（避免在背包 / 聊天里误弹），松开也不发包。</li>
+     * </ol>
+     *
+     * <p>⚠ 队列仍然要排空：长按开轮盘不靠 {@code consumeClick}，但点击事件会一直堆在队列里，
+     * 不排空的话关掉轮盘回到游戏时会一次性「补点」很多下，触发一堆无关的键位行为。</p>
+     */
+    private static void tickRangerTrapSide5(Minecraft minecraft) {
+        // 队列里的「点击」不能丢：极快的一次点按可能整段落在两次 tick 采样之间，
+        // 物理状态一次都没看到 held，但 consumeClick 会命中。它等价于一次 0 tick 的短按。
+        boolean clicked = false;
+        while (ClientKeys.DEATH_OMEN.consumeClick()) {
+            clicked = true;
+        }
+        boolean held = isHeld(ClientKeys.DEATH_OMEN);
+
+        if (minecraft.screen != null) {
+            // 有界面（背包 / 聊天 / 轮盘自己）时冻结计时：否则「在背包里按住侧键5 很久，
+            // 一关背包就立刻弹轮盘」。松手时下面的正常路径会统一收尾。
+            if (!held) {
+                resetSide5TrapState();
+            }
+            return;
+        }
+
+        if (held) {
+            side5HeldTicks++;
+            if (!trapWheelOpened
+                    && side5HeldTicks >= TRAP_WHEEL_HOLD_TICKS
+                    && minecraft.player != null) {
+                trapWheelOpened = true;
+                LOGGER.debug("[client] 侧键5 长按 {} tick：打开陷阱轮盘", side5HeldTicks);
+                minecraft.setScreen(new TrapWheelScreen());
+            }
+            return;
+        }
+        if (side5HeldTicks <= 0 && !clicked) {
+            // 上一次就已经是「没按」且这次也没有点击：没有松开边沿，什么都不做。
+            return;
+        }
+        // 松开边沿。短按的标准是「没到长按阈值」而不是「少于 5 tick 且没开过轮盘」：
+        // 长按阈值那一下已经把 trapWheelOpened 置真，开过轮盘就绝不再补一次部署。
+        if (!trapWheelOpened
+                && side5HeldTicks < TRAP_WHEEL_HOLD_TICKS) {
+            int index = ClientRangerData.getSelectedTrapIndex();
+            LOGGER.debug("[client] 侧键5 短按 {} tick：布置陷阱 index={}", side5HeldTicks, index);
+            NetworkHandler.sendToServer(new RangerTrapPacket(index, true));
+        }
+        resetSide5TrapState();
+    }
+
+    /** 清空侧键5 的长按计时与「已开过轮盘」标记（登出 / 切职业 / 松开边沿收尾共用）。 */
+    private static void resetSide5TrapState() {
+        side5HeldTicks = 0;
+        trapWheelOpened = false;
     }
 
     /**
@@ -382,8 +516,11 @@ public final class ClientForgeEvents {
      * <p>为什么不直接用 {@code KeyMapping#isDown()}：鼠标键的 {@code isDown} 由原版输入层维护，
      * 只在特定路径下才会被置位；而 {@code GLFW.glfwGetMouseButton} 直接问窗口系统，
      * 组合键依赖它才稳（玩家把键位改到别的鼠标键时也照样有效）。键盘键仍走 {@code InputConstants}。</p>
+     *
+     * <p>包内可见（而不是 private）：{@link TrapWheelScreen} 松开侧键5 的判定必须与这里同一口径，
+     * 两处各写一套 GLFW 判定迟早会分叉（一处按鼠标键、一处按键盘键那种）。</p>
      */
-    private static boolean isHeld(net.minecraft.client.KeyMapping mapping) {
+    static boolean isHeld(net.minecraft.client.KeyMapping mapping) {
         Minecraft minecraft = Minecraft.getInstance();
         com.mojang.blaze3d.platform.InputConstants.Key key = mapping.getKey();
         long window = minecraft.getWindow().getWindow();
@@ -472,6 +609,14 @@ public final class ClientForgeEvents {
 
         // 暴食之血：按住侧键4 + 右键。先取消这次右键，真正的施放请求在 onClientTick 里按边沿发一次。
         if (shadowHeld && rightSlot == Action.GLUTTONOUS_BLOOD) {
+            event.setSwingHand(false);
+            event.setCanceled(true);
+            return;
+        }
+        // 后跳射击（游侠通用树）：按住侧键4 + 右键归技能，同样先取消这次右键的
+        // 使用物品 / 交互语义，真正的施放在 onClientTick 的按下边沿发一次。
+        // 与极限切割同一个坑：不取消的话同一个右键会又开后跳又开箱子 / 喂宠物。
+        if (shadowHeld && rightSlot == Action.BACKSTEP_SHOT) {
             event.setSwingHand(false);
             event.setCanceled(true);
             return;

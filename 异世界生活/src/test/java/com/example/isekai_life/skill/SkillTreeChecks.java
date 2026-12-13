@@ -87,8 +87,11 @@ public final class SkillTreeChecks {
                     SkillNode.tree(job).length >= 1,
                     "实际 " + SkillNode.tree(job).length + " 个");
         }
-        check("游侠树有 2 个并列根（极限 / 迅捷）",
-                countRoots(BloodOath.RANGER) == 2, "实际 " + countRoots(BloodOath.RANGER) + " 个");
+        // P2-2 起游侠与剑士 / 狂战士 / 刺客同形：3 根 = 2 个互斥流派根（极限流派 / 迅捷流派）
+        // + 1 个通用根（箭袋整备，exclusiveGroup == null，两条流派都能点）。
+        // 通用树的后跳射击 / 陷阱大师 / 灵兽契约都挂在这个根下面，所以根必须是 3 而不是 2。
+        check("游侠树有 3 个根（极限 / 迅捷 / 箭袋整备）",
+                countRoots(BloodOath.RANGER) == 3, "实际 " + countRoots(BloodOath.RANGER) + " 个");
         check("牧师树有 2 个并列根（治愈 / 伤害）",
                 countRoots(BloodOath.PRIEST) == 2, "实际 " + countRoots(BloodOath.PRIEST) + " 个");
         // P2-1 起剑士与刺客 / 狂战士同形：3 根 = 2 个互斥流派根（盾卫流派 / 剑意）+ 1 个通用根（剑术根基）。
@@ -524,11 +527,15 @@ public final class SkillTreeChecks {
         // 暴食之血 / 猩红虚弱 / 血债血偿。清单是「全部已注册效果」的镜像——
         // 只加效果不加图标，这条会先红，而不是等玩家在 HUD 上看到紫黑格。
         // P2-1 再补剑士 4 个：壁垒誓约 / 不动要塞 / 破势突刺 / 剑意余波。
+        // P2-2 再补游侠 4 个：致命一箭就绪 / 狩猎标记 / 电流麻痹 / 狩猎陷阱易伤。
+        // 清单仍然刻意是「全部已注册效果」的手抄镜像：只加效果不加图标，这条会先红，
+        // 而不是等玩家在 HUD 上看到紫黑格。
         for (String effectId : new String[]{
                 "omen", "omen_vulnerability", "blood_feast", "blood_boiling",
                 "weakness_cleave", "shadow_dance", "pain_barrier", "blood_burst_invuln",
                 "gluttonous_blood", "crimson_weakness", "blood_for_blood",
-                "bulwark_vow", "immovable_fortress", "stance_breaker_thrust", "blade_aftershock"}) {
+                "bulwark_vow", "immovable_fortress", "stance_breaker_thrust", "blade_aftershock",
+                "deadeye_ready", "hunting_mark", "volt_paralyze", "hunting_trap_vuln"}) {
             String path = ASSET_ROOT + "textures/mob_effect/" + effectId + ".png";
             byte[] png = readBytes(path);
             check("[" + effectId + "] 效果图标存在（缺了会显示紫黑格）", png != null, path);

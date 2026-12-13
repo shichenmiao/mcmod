@@ -30,9 +30,10 @@ public final class NetworkHandler {
      *
      * <p>历史：16 = 锻造师淬火印记请求包；17 = P1 共享基础层
      * （刺客连击流状态下发 + 通用施放意图包 CastSkillPacket）；
-     * <b>18 = P2-1 剑士共享基础层</b>（剑士状态下发 SyncSwordsmanPacket）。</p>
+     * 18 = P2-1 剑士共享基础层（剑士状态下发 SyncSwordsmanPacket）；
+     * <b>19 = P2-2 游侠共享基础层</b>（陷阱意图 RangerTrapPacket + 游侠状态下发 SyncRangerPacket）。</p>
      */
-    private static final String PROTOCOL = "18";
+    private static final String PROTOCOL = "19";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))
@@ -183,6 +184,23 @@ public final class NetworkHandler {
                 SyncSwordsmanPacket::encode,
                 SyncSwordsmanPacket::decode,
                 SyncSwordsmanPacket::handle);
+
+        // ---- P2-2 游侠共享基础层（v19 新增，PROTOCOL 已同步改成 "19"）----
+
+        // 陷阱选择 / 布置意图（C2S）：trapOrdinal = 轮盘第几格，deployNow = 立刻布置还是只切换。
+        // 与 CastSkillPacket 同一套解耦思路：服务端处理函数由 Wave 2 的 RangerHandler 在初始化期
+        // 注册到 RangerTrapPacket.HANDLER，所以本文件与包本身都不引用 Handler，Wave 1 能单独编译。
+        register(RangerTrapPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                RangerTrapPacket::encode,
+                RangerTrapPacket::decode,
+                RangerTrapPacket::handle);
+
+        // 游侠状态下发：选中陷阱 / 已布置陷阱数 / 致命一箭就绪 tick / 野兽契约睡眠秒数。
+        // 与刺客连击流、剑士包同一套口径：只发本人，节流在服务端 handler 的脏标记里做。
+        register(SyncRangerPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                SyncRangerPacket::encode,
+                SyncRangerPacket::decode,
+                SyncRangerPacket::handle);
     }
 
     private static <T> void register(Class<T> type, int id, NetworkDirection direction,
