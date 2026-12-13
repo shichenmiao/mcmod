@@ -158,10 +158,26 @@ public final class GlyphChecks {
         }
 
         SkillNode[] tree = SkillNode.tree(BloodOath.MAGICIAN);
-        check("魔法师树节点数 = 1 根 + 魔符数",
-                tree.length == IsekaiGlyph.values().length + 1,
+        Set<SkillNode> treeNodes = new LinkedHashSet<>(Arrays.asList(tree));
+        // P2-3 起魔法师长到 15 个节点（3 根 + 魔符后端 + 魔纹剑士流 + 通用树），
+        // 所以不再用「1 + 魔符数」硬编码节点总数——那个等式的前提是「树里只有根 + 魔符」，
+        // 一旦加分支 / 加魔纹剑士就必然假红。改成钉住真正该成立的两件事：
+        //   ① 魔符铭刻（魔符体系的门禁根）在树里；
+        //   ② 每个自有魔符的解锁节点都在树里。
+        check("魔法师树包含「魔符铭刻」根",
+                treeNodes.contains(SkillNode.MAGICIAN_GLYPH_INSCRIPTION),
+                String.valueOf(SkillNode.MAGICIAN_GLYPH_INSCRIPTION));
+        for (IsekaiGlyph glyph : IsekaiGlyph.values()) {
+            SkillNode unlockNode = SkillNode.byId(glyph.unlockNodeId());
+            check("[" + glyph.id() + "] 解锁节点在魔法师树里",
+                    unlockNode != null && treeNodes.contains(unlockNode),
+                    glyph.unlockNodeId());
+        }
+        check("魔法师树至少有根 + 每个魔符的解锁节点",
+                tree.length >= IsekaiGlyph.values().length + 1,
                 tree.length + " 个节点 / " + IsekaiGlyph.values().length + " 个魔符");
-        check("魔法师树只有一个根", countRoots(BloodOath.MAGICIAN) == 1,
+        check("魔法师树有 3 个根（魔符铭刻 / 元素涌流 / 奥术流转）",
+                countRoots(BloodOath.MAGICIAN) == 3,
                 "实际 " + countRoots(BloodOath.MAGICIAN) + " 个");
         check("魔法师根节点是「魔符铭刻」",
                 SkillNode.root(BloodOath.MAGICIAN) == SkillNode.MAGICIAN_GLYPH_INSCRIPTION,

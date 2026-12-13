@@ -45,8 +45,8 @@ import java.util.Set;
  * 是否显形、武器是否合格（决定血液沸腾放不放）、以及「按下 / 松开」的边沿。</p>
  *
  * <h2>侧键4 为什么被三个槽位共用</h2>
- * <p>同一个物理键承载三种语义：单按（形态开关 / 爆发）、+左键（瞬影杀 / 影舞 / 影步处决）、
- * +右键（极限切割 / 暴食之血）。所以状态机要同时看三个槽位的归属——
+ * <p>同一个物理键承载三种语义：单按（形态开关 / 爆发）、+左键（瞬影杀 / 影舞 / 影步处决 /
+ * 魔法师的剑刃风暴 / 咒剑裁决）、+右键（极限切割 / 暴食之血）。所以状态机要同时看三个槽位的归属——
  * 只要<b>任一</b>非 {@link Action#NONE} 就启用状态机；否则（剑士、未成形职业）整段不跑，
  * 把侧键4 原样留给 TachiAddon 的纳刀与别的模组。</p>
  */
@@ -193,6 +193,22 @@ public final class ClientForgeEvents {
                     LOGGER.debug("[client] V 键：{}", action);
                     NetworkHandler.sendToServer(new CastSkillPacket(action, false));
                 }
+                // 牧师 4 个 V 键终端（P2-3）：神圣干预 / 圣光洗礼 / 绝望领域 / 狂热献祭。
+                // 与剑士、游侠 V 键同一条路径：客户端只发「想放哪个」，武器门禁（治愈档 / 伤害档）、
+                // 冷却、生命与前置条件全部留在服务端 PriestHandler 判定（这里拦会变成静默无反应）。
+                // ⚠ 潜行位传 false：牧师没有影子形态，这个布尔是刺客的语义，别顺手复用上面的 sneaking。
+                case DIVINE_INTERVENTION, HOLY_BAPTISM, DOMAIN_OF_DESPAIR, FANATIC_SACRIFICE -> {
+                    LOGGER.debug("[client] V 键：{}", action);
+                    NetworkHandler.sendToServer(new CastSkillPacket(action, false));
+                }
+                // 魔法师 4 个 V 键终端（P2-3）：奥术矩阵 / 奇点坍缩 / 剑刃风暴 / 咒剑裁决。
+                // 剑刃风暴与咒剑裁决的主通道是「侧键4 + 左键」（见下面 SLOT2 分支），这里保留 V 键兜底
+                // ——路由表对这两个动作同时给了 V 键与组合键两个入口。
+                // 魔力是否够、定位锚点是否存在、双魔纹是否已压印，全部由服务端 MagicianHandler 判定。
+                case ARCANE_MATRIX, SINGULARITY_COLLAPSE, ARCANE_SWORD_STORM, SPELLBLADE_JUDGMENT -> {
+                    LOGGER.debug("[client] V 键：{}", action);
+                    NetworkHandler.sendToServer(new CastSkillPacket(action, false));
+                }
                 default -> LOGGER.debug("[client] V 键不属于当前流派，放行");
             }
         }
@@ -280,6 +296,13 @@ public final class ClientForgeEvents {
                 }
             } else if (s2 == Action.SHADOW_DANCE || s2 == Action.SHADOW_STEP_EXECUTION) {
                 // 连击流：影舞 / 影步处决。不传潜行状态（两种形态都与潜行无关）。
+                LOGGER.debug("[client] 侧键4 + 左键：{}", s2);
+                NetworkHandler.sendToServer(new CastSkillPacket(s2, false));
+            } else if (s2 == Action.ARCANE_SWORD_STORM || s2 == Action.SPELLBLADE_JUDGMENT) {
+                // 魔法师魔剑士（P2-3）：侧键4 + 左键是剑刃风暴 / 咒剑裁决的主通道。
+                // 这两个技能本身就是「挥砍」，所以必须吃掉这次左键——onAttackKey 里同步取消普通攻击，
+                // 否则会先按 EF 的普通连招砍一刀、再发技能，看起来像技能没放出来。
+                // 武器档（魔剑士：主手刃类 + 副手法术书）、冷却、魔力与双魔纹状态仍由服务端判定。
                 LOGGER.debug("[client] 侧键4 + 左键：{}", s2);
                 NetworkHandler.sendToServer(new CastSkillPacket(s2, false));
             }
@@ -540,6 +563,8 @@ public final class ClientForgeEvents {
      * <ul>
      *   <li>{@link Action#SHADOW_DANCE} / {@link Action#SHADOW_STEP_EXECUTION}（连击流）：
      *       这一次左键归技能，取消普通攻击；</li>
+     *   <li>{@link Action#ARCANE_SWORD_STORM} / {@link Action#SPELLBLADE_JUDGMENT}（魔剑士，P2-3）：
+     *       同样是「左键即技能本体」的挥砍，取消普通攻击；</li>
      *   <li>{@link Action#BLINK_STRIKE}（潜行流）：只有「隐身」时才拦，其余放行给 EF 冲刺攻击；</li>
      *   <li>其它：一律放行。</li>
      * </ul>
@@ -559,6 +584,14 @@ public final class ClientForgeEvents {
                 ClientBerserkerData.getOath(), ClientSkillTreeData.learned());
         if (slot == Action.SHADOW_DANCE || slot == Action.SHADOW_STEP_EXECUTION) {
             // 连击流：影舞 / 影步处决不看隐身，只要按住侧键4 就吃掉这次左键
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
+        if (slot == Action.ARCANE_SWORD_STORM || slot == Action.SPELLBLADE_JUDGMENT) {
+            // 魔剑士（P2-3）：剑刃风暴 / 咒剑裁决本身就是挥砍，按住侧键4 时这一下左键归技能。
+            // 与影舞同一条纪律：路由只查「魔法师 + 已学对应终端」，运行时条件（魔力 / 双魔纹 /
+            // 定位锚点）全在服务端判；这里只负责别让同一下左键先砍出一刀普通攻击。
             event.setCanceled(true);
             event.setSwingHand(false);
             return;

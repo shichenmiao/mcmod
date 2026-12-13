@@ -92,8 +92,11 @@ public final class SkillTreeChecks {
         // 通用树的后跳射击 / 陷阱大师 / 灵兽契约都挂在这个根下面，所以根必须是 3 而不是 2。
         check("游侠树有 3 个根（极限 / 迅捷 / 箭袋整备）",
                 countRoots(BloodOath.RANGER) == 3, "实际 " + countRoots(BloodOath.RANGER) + " 个");
-        check("牧师树有 2 个并列根（治愈 / 伤害）",
-                countRoots(BloodOath.PRIEST) == 2, "实际 " + countRoots(BloodOath.PRIEST) + " 个");
+        // P2-3 起牧师也长到「3 根 = 2 互斥流派根 + 1 通用根」：
+        //   治愈流派（priest_healing）/ 伤害流派（priest_damage）由 priest_school 互斥，
+        //   法力虔诚（mana_devotion）是两条流派都能点的通用根（exclusiveGroup == null）。
+        check("牧师树有 3 个并列根（治愈 / 伤害 / 法力虔诚）",
+                countRoots(BloodOath.PRIEST) == 3, "实际 " + countRoots(BloodOath.PRIEST) + " 个");
         // P2-1 起剑士与刺客 / 狂战士同形：3 根 = 2 个互斥流派根（盾卫流派 / 剑意）+ 1 个通用根（剑术根基）。
         // 节点数 17 = 原有 2（盾卫流派 + 盾牌反击）+ P2-1 新增 15
         //（盾卫后端 5：重盾蓄能 / 分担痛楚 / 壁垒誓约 / 荆棘盾击 / 不动要塞；
@@ -105,14 +108,15 @@ public final class SkillTreeChecks {
                 SkillNode.tree(BloodOath.SWORDSMAN).length == 17,
                 "实际 " + SkillNode.tree(BloodOath.SWORDSMAN).length + " 个");
 
-        // 魔法师：根（魔符铭刻）+ 每个自有魔符一格。本轮只有「定位魔符」。
-        // 这里的 2 是硬编码，GlyphChecks 那边用「1 + 魔符数」推导，两边互为交叉验证——
-        // 以后加第二个魔符却忘了改这里，两条断言会同时红。
-        check("魔法师树恰好 2 个节点（魔符铭刻 + 定位魔符）",
-                SkillNode.tree(BloodOath.MAGICIAN).length == 2,
+        // 魔法师：P2-3 起是「魔符后端 5 + 魔纹剑士流 6 + 通用树 3 + 旧的 2 格」= 15 格。
+        //   魔符后端：定位魔符（旧）→ 连锁魔符 / 过载魔符 → 奥术矩阵 / 奇点坍缩；
+        //   魔纹剑士：元素涌流（并列根）→ 魔纹共鸣 → 魔纹连斩 / 魔纹过载 → 奥术剑暴 / 魔剑裁决；
+        //   通用树：奥术流转（通用根）→ 法力屏障 / 快速咏唱。
+        check("魔法师树恰好 15 个节点（旧 2 格 + P2-3 的 13 格）",
+                SkillNode.tree(BloodOath.MAGICIAN).length == 15,
                 "实际 " + SkillNode.tree(BloodOath.MAGICIAN).length + " 个");
-        check("魔法师树有 1 个根（魔符铭刻）",
-                countRoots(BloodOath.MAGICIAN) == 1, "实际 " + countRoots(BloodOath.MAGICIAN) + " 个");
+        check("魔法师树有 3 个根（魔符铭刻 / 元素涌流 / 奥术流转）",
+                countRoots(BloodOath.MAGICIAN) == 3, "实际 " + countRoots(BloodOath.MAGICIAN) + " 个");
         check("魔法师根节点没有前置",
                 SkillNode.MAGICIAN_GLYPH_INSCRIPTION.requiredId() == null,
                 String.valueOf(SkillNode.MAGICIAN_GLYPH_INSCRIPTION.requiredId()));
@@ -528,6 +532,8 @@ public final class SkillTreeChecks {
         // 只加效果不加图标，这条会先红，而不是等玩家在 HUD 上看到紫黑格。
         // P2-1 再补剑士 4 个：壁垒誓约 / 不动要塞 / 破势突刺 / 剑意余波。
         // P2-2 再补游侠 4 个：致命一箭就绪 / 狩猎标记 / 电流麻痹 / 狩猎陷阱易伤。
+        // P2-3 再补牧师与魔法师 7 个：神圣干预 / 痛楚诅咒 / 绝望领域 / 狂热献祭 /
+        //   奥术矩阵 / 奥术剑暴 / 奥术回流。
         // 清单仍然刻意是「全部已注册效果」的手抄镜像：只加效果不加图标，这条会先红，
         // 而不是等玩家在 HUD 上看到紫黑格。
         for (String effectId : new String[]{
@@ -535,7 +541,9 @@ public final class SkillTreeChecks {
                 "weakness_cleave", "shadow_dance", "pain_barrier", "blood_burst_invuln",
                 "gluttonous_blood", "crimson_weakness", "blood_for_blood",
                 "bulwark_vow", "immovable_fortress", "stance_breaker_thrust", "blade_aftershock",
-                "deadeye_ready", "hunting_mark", "volt_paralyze", "hunting_trap_vuln"}) {
+                "deadeye_ready", "hunting_mark", "volt_paralyze", "hunting_trap_vuln",
+                "divine_intervention", "curse_of_agony", "domain_of_despair",
+                "fanatic_sacrifice", "arcane_matrix", "arcane_sword_storm", "arcane_flow"}) {
             String path = ASSET_ROOT + "textures/mob_effect/" + effectId + ".png";
             byte[] png = readBytes(path);
             check("[" + effectId + "] 效果图标存在（缺了会显示紫黑格）", png != null, path);

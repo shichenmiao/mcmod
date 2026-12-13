@@ -69,6 +69,10 @@ public final class SelfCheck {
         // P2-2 游侠共享基础层（极限流 + 迅捷流 + 通用树「人与自然」 + 陷阱轮盘）。
         // 同样在 skill 包，写全限定名。
         failures += com.example.isekai_life.skill.RangerP2Checks.run();
+        // P2-3 牧师 / 魔法师共享基础层（光牧 / 暗牧含诅咒 DoT、秘法魔符 / 魔纹剑士、两棵通用树）。
+        // 两个类都在 skill 包，与 AssassinComboChecks / SwordsmanP2Checks 同理写全限定名。
+        failures += com.example.isekai_life.skill.PriestP2Checks.run();
+        failures += com.example.isekai_life.skill.MagicianP2Checks.run();
         System.exit(failures == 0 ? 0 : 1);
     }
 }

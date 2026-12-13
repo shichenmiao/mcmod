@@ -180,6 +180,59 @@ public final class ModEffects {
     public static final RegistryObject<MobEffect> HUNTING_TRAP_VULN = EFFECTS.register("hunting_trap_vuln",
             () -> new MarkerEffect(MobEffectCategory.NEUTRAL, 0xFF6B35));
 
+    // ==================================================================
+    // P2-3 牧师 / 魔法师共享基础层：7 个状态标记
+    //
+    // 分类口径与 P1 / P2-1 / P2-2 完全一致（别再改）：
+    //   - 挂在<b>自己</b>身上的增益 → {@link MobEffectCategory#BENEFICIAL}，
+    //     避免被「清除负面效果」的能力顺手擦掉；
+    //   - 挂在<b>目标</b>身上的标记 → {@link MobEffectCategory#NEUTRAL}，
+    //     因为整合包里不少 BOSS 会拒绝负面效果，用 HARMFUL 会导致标记根本挂不上、玩家看不到提示。
+    // 同样只做状态显示 + 客户端渲染/时长判据，不带数值副作用——真实逻辑在 Wave 2 的
+    // PriestHandler / MagicianHandler 里。
+    // ⚠ 与 P2-1 / P2-2 同一条「有意对齐」：id 与 {@code SkillNode} 的节点 id 同名，
+    //   效果名 = 技能名，HUD 与技能树读同一套字符串，不维护映射表。
+    // ==================================================================
+
+    /**
+     * 神圣干预（挂在自己身上）：牧师光牧 A 线终端的持续状态。
+     *
+     * <p>用 {@link MobEffectCategory#BENEFICIAL}：它是自己的施法窗口，不该被清负面擦掉；
+     * 客户端 HUD 靠 {@code hasEffect(DIVINE_INTERVENTION)} 判断要不要画神圣光柱，
+     * 剩余时长本身就是倒计时，不需要额外同步字段。</p>
+     */
+    public static final RegistryObject<MobEffect> DIVINE_INTERVENTION = EFFECTS.register("divine_intervention",
+            () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0xFFF3B0));
+
+    /** 痛苦诅咒（挂在目标身上）：暗牧 A 线的持续减益标记。用 NEUTRAL 以便能上 BOSS 身。 */
+    public static final RegistryObject<MobEffect> CURSE_OF_AGONY = EFFECTS.register("curse_of_agony",
+            () -> new MarkerEffect(MobEffectCategory.NEUTRAL, 0x6A0DAD));
+
+    /** 绝望领域（挂在自己身上）：牧师暗牧 A 线终端的领域持续时间来源，客户端据此画领域范围。 */
+    public static final RegistryObject<MobEffect> DOMAIN_OF_DESPAIR = EFFECTS.register("domain_of_despair",
+            () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0x4B0082));
+
+    /** 狂热献祭（挂在自己身上）：牧师暗牧 B 线终端的爆发/代价窗口标记。 */
+    public static final RegistryObject<MobEffect> FANATIC_SACRIFICE = EFFECTS.register("fanatic_sacrifice",
+            () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0xB22222));
+
+    /** 奥术法阵（挂在自己身上）：魔法师魔符 A 线终端的法阵持续时间来源，客户端据剩余时长淡出。 */
+    public static final RegistryObject<MobEffect> ARCANE_MATRIX = EFFECTS.register("arcane_matrix",
+            () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0x00BFFF));
+
+    /** 剑刃风暴（挂在自己身上）：魔法师魔剑士 A 线终端的爆发窗口，客户端据此画刃影效果。 */
+    public static final RegistryObject<MobEffect> ARCANE_SWORD_STORM = EFFECTS.register("arcane_sword_storm",
+            () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0x7B68EE));
+
+    /**
+     * 奥术流转（挂在自己身上）：魔法师通用树根的魔力回流标记。
+     *
+     * <p>它是通用树的被动表现，两条流派都能点，所以不挂在任何流派专属状态上。
+     * 用 {@link MobEffectCategory#BENEFICIAL}：中立强化不该被清负面擦掉。</p>
+     */
+    public static final RegistryObject<MobEffect> ARCANE_FLOW = EFFECTS.register("arcane_flow",
+            () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0x40E0D0));
+
     private ModEffects() {
     }
 

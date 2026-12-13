@@ -344,10 +344,26 @@ public final class WeaponRules {
             // 挂档会造成「学了个陷阱反而不能用弓」的倒退（与铁皮、鲜血代偿同一条口径）。
             case RANGER_EXTREME, DEADEYE_SHOT, GALE_VOLLEY -> WeaponProfile.RANGER_EXTREME;
             case RANGER_SWIFT -> WeaponProfile.RANGER_SWIFT;
-            case PRIEST_HEALING -> WeaponProfile.PRIEST_HEALING;
-            case PRIEST_DAMAGE -> WeaponProfile.PRIEST_DAMAGE;
-            // 魔法师：铭刻与定位魔符都属魔符档
-            case MAGICIAN_GLYPH_INSCRIPTION, MAGICIAN_GLYPH_LOCATE -> WeaponProfile.MAGICIAN_GLYPH;
+            // 牧师（P2-3 起补后端）：治愈流的根与两个终端（神圣干预 / 圣洗礼），
+            // 伤害流的根与两个终端（绝望领域 / 狂热献祭）。
+            // 终端必须与根挂同一档，否则「学了神圣干预的人武器门禁突然放开」——
+            // 与血魔流 B2 终端、游侠极限流终端完全同一个坑，是本 switch 里最容易漏的一处。
+            // 中间节点（圣恩 / 圣盾 / 光辉祝福 / 狂信之血 / 痛苦诅咒 / 亵渎烙印 / 异端审判 /
+            // 殉道决心 / 共鸣咏唱 / 法力虔诚）一律落到 default → NONE：
+            // 它们不改变持械姿态（始终是法术书 / 法杖），与铁皮、鲜血代偿同一条口径，
+            // 否则会出现「学了圣恩反而不能用法术书」这种倒退。
+            case PRIEST_HEALING, DIVINE_INTERVENTION, HOLY_BAPTISM -> WeaponProfile.PRIEST_HEALING;
+            case PRIEST_DAMAGE, DOMAIN_OF_DESPAIR, FANATIC_SACRIFICE -> WeaponProfile.PRIEST_DAMAGE;
+            // 魔法师 · 魔符档：铭刻（根）+ 定位魔符（魔符流后端入口）+ P2-3 的两个后端终端
+            // （奥术法阵 / 奇点坍缩）。中间节点（连锁铭文 / 过载铭文）返回 NONE。
+            case MAGICIAN_GLYPH_INSCRIPTION, MAGICIAN_GLYPH_LOCATE,
+                    ARCANE_MATRIX, SINGULARITY_COLLAPSE -> WeaponProfile.MAGICIAN_GLYPH;
+            // 魔法师 · 魔剑士档（P2-3）：元素涌流是并列根，剑刃风暴 / 咒剑裁决是改写攻击形态的终端。
+            // 中间节点（符文共鸣 / 符文疾风 / 符文过载）保持 NONE：不改变持械姿态就不额外限武器。
+            // 通用树（奥术流转 / 法力屏障 / 快速咏唱）同样是 default → NONE：
+            // 「奥术流转」是两条流派都能点的中立强化，挂档会造成「学了个屏障反而不能用剑」的倒退。
+            case MAGICIAN_ELEMENTAL_SURGE, ARCANE_SWORD_STORM, SPELLBLADE_JUDGMENT ->
+                    WeaponProfile.MAGICIAN_SPELLBLADE;
             default -> WeaponProfile.NONE;
         };
     }

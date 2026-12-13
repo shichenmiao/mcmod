@@ -323,8 +323,14 @@ public enum SkillNode {
      *
      * <p><b>坐标 (0,1)</b>：与剑士「盾卫流派」同一格，是技能树默认选中行——
      * 玩家打开魔法师树第一眼就落在根节点上。</p>
+     *
+     * <p><b>P2-3 起进入互斥组 {@code magician_root}</b>：与「元素涌流」并列根二选一
+     * （纯魔符 vs 魔剑士，是两套互斥的施法姿态）。互斥组名与 requiredId 无关——
+     * 它仍是根节点（{@code requiredId == null}），只是「还没学另一个根」才有资格点它。
+     * 与剑士 {@code swordsman_root}（盾卫 vs 剑意）是同一套写法。</p>
      */
-    MAGICIAN_GLYPH_INSCRIPTION("magician_glyph_inscription", BloodOath.MAGICIAN, 1, null, null, 0, 1),
+    MAGICIAN_GLYPH_INSCRIPTION("magician_glyph_inscription", BloodOath.MAGICIAN, 1, null,
+            "magician_root", 0, 1),
 
     /**
      * 魔法师 · 定位魔符（{@code glyph.IsekaiGlyph#LOCATE} 的解锁节点）。
@@ -676,7 +682,208 @@ public enum SkillNode {
     TRAP_MASTER("trap_master", BloodOath.RANGER, 1, "quiver_conservation", null, 1, 7),
 
     /** 游侠通用树 · 自然线终端：野兽契约。前置陷阱大师，坐标 (2,7) 与陷阱大师同排。 */
-    BEAST_PACT("beast_pact", BloodOath.RANGER, 1, "trap_master", null, 2, 7);
+    BEAST_PACT("beast_pact", BloodOath.RANGER, 1, "trap_master", null, 2, 7),
+
+    // ==================================================================
+    // P2-3 牧师 / 魔法师共享基础层：27 个新节点（一律追加在末尾，既有节点顺序与 id 一个字都不动）
+    //
+    // 两块树各三片区，互不重叠：
+    //   牧师 · 光牧后端   row 0-1：治愈流派(0,0) → 圣恩(1,0) → 圣盾(2,0) → 神圣干预(3,0)
+    //                                        └ 光辉祝福(2,1) → 圣洗礼(3,1)
+    //   牧师 · 暗牧后端   row 2-3：伤害流派(0,2) → 狂信之血(1,2) → 痛苦诅咒(2,2) → 亵渎烙印(3,2)
+    //                                                        → 绝望领域(4,2)
+    //                                          └ 异端审判(2,3) → 狂热献祭(3,3)
+    //   牧师 · 通用树     row 4-6：法力虔诚(0,5) ─ 殉道决心(1,4) / 共鸣咏唱(1,6) 二选一
+    //
+    //   法师 · 魔符后端   row 0-2：定位魔符(1,1) → 连锁铭文(2,0) → 奥术法阵(3,0)
+    //                                        └ 过载铭文(2,2) → 奇点坍缩(3,2)
+    //   法师 · 魔剑士流   row 3-4：元素涌流(0,3) → 符文共鸣(1,3) → 符文疾风(2,3) → 剑刃风暴(3,3)
+    //                                                    └ 符文过载(2,4) → 咒剑裁决(3,4)
+    //   法师 · 通用树     row 4-6：奥术流转(0,5) ─ 法力屏障(1,4) / 快速咏唱(1,6) 二选一
+    //
+    // ⚠ 根数（{@link SkillTreeRules#MAX_ROOTS_PER_JOB} = 3，超了自检直接报错）：
+    //   牧师：治愈流派(0,0) + 伤害流派(0,2) + 法力虔诚(0,5) = 3 个，正好等于上限；
+    //   法师：魔符铭刻(0,1) + 元素涌流(0,3) + 奥术流转(0,5) = 3 个，正好等于上限。
+    //   所以「圣恩 / 狂信之血 / 符文共鸣」这些都是后端节点、绝不能再当根——
+    //   与游侠通用树「只留箭袋节约一个根」是同一条纪律。
+    //
+    // ⚠ 互斥组一览（新增 5 个，全部只表达「二选一」）：
+    //   magician_root            魔符铭刻(根) / 元素涌流(并列根)  ← 魔法师的两套施法姿态
+    //   priest_healing_branch    圣盾 / 光辉祝福   二选一（光牧的两个后端方向）
+    //   priest_damage_branch     痛苦诅咒 / 异端审判 二选一（暗牧的两个后端方向）
+    //   priest_common_branch     殉道决心 / 共鸣咏唱 二选一（牧师通用树）
+    //   magician_glyph_branch    连锁铭文 / 过载铭文 二选一（魔符流的两个后端方向）
+    //   magician_spellblade_branch 符文疾风 / 符文过载 二选一（魔剑士的两个后端方向）
+    //   magician_common_branch   法力屏障 / 快速咏唱 二选一（法师通用树）
+    //   前置缺失造成的连锁锁定是有意联动，不是遗漏（与既有六棵树同一口径）。
+    //
+    // ⚠ 本波（Wave 1）只铺「树结构 + id + 坐标 + 门禁映射 + 槽位路由 + 状态标记」，
+    //   所有实际效果由 Wave 2 的 PriestHandler / MagicianHandler 落地；
+    //   因此下面的注释只描述设计意图与位置，不写死数值。
+    // ==================================================================
+
+    // -------------------- 牧师 · 光牧后端（5 节点，row 0-1）--------------------
+
+    /**
+     * 牧师 · 圣恩：光牧后端首格。
+     *
+     * <p>前置是治愈流派根 {@link #PRIEST_HEALING}，坐标 (1,0) 接在它正右方，
+     * 主链保持 row 0 一条直线，与光牧的两个后端分叉（2,0）/（2,1）分开。
+     * 它是「治疗量再往上走」的第一台阶，本身不改变持械姿态。</p>
+     */
+    SACRED_GRACE("sacred_grace", BloodOath.PRIEST, 1, "priest_healing", null, 1, 0),
+
+    /** 牧师光牧 A 线：圣盾（互斥组 {@code priest_healing_branch}，与「光辉祝福」二选一）。坐标 (2,0)。 */
+    HOLY_AEGIS("holy_aegis", BloodOath.PRIEST, 1, "sacred_grace", "priest_healing_branch", 2, 0),
+
+    /**
+     * 牧师光牧 A 线终端：神圣干预（主动，V 键）。
+     *
+     * <p>坐标 (3,0)：圣盾正右方，与 B 线终端「圣洗礼」(3,1) 同列上下并列；
+     * 两者因互斥分支不会并存（界面仍各画一条线，符合既有排版）。</p>
+     *
+     * <p>挂 {@code WeaponProfile.PRIEST_HEALING} 门禁：终端也要挂档，否则
+     * 「学了神圣干预之后武器门禁突然放开」——与血魔流 B2 终端同一个坑。</p>
+     */
+    DIVINE_INTERVENTION("divine_intervention", BloodOath.PRIEST, 1, "holy_aegis", null, 3, 0),
+
+    /** 牧师光牧 B 线：光辉祝福（互斥组 {@code priest_healing_branch}，与「圣盾」二选一）。坐标 (2,1)。 */
+    RADIANT_BLESSING("radiant_blessing", BloodOath.PRIEST, 1, "sacred_grace", "priest_healing_branch", 2, 1),
+
+    /** 牧师光牧 B 线终端：圣洗礼（主动，V 键）。坐标 (3,1)，与 A 线终端 (3,0) 同列并列。 */
+    HOLY_BAPTISM("holy_baptism", BloodOath.PRIEST, 1, "radiant_blessing", null, 3, 1),
+
+    // -------------------- 牧师 · 暗牧后端（6 节点，row 2-3）--------------------
+
+    /**
+     * 牧师 · 狂信之血：暗牧后端首格。
+     *
+     * <p>前置是伤害流派根 {@link #PRIEST_DAMAGE}，坐标 (1,2) 接在它正右方。
+     * row 2-3 与光牧的 row 0-1 分开，两条流派的连线不会互相穿插——
+     * 与「承伤流占 row 0-2 / 血魔流占 row 3」是同一种排版纪律。</p>
+     */
+    ZEALOUS_BLOOD("zealous_blood", BloodOath.PRIEST, 1, "priest_damage", null, 1, 2),
+
+    /** 牧师暗牧 A 线：痛苦诅咒（互斥组 {@code priest_damage_branch}，与「异端审判」二选一）。坐标 (2,2)。 */
+    CURSE_OF_AGONY("curse_of_agony", BloodOath.PRIEST, 1, "zealous_blood", "priest_damage_branch", 2, 2),
+
+    /** 牧师暗牧 A 线中段：亵渎烙印。前置痛苦诅咒，坐标 (3,2) 与诅咒同排。 */
+    PROFANE_BRAND("profane_brand", BloodOath.PRIEST, 1, "curse_of_agony", null, 3, 2),
+
+    /**
+     * 牧师暗牧 A 线终端：绝望领域（主动，V 键）。
+     *
+     * <p>坐标 (4,2)：暗牧 A 线最右一格，需要先过「痛苦诅咒 → 亵渎烙印」两跳，
+     * 是这条线上投资最深的终端——所以它单独挂 {@code WeaponProfile.PRIEST_DAMAGE}
+     * 门禁（终端必须挂档，理由同 {@link #DIVINE_INTERVENTION}）。</p>
+     */
+    DOMAIN_OF_DESPAIR("domain_of_despair", BloodOath.PRIEST, 1, "profane_brand", null, 4, 2),
+
+    /** 牧师暗牧 B 线：异端审判（互斥组 {@code priest_damage_branch}，与「痛苦诅咒」二选一）。坐标 (2,3)。 */
+    HERETIC_INQUISITION("heretic_inquisition", BloodOath.PRIEST, 1,
+            "zealous_blood", "priest_damage_branch", 2, 3),
+
+    /** 牧师暗牧 B 线终端：狂热献祭（主动，V 键）。坐标 (3,3)，与 A 线 (3,2) 上方一格错开，不与主链重叠。 */
+    FANATIC_SACRIFICE("fanatic_sacrifice", BloodOath.PRIEST, 1, "heretic_inquisition", null, 3, 3),
+
+    // -------------------- 牧师 · 通用树（3 节点，row 4-6）--------------------
+
+    /**
+     * 牧师 · 法力虔诚：<b>通用树的并列根</b>（{@code exclusiveGroup == null}，不与任何节点互斥）。
+     *
+     * <p>坐标 (0,5)：与治愈流派 (0,0)、伤害流派 (0,2) 同一列，是牧师树的第三个独立起点。
+     * 通用树的定位是「两条流派都能点的中立强化」，所以不进任何互斥组。</p>
+     *
+     * <p><b>为什么只能有这一个通用根</b>：{@link SkillTreeRules#MAX_ROOTS_PER_JOB} 是 3，
+     * 前两个根已经被光牧 / 暗牧占用；再给「殉道决心」单开一个根就会变成 4 个根而被自检拒绝。</p>
+     */
+    MANA_DEVOTION("mana_devotion", BloodOath.PRIEST, 1, null, null, 0, 5),
+
+    /** 牧师通用树：殉道决心（互斥组 {@code priest_common_branch}，与「共鸣咏唱」二选一）。坐标 (1,4)。 */
+    MARTYR_RESOLVE("martyr_resolve", BloodOath.PRIEST, 1,
+            "mana_devotion", "priest_common_branch", 1, 4),
+
+    /** 牧师通用树：共鸣咏唱（互斥组 {@code priest_common_branch}，与「殉道决心」二选一）。坐标 (1,6)。 */
+    RESONANCE_CHANT("resonance_chant", BloodOath.PRIEST, 1,
+            "mana_devotion", "priest_common_branch", 1, 6),
+
+    // -------------------- 魔法师 · 秘法魔符后端（4 节点，row 0-2）--------------------
+
+    /**
+     * 魔法师 · 连锁铭文：魔符流后端 A 线。
+     *
+     * <p>前置是定位魔符 {@link #MAGICIAN_GLYPH_LOCATE}（不是根）——魔符流的结构是
+     * 「先会铭刻、再会定位、然后才谈连锁」，所以后端挂在定位魔符右侧。
+     * 坐标 (2,0) 从 (1,1) 往右上分叉，与 B 线 (2,2) 对称。</p>
+     */
+    CHAIN_GLYPH("chain_glyph", BloodOath.MAGICIAN, 1, "magician_glyph_locate", "magician_glyph_branch", 2, 0),
+
+    /**
+     * 魔法师魔符 A 线终端：奥术法阵（主动，V 键）。
+     *
+     * <p>坐标 (3,0)：连锁铭文正右方，与 B 线终端「奇点坍缩」(3,2) 同列并列。
+     * 挂 {@code WeaponProfile.MAGICIAN_GLYPH} 门禁（终端必须挂档）。</p>
+     */
+    ARCANE_MATRIX("arcane_matrix", BloodOath.MAGICIAN, 1, "chain_glyph", null, 3, 0),
+
+    /** 魔法师魔符 B 线：过载铭文（互斥组 {@code magician_glyph_branch}，与「连锁铭文」二选一）。坐标 (2,2)。 */
+    OVERLOAD_GLYPH("overload_glyph", BloodOath.MAGICIAN, 1,
+            "magician_glyph_locate", "magician_glyph_branch", 2, 2),
+
+    /** 魔法师魔符 B 线终端：奇点坍缩（主动，V 键）。坐标 (3,2)，与 A 线终端 (3,0) 同列并列。 */
+    SINGULARITY_COLLAPSE("singularity_collapse", BloodOath.MAGICIAN, 1, "overload_glyph", null, 3, 2),
+
+    // -------------------- 魔法师 · 魔纹剑士流派（6 节点，row 3-4）--------------------
+
+    /**
+     * 魔法师 · 元素涌流：<b>魔剑士流的并列根</b>（互斥组 {@code magician_root}，与「魔符铭刻」二选一）。
+     *
+     * <p>坐标 (0,3)：与魔符铭刻 (0,1) 同列不同行，是魔法师树的第二条独立起点。
+     * 选了它 → 魔符铭刻永久不可学 → 魔符流整条后端（连锁铭文 / 过载铭文 → 两个终端）
+     * 随之全部锁死。这是有意联动：纯魔符与魔剑士是两套互斥的施法姿态，不是遗漏。</p>
+     */
+    MAGICIAN_ELEMENTAL_SURGE("magician_elemental_surge", BloodOath.MAGICIAN, 1, null, "magician_root", 0, 3),
+
+    /** 魔法师魔剑士第二格：符文共鸣（前置元素涌流）。坐标 (1,3)，主链直线。 */
+    RUNE_RESONANCE("rune_resonance", BloodOath.MAGICIAN, 1, "magician_elemental_surge", null, 1, 3),
+
+    /** 魔法师魔剑士 A 线：符文疾风（互斥组 {@code magician_spellblade_branch}，与「符文过载」二选一）。坐标 (2,3)。 */
+    RUNE_FLURRY("rune_flurry", BloodOath.MAGICIAN, 1, "rune_resonance", "magician_spellblade_branch", 2, 3),
+
+    /**
+     * 魔法师魔剑士 A 线终端：剑刃风暴（主动，侧键4 + 左键）。
+     *
+     * <p>坐标 (3,3)：符文疾风正右方，与 B 线终端「咒剑裁决」(3,4) 上下并列；
+     * 两者因互斥分支不会并存。挂 {@code WeaponProfile.MAGICIAN_SPELLBLADE} 门禁
+     * ——魔剑士档要求「刃类 + 法术书」，终端必须与根同档。</p>
+     */
+    ARCANE_SWORD_STORM("arcane_sword_storm", BloodOath.MAGICIAN, 1, "rune_flurry", null, 3, 3),
+
+    /** 魔法师魔剑士 B 线：符文过载（互斥组 {@code magician_spellblade_branch}，与「符文疾风」二选一）。坐标 (2,4)。 */
+    RUNE_OVERLOAD("rune_overload", BloodOath.MAGICIAN, 1,
+            "rune_resonance", "magician_spellblade_branch", 2, 4),
+
+    /** 魔法师魔剑士 B 线终端：咒剑裁决（主动，侧键4 + 左键）。坐标 (3,4)，与 A 线终端 (3,3) 同列并列。 */
+    SPELLBLADE_JUDGMENT("spellblade_judgment", BloodOath.MAGICIAN, 1, "rune_overload", null, 3, 4),
+
+    // -------------------- 魔法师 · 通用树（3 节点，row 4-6）--------------------
+
+    /**
+     * 魔法师 · 奥术流转：<b>通用树的并列根</b>（{@code exclusiveGroup == null}，不与任何节点互斥）。
+     *
+     * <p>坐标 (0,5)：与魔符铭刻 (0,1)、元素涌流 (0,3) 同一列，是魔法师树的第三个独立起点。
+     * 通用树的定位是「两条流派都能点的中立强化」，所以不进任何互斥组。
+     * 根数到 3 为止（{@link SkillTreeRules#MAX_ROOTS_PER_JOB}），不要再给下层开根。</p>
+     */
+    ARCANE_FLOW("arcane_flow", BloodOath.MAGICIAN, 1, null, null, 0, 5),
+
+    /** 魔法师通用树：法力屏障（互斥组 {@code magician_common_branch}，与「快速咏唱」二选一）。坐标 (1,4)。 */
+    MANA_BARRIER("mana_barrier", BloodOath.MAGICIAN, 1,
+            "arcane_flow", "magician_common_branch", 1, 4),
+
+    /** 魔法师通用树：快速咏唱（互斥组 {@code magician_common_branch}，与「法力屏障」二选一）。坐标 (1,6)。 */
+    QUICK_CASTING("quick_casting", BloodOath.MAGICIAN, 1,
+            "arcane_flow", "magician_common_branch", 1, 6);
 
     private final String id;
     private final BloodOath job;

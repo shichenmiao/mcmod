@@ -128,7 +128,37 @@ public final class KeySlotRouter {
          * {@code RangerTrapPacket} 携带（陷阱轮盘选择），两者是不同的包，不要合并——
          * 陷阱种类是客户端偏好，槽位归属是规则，混在一起会让本类重新依赖客户端状态。</p>
          */
-        TRAP_DEPLOY
+        TRAP_DEPLOY,
+
+        // ---- P2-3 新增的 8 个牧师 / 魔法师动作（追加在末尾，既有名字/顺序不动）----
+
+        /**
+         * 神圣干预（牧师光牧流 A 线终端，V 键）。
+         *
+         * <p>与 {@link #HOLY_BAPTISM} 同属互斥组 {@code priest_healing_branch}，
+         * 理论上不会并存；但本表仍写显式优先级（与刺客连击流、剑士 / 游侠 V 键同一条纪律），
+         * 因为「互斥」是数据层约定，路由层不能把它当保证。</p>
+         */
+        DIVINE_INTERVENTION,
+        /** 圣洗礼（牧师光牧流 B 线终端，V 键）。 */
+        HOLY_BAPTISM,
+        /**
+         * 绝望领域（牧师暗牧流 A 线终端，V 键）。
+         *
+         * <p>与 {@link #FANATIC_SACRIFICE} 同属互斥组 {@code priest_damage_branch}，
+         * 同样仍写显式优先级。</p>
+         */
+        DOMAIN_OF_DESPAIR,
+        /** 狂热献祭（牧师暗牧流 B 线终端，V 键）。 */
+        FANATIC_SACRIFICE,
+        /** 奥术法阵（魔法师魔符流 A 线终端，V 键；与诅咒类同名动作不冲突，职业互斥）。 */
+        ARCANE_MATRIX,
+        /** 奇点坍缩（魔法师魔符流 B 线终端，V 键）。 */
+        SINGULARITY_COLLAPSE,
+        /** 剑刃风暴（魔法师魔剑士 A 线终端，侧键4 + 左键）。 */
+        ARCANE_SWORD_STORM,
+        /** 咒剑裁决（魔法师魔剑士 B 线终端，侧键4 + 左键）。 */
+        SPELLBLADE_JUDGMENT
     }
 
     private KeySlotRouter() {
@@ -191,6 +221,17 @@ public final class KeySlotRouter {
                     }
                     if (learned.contains(SkillNode.BLINK_STRIKE.id())) {
                         yield Action.BLINK_STRIKE;
+                    }
+                }
+                // 魔法师（P2-3）：侧键4 + 左键按「剑刃风暴 → 咒剑裁决」取第一个学过的。
+                // 两者同属互斥组 magician_spellblade_branch，理论上不会并存；与刺客段同一条纪律，
+                // 仍写显式优先级。放在刺客之后不影响它：两职业互斥，同一时间只会命中一个分支。
+                if (oath == BloodOath.MAGICIAN && has) {
+                    if (learned.contains(SkillNode.ARCANE_SWORD_STORM.id())) {
+                        yield Action.ARCANE_SWORD_STORM;
+                    }
+                    if (learned.contains(SkillNode.SPELLBLADE_JUDGMENT.id())) {
+                        yield Action.SPELLBLADE_JUDGMENT;
                     }
                 }
                 yield Action.NONE;
@@ -293,6 +334,56 @@ public final class KeySlotRouter {
                     }
                     if (learned.contains(SkillNode.GALE_VOLLEY.id())) {
                         yield Action.GALE_VOLLEY;
+                    }
+                    yield Action.NONE;
+                }
+                // 牧师 V（P2-3）：按「神圣干预 → 圣洗礼 → 绝望领域 → 狂热献祭」取第一个学过的。
+                // 治愈两条线（神圣干预 / 圣洗礼）与伤害两条线（绝望领域 / 狂热献祭）因
+                // priest_healing_branch / priest_damage_branch 互斥、且光牧与暗牧由 priest_school 互斥，
+                // 实际最多命中一个；但仍写显式优先级，不把「互斥」当成本表的保证
+                // （与剑士 / 游侠 V 段完全同一条纪律）。
+                // 四选全空 → NONE：牧师的 V 键在没学任何终端时不该被本模组吃掉。
+                if (oath == BloodOath.PRIEST) {
+                    if (!has) {
+                        yield Action.NONE;
+                    }
+                    if (learned.contains(SkillNode.DIVINE_INTERVENTION.id())) {
+                        yield Action.DIVINE_INTERVENTION;
+                    }
+                    if (learned.contains(SkillNode.HOLY_BAPTISM.id())) {
+                        yield Action.HOLY_BAPTISM;
+                    }
+                    if (learned.contains(SkillNode.DOMAIN_OF_DESPAIR.id())) {
+                        yield Action.DOMAIN_OF_DESPAIR;
+                    }
+                    if (learned.contains(SkillNode.FANATIC_SACRIFICE.id())) {
+                        yield Action.FANATIC_SACRIFICE;
+                    }
+                    yield Action.NONE;
+                }
+                // 魔法师 V（P2-3）：按「奥术法阵 → 奇点坍缩 → 剑刃风暴 → 咒剑裁决」取第一个学过的。
+                // 前两者属魔符流（互斥组 magician_glyph_branch），后两者属魔剑士流
+                // （互斥组 magician_spellblade_branch），两条流派又因 magician_root 互斥，
+                // 所以实际最多命中一个；本表仍写显式优先级。
+                // ⚠ 剑刃风暴 / 咒剑裁决的主通道是侧键4 + 左键（SLOT2），这里保留 V 键兜底：
+                //   剑刃风暴是范围技、咒剑裁决是终结技，两者「双手刃 + 法术书」的施法姿态下
+                //   再给一个键盘入口不会与魔符流冲突（职业互斥）。
+                // 四选全空 → NONE，与剑士 / 游侠 / 牧师 V 键同一口径。
+                if (oath == BloodOath.MAGICIAN) {
+                    if (!has) {
+                        yield Action.NONE;
+                    }
+                    if (learned.contains(SkillNode.ARCANE_MATRIX.id())) {
+                        yield Action.ARCANE_MATRIX;
+                    }
+                    if (learned.contains(SkillNode.SINGULARITY_COLLAPSE.id())) {
+                        yield Action.SINGULARITY_COLLAPSE;
+                    }
+                    if (learned.contains(SkillNode.ARCANE_SWORD_STORM.id())) {
+                        yield Action.ARCANE_SWORD_STORM;
+                    }
+                    if (learned.contains(SkillNode.SPELLBLADE_JUDGMENT.id())) {
+                        yield Action.SPELLBLADE_JUDGMENT;
                     }
                     yield Action.NONE;
                 }

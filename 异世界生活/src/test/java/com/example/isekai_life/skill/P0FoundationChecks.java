@@ -119,11 +119,17 @@ public final class P0FoundationChecks {
         check("游侠 3 根（极限 + 迅捷 + 箭袋整备）",
                 SkillTreeRules.rootsOf(BloodOath.RANGER).size() == 3,
                 "实际 " + SkillTreeRules.rootsOf(BloodOath.RANGER).size());
-        check("牧师 2 根（治愈 + 伤害）",
-                SkillTreeRules.rootsOf(BloodOath.PRIEST).size() == 2,
+        // P2-3 起牧师同样长到「3 根 = 2 互斥流派根 + 1 通用根」：
+        //   治愈流派（priest_healing）/ 伤害流派（priest_damage）由 priest_school 二选一，
+        //   法力虔诚（mana_devotion）是两条流派都能点的通用根（exclusiveGroup == null）。
+        check("牧师 3 根（治愈 + 伤害 + 法力虔诚）",
+                SkillTreeRules.rootsOf(BloodOath.PRIEST).size() == 3,
                 "实际 " + SkillTreeRules.rootsOf(BloodOath.PRIEST).size());
-        check("魔法师 1 根（魔符铭刻）",
-                SkillTreeRules.rootsOf(BloodOath.MAGICIAN).size() == 1,
+        // P2-3 起魔法师也长到 3 根：
+        //   魔符铭刻（magician_glyph_inscription）/ 元素涌流（magician_elemental_surge）由
+        //   magician_root 二选一，奥术流转（arcane_flow）是两条流派都能点的通用根。
+        check("魔法师 3 根（魔符铭刻 + 元素涌流 + 奥术流转）",
+                SkillTreeRules.rootsOf(BloodOath.MAGICIAN).size() == 3,
                 "实际 " + SkillTreeRules.rootsOf(BloodOath.MAGICIAN).size());
 
         // rootsOf 必须与「requiredId == null」的枚举扫描结果完全一致（不能是手抄清单）
@@ -566,6 +572,74 @@ public final class P0FoundationChecks {
         route("游侠 SLOT2_SIDE4_LEFT → NONE（不吃左键）", Slot.SLOT2_SIDE4_LEFT,
                 BloodOath.RANGER,
                 Set.of(SkillNode.BACKSTEP_SHOT.id(), SkillNode.TRAP_MASTER.id()), Action.NONE);
+
+        // ---- P2-3：牧师 4 个 V 键终端 ----
+        // 神圣干预 / 圣光洗礼属光牧互斥组 priest_healing_branch，绝望领域 / 狂热献祭属暗牧
+        // priest_damage_branch，两条流派又由 priest_school 互斥——正常流程最多命中一个。
+        // 但「互斥」是数据层约定，路由层不能把它当保证（与剑士 / 游侠 V 段同一条纪律），
+        // 所以每个终端单独钉一次，再钉一次全学过的优先级。
+        route("牧师光牧 A 线：SLOT5_V → 神圣干预", Slot.SLOT5_V, BloodOath.PRIEST,
+                Set.of(SkillNode.DIVINE_INTERVENTION.id()), Action.DIVINE_INTERVENTION);
+        route("牧师光牧 B 线：SLOT5_V → 圣光洗礼", Slot.SLOT5_V, BloodOath.PRIEST,
+                Set.of(SkillNode.HOLY_BAPTISM.id()), Action.HOLY_BAPTISM);
+        route("牧师暗牧 A 线：SLOT5_V → 绝望领域", Slot.SLOT5_V, BloodOath.PRIEST,
+                Set.of(SkillNode.DOMAIN_OF_DESPAIR.id()), Action.DOMAIN_OF_DESPAIR);
+        route("牧师暗牧 B 线：SLOT5_V → 狂热献祭", Slot.SLOT5_V, BloodOath.PRIEST,
+                Set.of(SkillNode.FANATIC_SACRIFICE.id()), Action.FANATIC_SACRIFICE);
+        route("牧师 SLOT5_V 优先级：神圣干预 > 圣光洗礼 > 绝望领域 > 狂热献祭",
+                Slot.SLOT5_V, BloodOath.PRIEST,
+                Set.of(SkillNode.DIVINE_INTERVENTION.id(), SkillNode.HOLY_BAPTISM.id(),
+                        SkillNode.DOMAIN_OF_DESPAIR.id(), SkillNode.FANATIC_SACRIFICE.id()),
+                Action.DIVINE_INTERVENTION);
+        route("牧师未学 V 键终端：SLOT5_V → NONE（不误吃 V 键）", Slot.SLOT5_V,
+                BloodOath.PRIEST, Set.of(SkillNode.MANA_DEVOTION.id()), Action.NONE);
+        // 牧师的侧键4 三种语义都没有归属：单按 / +左键 / +右键都必须放行，
+        // 否则会和其它模组（以及 Epic Fight 的冲刺攻击）抢键。
+        route("牧师 SLOT1_SIDE4 → NONE（单按无动作，放行）", Slot.SLOT1_SIDE4,
+                BloodOath.PRIEST, Set.of(SkillNode.SACRED_GRACE.id()), Action.NONE);
+        route("牧师 SLOT2_SIDE4_LEFT → NONE（不吃左键）", Slot.SLOT2_SIDE4_LEFT,
+                BloodOath.PRIEST, Set.of(SkillNode.SACRED_GRACE.id()), Action.NONE);
+        route("牧师 SLOT3_SIDE4_RIGHT → NONE（右键保持原版交互）", Slot.SLOT3_SIDE4_RIGHT,
+                BloodOath.PRIEST, Set.of(SkillNode.SACRED_GRACE.id()), Action.NONE);
+
+        // ---- P2-3：魔法师 4 个 V 键终端 + 2 个侧键4 组合 ----
+        // 奥术矩阵 / 奇点坍缩属魔符流（magician_glyph_branch 互斥），奥术剑暴 / 魔剑裁决属
+        // 魔剑士流（magician_spellblade_branch 互斥），两条流派又由 magician_root 互斥。
+        // 后两个动作的主通道是「侧键4 + 左键」，但路由表同时给了 V 键兜底，两条都要钉。
+        route("魔法师魔符 A 线：SLOT5_V → 奥术矩阵", Slot.SLOT5_V, BloodOath.MAGICIAN,
+                Set.of(SkillNode.ARCANE_MATRIX.id()), Action.ARCANE_MATRIX);
+        route("魔法师魔符 B 线：SLOT5_V → 奇点坍缩", Slot.SLOT5_V, BloodOath.MAGICIAN,
+                Set.of(SkillNode.SINGULARITY_COLLAPSE.id()), Action.SINGULARITY_COLLAPSE);
+        route("魔法师魔剑士 A 线：SLOT5_V → 奥术剑暴", Slot.SLOT5_V, BloodOath.MAGICIAN,
+                Set.of(SkillNode.ARCANE_SWORD_STORM.id()), Action.ARCANE_SWORD_STORM);
+        route("魔法师魔剑士 B 线：SLOT5_V → 魔剑裁决", Slot.SLOT5_V, BloodOath.MAGICIAN,
+                Set.of(SkillNode.SPELLBLADE_JUDGMENT.id()), Action.SPELLBLADE_JUDGMENT);
+        route("魔法师 SLOT5_V 优先级：奥术矩阵 > 奇点坍缩 > 奥术剑暴 > 魔剑裁决",
+                Slot.SLOT5_V, BloodOath.MAGICIAN,
+                Set.of(SkillNode.ARCANE_MATRIX.id(), SkillNode.SINGULARITY_COLLAPSE.id(),
+                        SkillNode.ARCANE_SWORD_STORM.id(), SkillNode.SPELLBLADE_JUDGMENT.id()),
+                Action.ARCANE_MATRIX);
+        route("魔法师未学 V 键终端：SLOT5_V → NONE（不误吃 V 键）", Slot.SLOT5_V,
+                BloodOath.MAGICIAN, Set.of(SkillNode.ARCANE_FLOW.id()), Action.NONE);
+        route("魔法师魔剑士 A 线：SLOT2 → 奥术剑暴", Slot.SLOT2_SIDE4_LEFT,
+                BloodOath.MAGICIAN, Set.of(SkillNode.ARCANE_SWORD_STORM.id()),
+                Action.ARCANE_SWORD_STORM);
+        route("魔法师魔剑士 B 线：SLOT2 → 魔剑裁决", Slot.SLOT2_SIDE4_LEFT,
+                BloodOath.MAGICIAN, Set.of(SkillNode.SPELLBLADE_JUDGMENT.id()),
+                Action.SPELLBLADE_JUDGMENT);
+        route("魔法师 SLOT2 优先级：奥术剑暴 > 魔剑裁决", Slot.SLOT2_SIDE4_LEFT,
+                BloodOath.MAGICIAN,
+                Set.of(SkillNode.ARCANE_SWORD_STORM.id(), SkillNode.SPELLBLADE_JUDGMENT.id()),
+                Action.ARCANE_SWORD_STORM);
+        route("魔法师只学魔符流：SLOT2 → NONE（放行 EF 冲刺攻击）", Slot.SLOT2_SIDE4_LEFT,
+                BloodOath.MAGICIAN, Set.of(SkillNode.ARCANE_MATRIX.id()), Action.NONE);
+        // 魔法师的单按侧键4 与侧键4+右键同样没有归属：必须放行，
+        // 否则会吃掉 Epic Fight 的冲刺攻击与右键的箱子 / 喂食 / 交易。
+        route("魔法师 SLOT1_SIDE4 → NONE（单按无动作，放行）", Slot.SLOT1_SIDE4,
+                BloodOath.MAGICIAN, Set.of(SkillNode.MAGICIAN_GLYPH_INSCRIPTION.id()), Action.NONE);
+        route("魔法师 SLOT3_SIDE4_RIGHT → NONE（右键保持原版交互）",
+                Slot.SLOT3_SIDE4_RIGHT, BloodOath.MAGICIAN,
+                Set.of(SkillNode.ARCANE_SWORD_STORM.id()), Action.NONE);
     }
 
     // ------------------------------------------------------------------
@@ -688,6 +762,44 @@ public final class P0FoundationChecks {
         map("BACKSTEP_SHOT → 不限（通用终端）", SkillNode.BACKSTEP_SHOT, WeaponProfile.NONE);
         map("TRAP_MASTER → 不限", SkillNode.TRAP_MASTER, WeaponProfile.NONE);
         map("BEAST_PACT → 不限", SkillNode.BEAST_PACT, WeaponProfile.NONE);
+
+        // ---- P2-3：牧师 / 魔法师的流派档位 ----
+        // 与「血魔流 B2 终端」「游侠极限流终端」完全同一个坑：终端必须与根同档，
+        // 只给根挂档会让「学了神圣干预 / 奥术法阵的人武器门禁突然放开」。
+        map("DIVINE_INTERVENTION → 治愈", SkillNode.DIVINE_INTERVENTION, WeaponProfile.PRIEST_HEALING);
+        map("HOLY_BAPTISM → 治愈", SkillNode.HOLY_BAPTISM, WeaponProfile.PRIEST_HEALING);
+        map("DOMAIN_OF_DESPAIR → 伤害", SkillNode.DOMAIN_OF_DESPAIR, WeaponProfile.PRIEST_DAMAGE);
+        map("FANATIC_SACRIFICE → 伤害", SkillNode.FANATIC_SACRIFICE, WeaponProfile.PRIEST_DAMAGE);
+        map("ARCANE_MATRIX → 魔符", SkillNode.ARCANE_MATRIX, WeaponProfile.MAGICIAN_GLYPH);
+        map("SINGULARITY_COLLAPSE → 魔符",
+                SkillNode.SINGULARITY_COLLAPSE, WeaponProfile.MAGICIAN_GLYPH);
+        map("MAGICIAN_ELEMENTAL_SURGE → 魔剑士",
+                SkillNode.MAGICIAN_ELEMENTAL_SURGE, WeaponProfile.MAGICIAN_SPELLBLADE);
+        map("ARCANE_SWORD_STORM → 魔剑士",
+                SkillNode.ARCANE_SWORD_STORM, WeaponProfile.MAGICIAN_SPELLBLADE);
+        map("SPELLBLADE_JUDGMENT → 魔剑士",
+                SkillNode.SPELLBLADE_JUDGMENT, WeaponProfile.MAGICIAN_SPELLBLADE);
+        // 中间节点与通用树一律不额外限武器：它们不改变持械姿态（始终是法术书 / 法杖，
+        // 或魔剑士的「主手刃 + 副手法术书」），挂档会造成「学了圣恩反而不能用法术书」的倒退
+        // ——与铁皮、鲜血代偿、游侠通用树同一条口径。
+        map("SACRED_GRACE → 不限", SkillNode.SACRED_GRACE, WeaponProfile.NONE);
+        map("HOLY_AEGIS → 不限", SkillNode.HOLY_AEGIS, WeaponProfile.NONE);
+        map("RADIANT_BLESSING → 不限", SkillNode.RADIANT_BLESSING, WeaponProfile.NONE);
+        map("ZEALOUS_BLOOD → 不限", SkillNode.ZEALOUS_BLOOD, WeaponProfile.NONE);
+        map("CURSE_OF_AGONY → 不限", SkillNode.CURSE_OF_AGONY, WeaponProfile.NONE);
+        map("PROFANE_BRAND → 不限", SkillNode.PROFANE_BRAND, WeaponProfile.NONE);
+        map("HERETIC_INQUISITION → 不限", SkillNode.HERETIC_INQUISITION, WeaponProfile.NONE);
+        map("MANA_DEVOTION → 不限（通用根）", SkillNode.MANA_DEVOTION, WeaponProfile.NONE);
+        map("MARTYR_RESOLVE → 不限", SkillNode.MARTYR_RESOLVE, WeaponProfile.NONE);
+        map("RESONANCE_CHANT → 不限", SkillNode.RESONANCE_CHANT, WeaponProfile.NONE);
+        map("CHAIN_GLYPH → 不限", SkillNode.CHAIN_GLYPH, WeaponProfile.NONE);
+        map("OVERLOAD_GLYPH → 不限", SkillNode.OVERLOAD_GLYPH, WeaponProfile.NONE);
+        map("RUNE_RESONANCE → 不限", SkillNode.RUNE_RESONANCE, WeaponProfile.NONE);
+        map("RUNE_FLURRY → 不限", SkillNode.RUNE_FLURRY, WeaponProfile.NONE);
+        map("RUNE_OVERLOAD → 不限", SkillNode.RUNE_OVERLOAD, WeaponProfile.NONE);
+        map("ARCANE_FLOW → 不限（通用根）", SkillNode.ARCANE_FLOW, WeaponProfile.NONE);
+        map("MANA_BARRIER → 不限", SkillNode.MANA_BARRIER, WeaponProfile.NONE);
+        map("QUICK_CASTING → 不限", SkillNode.QUICK_CASTING, WeaponProfile.NONE);
 
         map("null 节点 → 不限", null, WeaponProfile.NONE);
 
