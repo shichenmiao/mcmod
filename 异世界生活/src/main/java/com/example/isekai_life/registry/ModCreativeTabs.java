@@ -32,6 +32,11 @@ public final class ModCreativeTabs {
                         // 让玩家在创造栏里就能看出这东西喝下去是什么样（没有炼药人，tooltip 不会多出那两行）。
                         output.accept(ModItems.BREWING_CAULDRON.get());
                         output.accept(ModItems.POTION_LADLE.get());
+                        // P3-1：灵魂契约（游侠兽栏入口物品）。
+                        output.accept(ModItems.SOUL_PACT_CONTRACT.get());
+                        // P3-2：职业秘典。示例给一本「万能秘典」（未写 isekai:codex_id 时的默认值），
+                        // 创造栏里拿到的任何一本都应当即能用——与 /give 的口径一致。
+                        output.accept(ModItems.MASTERY_CODEX.get());
                         output.accept(com.example.isekai_life.brewing.ItemBrewedPotion.create(
                                 java.util.List.of(new MobEffectInstance(MobEffects.NIGHT_VISION, 3600, 0)), null));
                         // 喷溅/滞留的示例：同一条夜视配方，只是容器不同——

@@ -31,9 +31,12 @@ public final class NetworkHandler {
      * <p>历史：16 = 锻造师淬火印记请求包；17 = P1 共享基础层
      * （刺客连击流状态下发 + 通用施放意图包 CastSkillPacket）；
      * 18 = P2-1 剑士共享基础层（剑士状态下发 SyncSwordsmanPacket）；
-     * <b>19 = P2-2 游侠共享基础层</b>（陷阱意图 RangerTrapPacket + 游侠状态下发 SyncRangerPacket）。</p>
+     * 19 = P2-2 游侠共享基础层（陷阱意图 RangerTrapPacket + 游侠状态下发 SyncRangerPacket）；
+     * <b>20 = P3 兽栏 / Boss 进度</b>（兽栏状态下发 SyncBeastStablePacket + 兽栏动作意图
+     * RequestBeastActionPacket + Boss 过场拉镜 BossCutsceneTransitionPacket；
+     * 同一版本里 SyncSkillTreePacket 也追加了 {@code unlockedBossMarks} 字段）。</p>
      */
-    private static final String PROTOCOL = "19";
+    private static final String PROTOCOL = "20";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))
@@ -201,6 +204,31 @@ public final class NetworkHandler {
                 SyncRangerPacket::encode,
                 SyncRangerPacket::decode,
                 SyncRangerPacket::handle);
+
+        // ---- P3 兽栏 / Boss 进度（v20 新增，PROTOCOL 已同步改成 "20"）----
+
+        // 兽栏整份状态下发（S2C）：出战槽位 / 容量 / 每只契约兽的等级、经验、技能、休眠。
+        // 只发本人；包体 < 1KB，整份推而不是增量（理由见 SyncBeastStablePacket 类注释）。
+        register(SyncBeastStablePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                SyncBeastStablePacket::encode,
+                SyncBeastStablePacket::decode,
+                SyncBeastStablePacket::handle);
+
+        // 兽栏动作意图（C2S）：出战 / 收起 / 放生 / 学技能 / 请求同步，五动作一个包。
+        // 与 CastSkillPacket / RangerTrapPacket 同一套解耦思路：服务端处理函数由 Wave 2 的
+        // BeastStableHandler 在静态块里注册到 RequestBeastActionPacket.HANDLER，
+        // 所以本文件与包本身都不引用 handler。
+        register(RequestBeastActionPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                RequestBeastActionPacket::encode,
+                RequestBeastActionPacket::decode,
+                RequestBeastActionPacket::handle);
+
+        // Boss 过场结束（S2C）：终点的绝对坐标 / 朝向 / 已钳制的时长，客户端做平滑拉镜。
+        // 「过场结束了吗」只有服务端知道（它驱动 Boss AI 与阶段计时），客户端不能自己猜。
+        register(BossCutsceneTransitionPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                BossCutsceneTransitionPacket::encode,
+                BossCutsceneTransitionPacket::decode,
+                BossCutsceneTransitionPacket::handle);
     }
 
     private static <T> void register(Class<T> type, int id, NetworkDirection direction,

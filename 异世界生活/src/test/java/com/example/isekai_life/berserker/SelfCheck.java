@@ -73,6 +73,12 @@ public final class SelfCheck {
         // 两个类都在 skill 包，与 AssassinComboChecks / SwordsmanP2Checks 同理写全限定名。
         failures += com.example.isekai_life.skill.PriestP2Checks.run();
         failures += com.example.isekai_life.skill.MagicianP2Checks.run();
+        // P3-1 兽栏 / Boss 灵魂：容量、等级曲线、技能表、Boss 缩放与封顶（纯数学，零 MC）。
+        failures += com.example.isekai_life.skill.BeastRulesChecks.run();
+        // P3-2 Boss 进度：16 条终极映射、印记授予与门禁开关、秘典顶替口径。
+        failures += com.example.isekai_life.skill.BossProgressionChecks.run();
+        // P3-2 Boss 过场拉镜：时长钳制、角度最短弧、缓出插值的边界。
+        failures += com.example.isekai_life.skill.CameraTransitionChecks.run();
         System.exit(failures == 0 ? 0 : 1);
     }
 }

@@ -40,6 +40,35 @@ public class IsekaiLife {
         com.example.isekai_life.profession.ProfessionModGate.install(
                 net.minecraftforge.fml.ModList.get()::isLoaded);
 
+        // P3-2：「Boss 进度门禁是否生效」的注入点。与 ProfessionModGate 同一套写法——
+        // 判定逻辑（含 16 条终极映射）必须保持零 MC 依赖才能在裸 JVM 自检里跑，
+        // ModList / Config 只能从这里灌进去。
+        //
+        // 两档生效条件：配置显式打开，或 bossModIds 里任一模组在装。
+        // ⚠ 默认两边都关：单装本模组时终极技能照常按技能树规则可学（见 Config#boss_progression 注释）。
+        com.example.isekai_life.skill.BossProgressionGate.install(
+                net.minecraftforge.fml.ModList.get()::isLoaded,
+                () -> Config.SPEC.isLoaded() && Config.ENABLE_BOSS_SKILL_GATE.get(),
+                () -> Config.SPEC.isLoaded()
+                        ? (java.util.List<String>) Config.BOSS_MOD_IDS.get()
+                        : java.util.List.of());
+
+        // 整合包自定义 Boss → 印记映射（格式 "entityId=bossTag[,bossTag]"）。
+        // 原版四个 Boss 的兜底映射写在 BossProgressionHandler 里，这里只负责追加。
+        com.example.isekai_life.skill.BossProgressionHandler.setEntityTagMapSupplier(
+                () -> Config.SPEC.isLoaded()
+                        ? (java.util.List<String>) Config.BOSS_ENTITY_TO_TAG_MAP.get()
+                        : java.util.List.of());
+
+        // P3-1：Boss 灵魂的属性缩放与封顶。supplier 形式让裸 JVM 自检不碰 Config（那时 SPEC 未加载），
+        // 同时让 /reload 之后下一次重算立刻用上新值，不必重启。
+        com.example.isekai_life.skill.BeastStableHandler.BOSS_SCALE =
+                () -> Config.SPEC.isLoaded() ? Config.BOSS_SOUL_STAT_SCALE.get() : 0.35D;
+        com.example.isekai_life.skill.BeastStableHandler.BOSS_HEALTH_CAP =
+                () -> Config.SPEC.isLoaded() ? Config.BOSS_SOUL_MAX_HEALTH_CAP.get() : 120.0D;
+        com.example.isekai_life.skill.BeastStableHandler.BOSS_ATTACK_CAP =
+                () -> Config.SPEC.isLoaded() ? Config.BOSS_SOUL_MAX_ATTACK_CAP.get() : 18.0D;
+
         // 注意：asset_gen 会在构造器里自动插一行 ModItems.register(...)，与下面这行重复。
         // DeferredRegister 被注册两次会让同一个注册事件监听器挂两遍，启动时直接崩（物品重复注册）。
         // 这里只保留一处。

@@ -41,7 +41,25 @@ public final class SkillTreeHandler {
         Set<String> learned = SkillTreeData.learned(player);
         int points = SkillTreeData.points(player);
 
-        SkillTreeRules.Check check = SkillTreeRules.canLearn(node, oath, learned, points);
+        // P3-2：先把玩家手里的 Boss 印记喂给规则层。门禁没生效时这份集合被完全忽略
+        // （SkillUnlockRequirement.isUnlocked 的第一句就是「门禁关 → 放行」）。
+        Set<String> marks = BossProgressionHandler.getUnlockedMarks(player);
+        SkillTreeRules.Check check = SkillTreeRules.canLearn(node, oath, learned, points, marks);
+
+        // 缺印记 → 先试着用「职业秘典」顶一次：背包里有对应职业秘典（或万能秘典）就消耗一本、
+        // 写入印记，然后<b>重读印记重判</b>，而不是直接把结果改成「通过」。
+        //
+        // 为什么要重判：tryConsumeCodexForNode 的放行条件与 canLearn 的门禁条件必须始终是同一份
+        // 判定（都走 SkillUnlockRequirement）。在这里「假定通过」等于手写第二份口径，
+        // 将来谁改了映射表就会分叉成「书被吃了但技能还是学不了」。
+        if (check.failure() == SkillTreeRules.Failure.BOSS_GATE_LOCKED
+                && BossProgressionHandler.tryConsumeCodexForNode(player, node)) {
+            marks = BossProgressionHandler.getUnlockedMarks(player);
+            check = SkillTreeRules.canLearn(node, oath, learned, points, marks);
+            LOGGER.info("[skill] player={} 用职业秘典顶替 Boss 印记 node={}",
+                    player.getGameProfile().getName(), node == null ? "<null>" : node.id());
+        }
+
         if (!check.ok()) {
             player.displayClientMessage(failureMessage(check, node, points), true);
             return;
@@ -62,9 +80,12 @@ public final class SkillTreeHandler {
 
     /** 把技能树状态推给本人。登录、重生、学习、命令调点数后都要调。 */
     public static void sync(ServerPlayer player) {
+        // 印记与节点同包下发：界面上「封印中」这个显示态需要两者在同一帧对齐，
+        // 拆包会出现「先到新印记、后到旧节点」的中间帧，闪一次错误的封印态。
         NetworkHandler.sendToPlayer(player, new SyncSkillTreePacket(
                 new ArrayList<>(SkillTreeData.learned(player)),
-                SkillTreeData.points(player)));
+                SkillTreeData.points(player),
+                new ArrayList<>(BossProgressionHandler.getUnlockedMarks(player))));
     }
 
     /**
@@ -150,6 +171,8 @@ public final class SkillTreeHandler {
                     node.displayName(), other == null ? Component.empty() : other.displayName());
             case NOT_ENOUGH_POINTS -> Component.translatable("isekai.message.skill_points",
                     node == null ? 0 : node.cost(), points);
+            case BOSS_GATE_LOCKED -> Component.translatable("isekai.message.skill_boss_locked",
+                    node == null ? Component.empty() : node.displayName());
             default -> Component.translatable("isekai.message.unknown_action");
         };
     }

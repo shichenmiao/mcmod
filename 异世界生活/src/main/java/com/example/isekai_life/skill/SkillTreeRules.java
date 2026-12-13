@@ -38,15 +38,26 @@ public final class SkillTreeRules {
         /** 同组的另一个分支已经学过。 */
         EXCLUSIVE_CONFLICT,
         /** 点数不够。 */
-        NOT_ENOUGH_POINTS
+        NOT_ENOUGH_POINTS,
+        /**
+         * 终极技能缺 Boss 印记 / 职业秘典（P3-2 门禁）。
+         *
+         * <p>只在 {@code BossProgressionGate} 生效（配置打开或检测到 Boss 模组）时出现；
+         * 裸存档里永远不会看到它——否则单装本模组会把 16 个终极技能全锁死，那是 bug 不是难度。</p>
+         */
+        BOSS_GATE_LOCKED
     }
 
     /**
-     * 界面状态：把 6 种失败原因归并成 4 类视觉。
+     * 界面状态：把 7 种失败原因归并成 5 类视觉。
      *
      * <p><b>互斥与「缺前置」在界面上完全同态</b>：两者都落到 {@link #LOCKED}，用同一种灰框、
      * 同一句「未解锁」，不再用红框 + 「已选另一分支」单独区分。原因写在详情区的说明行里，
      * 不靠颜色区分——玩家在混战里分不清红框和暗红框的区别。</p>
+     *
+     * <p>{@link #SEALED} 与 {@link #LOCKED} 分开：缺前置是「去点前面的节点」，缺 Boss 印记是
+     * 「去打 Boss 或找秘典」——两件事的下一步动作完全不同，混成一个显示态会让玩家在树里找一圈
+     * 也没发现真正缺的是副本进度。</p>
      */
     public enum DisplayState {
         /** 已学。 */
@@ -56,7 +67,9 @@ public final class SkillTreeRules {
         /** 未解锁：缺前置 / 互斥冲突 / 职业未开放，三者同态。 */
         LOCKED,
         /** 点数不足。 */
-        NO_POINTS
+        NO_POINTS,
+        /** 封印中：终极技能缺 Boss 印记 / 秘典（门禁生效时才会出现）。 */
+        SEALED
     }
 
     /**
@@ -97,6 +110,8 @@ public final class SkillTreeRules {
         return switch (check.failure()) {
             case NONE -> DisplayState.LEARNABLE;
             case NOT_ENOUGH_POINTS -> DisplayState.NO_POINTS;
+            // Boss 门禁独立一档：下一步动作与「缺前置」不同（打 Boss / 找秘典）
+            case BOSS_GATE_LOCKED -> DisplayState.SEALED;
             // 互斥与「缺前置」同态：都画成未解锁
             case MISSING_PREREQUISITE, EXCLUSIVE_CONFLICT, WRONG_JOB -> DisplayState.LOCKED;
             case ALREADY_LEARNED -> DisplayState.LEARNED;
@@ -107,7 +122,12 @@ public final class SkillTreeRules {
     }
 
     /**
-     * 判定一个节点现在能不能学。
+     * 判定一个节点现在能不能学（旧口径：不带 Boss 印记）。
+     *
+     * <p>直接委托 5 参版本并传 {@code null}（视为「一个印记都没有」）。门禁关闭时
+     * {@code SkillUnlockRequirement.isUnlocked} 恒为 {@code true}，所以既有调用点与
+     * 全部 selfCheck 的行为一字不变；只有整合包把门禁打开时，这里才会对终极节点报
+     * {@link Failure#BOSS_GATE_LOCKED}——那时维护者本来就必须改用 5 参入口。</p>
      *
      * @param node    要学的节点
      * @param oath    玩家当前血誓
@@ -115,6 +135,22 @@ public final class SkillTreeRules {
      * @param points  当前技能点
      */
     public static Check canLearn(SkillNode node, BloodOath oath, Set<String> learned, int points) {
+        return canLearn(node, oath, learned, points, null);
+    }
+
+    /**
+     * 判定一个节点现在能不能学（P3-2：带 Boss 印记 / 秘典门禁）。
+     *
+     * <p>判定顺序：职业 → 已学 → 前置 → 互斥 → <b>Boss 门禁</b> → 点数。</p>
+     *
+     * <p>门禁放在点数<b>之前</b>：缺印记是「去打 Boss / 找秘典」这类根本障碍，缺点数只是等升级。
+     * 两者同时不满足时报前者，玩家才知道下一步该做什么（与类注释里「先报最根本的那条」一致）。</p>
+     *
+     * @param unlockedBossMarks 玩家已持有的印记 / 秘典 id；{@code null} 视为空集合。
+     *                          门禁没生效时这个参数被完全忽略。
+     */
+    public static Check canLearn(SkillNode node, BloodOath oath, Set<String> learned, int points,
+                                 Set<String> unlockedBossMarks) {
         if (node == null) {
             return Check.fail(Failure.WRONG_JOB);
         }
@@ -139,6 +175,12 @@ public final class SkillTreeRules {
         SkillNode conflict = exclusiveConflict(node, learned);
         if (conflict != null) {
             return Check.fail(Failure.EXCLUSIVE_CONFLICT, conflict);
+        }
+        // Boss 进度门禁（P3-2）：只在 BossProgressionGate 生效时才会拦；裸存档恒放行。
+        // 判定逻辑（哪 16 个节点、各要哪枚印记）全部在 SkillUnlockRequirement 里，
+        // 这里不复制条件——那份表是 BossProgressionChecks 逐条钉住的唯一来源。
+        if (!SkillUnlockRequirement.isUnlocked(node, unlockedBossMarks)) {
+            return Check.fail(Failure.BOSS_GATE_LOCKED);
         }
         if (points < node.cost()) {
             return Check.fail(Failure.NOT_ENOUGH_POINTS);

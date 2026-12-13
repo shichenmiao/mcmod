@@ -593,6 +593,18 @@ public final class RangerBeastHandler {
             return;
         }
         LivingEntity beast = boundBeast(owner);
+        if (beast == null) {
+            // P3-1 联动回落：一期的「灵兽契约」绑定可能为空或已休眠，而二期兽栏里还有一只
+            // 正在出战的契约兽。不收这条回落的话，玩家把宠物收进兽栏之后狩猎陷阱的扑咬会
+            // 静默失效——二期功能上线反而让一期技能变弱，且从现象上完全看不出原因。
+            //
+            // 只在「存活 + LivingEntity」时采用：getActiveBeast 可能返回已移除 / 未加载的实体，
+            // 拿它去 teleportTo / hurt 会立刻炸。
+            Entity active = BeastStableHandler.getActiveBeast(owner);
+            if (active instanceof LivingEntity living && living.isAlive()) {
+                beast = living;
+            }
+        }
         if (beast == null || beast.level() != target.level()) {
             return;
         }

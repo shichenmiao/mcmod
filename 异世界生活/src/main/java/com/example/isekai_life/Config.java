@@ -2,6 +2,8 @@ package com.example.isekai_life;
 
 import net.minecraftforge.common.ForgeConfigSpec;
 
+import java.util.List;
+
 /**
  * 全部可调数值集中在这里，改配置 + {@code /reload} 即可生效，不用重新编译。
  *
@@ -25,6 +27,16 @@ public final class Config {
     // ---- Boss ----
     public static final ForgeConfigSpec.BooleanValue BOSS_DROPS_SKILL_SCROLL;
     public static final ForgeConfigSpec.DoubleValue BOSS_PERCENT_DAMAGE_MAX_ATTACK_MULT;
+
+    // ---- 兽栏 · Boss 灵魂（P3-1）----
+    public static final ForgeConfigSpec.DoubleValue BOSS_SOUL_STAT_SCALE;
+    public static final ForgeConfigSpec.DoubleValue BOSS_SOUL_MAX_HEALTH_CAP;
+    public static final ForgeConfigSpec.DoubleValue BOSS_SOUL_MAX_ATTACK_CAP;
+
+    // ---- Boss 进度门禁（P3-2）----
+    public static final ForgeConfigSpec.BooleanValue ENABLE_BOSS_SKILL_GATE;
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> BOSS_MOD_IDS;
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> BOSS_ENTITY_TO_TAG_MAP;
 
     // ---- 全局倍率（技能伤害 / 冷却）----
     public static final ForgeConfigSpec.DoubleValue GLOBAL_SKILL_DAMAGE_MULTIPLIER;
@@ -112,6 +124,58 @@ public final class Config {
                 .defineInRange("percentDamageMaxAttackMult",
                         com.example.isekai_life.skill.BossDamageRules.DEFAULT_BOSS_PERCENT_MAX_ATTACK_MULT,
                         1.0D, 50.0D);
+        builder.pop();
+
+        // ------------------------------------------------------------------
+        // 兽栏 · Boss 灵魂（P3-1）
+        // ------------------------------------------------------------------
+        builder.comment(
+                "游侠兽栏 · Boss 灵魂：",
+                "Boss 灵魂收进兽栏后，血量与攻击按这里的比例压缩并各自封顶。",
+                "",
+                "为什么不能原样保留：一条末影龙 200 血、凋灵 300 血，原样收进兽栏等于养一只会走路的",
+                "Boss；压得太狠又让「收 Boss」这件事失去意义。默认 0.35 是「明显强于普通契约兽、",
+                "但打不过原版 Boss」的折中。",
+                "",
+                "⚠ 三项由 IsekaiLife 构造器接到 BeastStableHandler 的三个 supplier 上；裸 JVM 自检时",
+                "supplier 保持类内硬编码默认值（0.35 / 120 / 18），不依赖本配置是否已加载。").push("beast_stable");
+        BOSS_SOUL_STAT_SCALE = builder
+                .comment("Boss 灵魂血量与攻击的缩放比例。范围 0.05-2.0。")
+                .defineInRange("bossSoulStatScale", 0.35D, 0.05D, 2.0D);
+        BOSS_SOUL_MAX_HEALTH_CAP = builder
+                .comment("Boss 灵魂缩放后的生命上限（点）。范围 20-1000。")
+                .defineInRange("bossSoulMaxHealthCap", 120.0D, 20.0D, 1000.0D);
+        BOSS_SOUL_MAX_ATTACK_CAP = builder
+                .comment("Boss 灵魂缩放后的攻击力上限（点）。范围 4-200。")
+                .defineInRange("bossSoulMaxAttackCap", 18.0D, 4.0D, 200.0D);
+        builder.pop();
+
+        // ------------------------------------------------------------------
+        // Boss 进度门禁（P3-2）
+        // ------------------------------------------------------------------
+        builder.comment(
+                "Boss 进度门禁：",
+                "16 个终极技能默认只按技能树规则（前置 / 互斥 / 点数）判定。只有整合包里真的带",
+                "Boss 流程时，它们才额外要求对应的 Boss 印记或职业秘典（映射表见 SkillUnlockRequirement）。",
+                "",
+                "为什么默认关闭：单装 isekai_life 的裸存档里没有任何模组会发 boss_crimson_lord 这类",
+                "印记，门禁一开就等于把 16 个终极技能全部锁死——那是 bug，不是难度。",
+                "整合包场景由 enableBossSkillGate 显式打开，或靠 bossModIds 自动探测。",
+                "",
+                "⚠ 两个列表的格式见 BossProgressionHandler#setEntityTagMapSupplier 的注释。").push("boss_progression");
+        ENABLE_BOSS_SKILL_GATE = builder
+                .comment("是否强制开启终极技能的 Boss 门禁。默认 false。",
+                        "开启后：缺印记 / 秘典的终极技能在技能树里显示为「封印中」。")
+                .define("enableBossSkillGate", false);
+        BOSS_MOD_IDS = builder
+                .comment("「装了这些模组就自动开门禁」的模组 id 列表。默认空。",
+                        "命中任一即视为整合包场景，不必再手动打开 enableBossSkillGate。")
+                .defineListAllowEmpty("bossModIds", List.<String>of(), o -> o instanceof String);
+        BOSS_ENTITY_TO_TAG_MAP = builder
+                .comment("追加的 Boss 实体 → 印记映射，每行形如：",
+                        "  \"mymod:abyss_tyrant=boss_blade_sovereign,boss_iron_colossus\"",
+                        "原版四个 Boss（末影龙 / 凋灵 / 监守者 / 远古守卫者）已内置兜底，不必重复写。")
+                .defineListAllowEmpty("bossEntityToTagMap", List.<String>of(), o -> o instanceof String);
         builder.pop();
 
         builder.comment(

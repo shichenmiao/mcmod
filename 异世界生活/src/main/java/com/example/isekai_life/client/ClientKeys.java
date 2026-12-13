@@ -96,6 +96,24 @@ public final class ClientKeys {
             GLFW.GLFW_MOUSE_BUTTON_4,
             CATEGORY);
 
+    /**
+     * 打开兽栏（P3-1，默认 B）。
+     *
+     * <p>只在「游侠 + 已学野兽契约」时响应（见 {@code ClientForgeEvents#onClientTick}）；
+     * 其它职业按下去什么都不发生，点击队列照样排空，避免切职业后一按就弹界面。</p>
+     *
+     * <p>键位选择：B 在整合包里没被占用（G 早被别的模组占走，见 {@link #BLOOD_BOILING} 的注释）；
+     * B 与「背包」的 E 相邻但不冲突，游侠按起来顺手，玩家也能在按键设置里改。</p>
+     *
+     * <p>⚠ 本类<b>不出现任何 G 键常量</b>：{@code P0FoundationChecks} 有源码扫描哨兵，
+     * 谁再把动作绑回 G 键会立刻红。</p>
+     */
+    public static final KeyMapping OPEN_BEAST_STABLE = new KeyMapping(
+            "key.isekai_life.beast_stable",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_B,
+            CATEGORY);
+
     private ClientKeys() {
     }
 
@@ -105,5 +123,6 @@ public final class ClientKeys {
         event.register(SHADOW_CLOAK);
         event.register(DEATH_OMEN);
         event.register(BLOOD_BOILING);
+        event.register(OPEN_BEAST_STABLE);
     }
 }

@@ -111,6 +111,11 @@ public final class ClientForgeEvents {
         // 游侠共享基础层（选中陷阱 / 已布置数 / 致命一箭 tick / 野兽契约睡眠）：同样按存档生命周期清。
         // 不清的体感 bug 是「换存档后 HUD 先闪一下上一个存档的陷阱栏，轮盘也停在旧选择上」。
         ClientRangerData.reset();
+        // P3-1 兽栏缓存：与技能树同生命周期。不清的话换存档后兽栏界面会先显示上一局收的野兽。
+        ClientBeastStableData.reset();
+        // P3-2 Boss 过场拉镜：active / 进度 / 起点终点全是本存档的临时状态。
+        // 不清的话「过场中掉线 → 重连」会带着上一局的拉镜继续跑，镜头几秒内不受控制。
+        ClientCameraTransitionHandler.reset();
         // 侧键5 的长按计时是纯客户端边沿状态：换存档时若正按着，计数不清会让新存档的第一下
         // 按键被当成「已经按了很久」，一进游戏就弹轮盘。
         resetSide5TrapState();
@@ -142,6 +147,21 @@ public final class ClientForgeEvents {
         // 两份缓存前后不一致导致「V 键判成狂宴、松开又判成斗篷」这种撕裂。
         BloodOath oath = ClientBerserkerData.getOath();
         Set<String> learned = ClientSkillTreeData.learned();
+
+        // 兽栏（P3-1，默认 B 键）：只有「游侠 + 已学野兽契约」才开界面。
+        //
+        // 队列必须无条件排空：不排的话按键事件会一直堆在队列里，切到别的职业期间按下的次数
+        // 会在换回游侠的那一刻一次性放出来（连弹好几次界面）。
+        // 「有没有界面开着」也要判：在背包 / 聊天里按 B 不该顶掉当前 Screen。
+        while (ClientKeys.OPEN_BEAST_STABLE.consumeClick()) {
+            if (oath == BloodOath.RANGER
+                    && ClientSkillTreeData.has(SkillNode.BEAST_PACT)
+                    && minecraft.player != null
+                    && minecraft.screen == null) {
+                LOGGER.debug("[client] B 键：打开兽栏");
+                minecraft.setScreen(new BeastStableScreen());
+            }
+        }
 
         // 三个侧键4 槽位一次查齐：单按 / +左键 / +右键。整段 tick 复用这三个结果。
         Action s1 = KeySlotRouter.route(Slot.SLOT1_SIDE4, oath, learned);

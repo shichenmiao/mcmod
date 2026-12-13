@@ -90,6 +90,29 @@ public final class ModItems {
     public static final RegistryObject<Item> FORGE_STEEL_INGOT = ITEMS.register("forge_steel_ingot",
             () -> new Item(new Item.Properties().rarity(Rarity.RARE)));
 
+    /**
+     * 灵魂契约（P3-1）：游侠把野兽收进兽栏的入口物品。
+     *
+     * <p>可堆叠（16）：它是消耗品，收一只野兽用一张。稀有度 EPIC：这是游侠二期的主线道具，
+     * 不该和普通材料同色。</p>
+     */
+    public static final RegistryObject<Item> SOUL_PACT_CONTRACT = ITEMS.register("soul_pact_contract",
+            () -> new com.example.isekai_life.item.ItemSoulPactContract(new Item.Properties()
+                    .stacksTo(16)
+                    .rarity(Rarity.EPIC)));
+
+    /**
+     * 职业秘典（P3-2）：绕过 Boss 进度、直接用印记解锁终极技能的第二条路。
+     *
+     * <p>单一物品 + {@code isekai:codex_id} NBT —— 不为 16 个终极节点各注册一个物品，
+     * 掉落实体/任务奖励只需要 {@code ItemMasteryCodex.createWithId(...)}。
+     * 同样可堆叠 16、稀有度 EPIC。</p>
+     */
+    public static final RegistryObject<Item> MASTERY_CODEX = ITEMS.register("mastery_codex",
+            () -> new com.example.isekai_life.item.ItemMasteryCodex(new Item.Properties()
+                    .stacksTo(16)
+                    .rarity(Rarity.EPIC)));
+
     private ModItems() {
     }
 

@@ -8,6 +8,7 @@ import com.example.isekai_life.network.RequestLearnSkillPacket;
 import com.example.isekai_life.oath.BloodOath;
 import com.example.isekai_life.skill.SkillNode;
 import com.example.isekai_life.skill.SkillTreeRules;
+import com.example.isekai_life.skill.SkillUnlockRequirement;
 import com.example.isekai_life.skill.WeaponRules;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -266,10 +267,18 @@ public class SkillTreeScreen extends Screen {
         this.minecraft.setScreen(new BloodOathScreen());
     }
 
-    /** 规则判定（客户端视角）：必须和服务器喂同一份输入——当前血誓 + 已学 + 技能点。 */
+    /**
+     * 规则判定（客户端视角）：必须和服务器喂同一份输入——当前血誓 + 已学 + 技能点
+     * + <b>已持有的 Boss 印记</b>（P3-2）。
+     *
+     * <p>印记是第五个参数：它来自 {@code SyncSkillTreePacket} 的随包下发，与服务端
+     * {@code SkillTreeHandler#requestLearn} 读的是同一份数据。门禁没生效时这个集合被
+     * {@code SkillUnlockRequirement.isUnlocked} 完全忽略，所以裸存档里界面不会出现「封印中」。</p>
+     */
     private SkillTreeRules.Check checkOf(SkillNode node) {
         return SkillTreeRules.canLearn(node, ClientBerserkerData.getOath(),
-                ClientSkillTreeData.learned(), ClientSkillTreeData.points());
+                ClientSkillTreeData.learned(), ClientSkillTreeData.points(),
+                ClientSkillTreeData.unlockedBossMarks());
     }
 
     private SkillTreeRules.DisplayState displayOf(SkillNode node) {
@@ -333,27 +342,57 @@ public class SkillTreeScreen extends Screen {
         if (hovered == null) {
             return;
         }
+
+        // P3-2：封印中的节点先给「差什么」（Boss 印记 / 职业秘典），再合并武器适配行。
+        // 为什么不拆成两个 tooltip：renderTooltip 后画的一定盖住先画的，玩家永远只能看到其中一个。
+        boolean sealed = this.displayOf(hovered) == SkillTreeRules.DisplayState.SEALED;
+        SkillUnlockRequirement.Requirement gate = sealed ? SkillUnlockRequirement.of(hovered) : null;
+
         WeaponRules.WeaponProfile profile = WeaponRules.profileOf(hovered);
-        if (profile == WeaponRules.WeaponProfile.NONE) {
+        boolean hasWeaponGate = profile != WeaponRules.WeaponProfile.NONE;
+        if (gate == null && !hasWeaponGate) {
             return;
         }
         // minecraft 在 Screen 生命周期里通常非空，但 render 可能被别的模组在异常路径上调用，
         // 空判一次比 NPE 打黑整个界面便宜
-        boolean matched = this.minecraft != null && this.minecraft.player != null
+        boolean matched = hasWeaponGate && this.minecraft != null && this.minecraft.player != null
                 && WeaponGate.allows(this.minecraft.player, profile, false);
 
-        List<Component> lines = new ArrayList<>(3);
-        lines.add(Component.translatable("isekai.tooltip.weapon_gate.title")
-                .withStyle(ChatFormatting.GOLD));
-        lines.add(Component.translatable(matched
-                        ? "isekai.tooltip.weapon_gate.matched"
-                        : "isekai.tooltip.weapon_gate.unmatched")
-                .withStyle(matched ? ChatFormatting.GREEN : ChatFormatting.RED));
-        if (WeaponRules.isShieldForbidden(profile)) {
-            lines.add(Component.translatable("isekai.tooltip.weapon_gate.no_shield")
+        List<Component> lines = new ArrayList<>(6);
+        if (gate != null) {
+            lines.add(Component.translatable("isekai.tooltip.boss_gate.title")
+                    .withStyle(ChatFormatting.DARK_PURPLE));
+            // 印记 id 与秘典 id 都列出来：两条路任选其一，只写一条会让玩家以为必须凑齐两个。
+            lines.add(Component.translatable("isekai.tooltip.boss_gate.mark", gate.bossTag())
                     .withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("isekai.tooltip.boss_gate.codex", gate.codexId())
+                    .withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("isekai.tooltip.boss_gate.hint")
+                    .withStyle(ChatFormatting.DARK_GRAY));
+        }
+        if (hasWeaponGate) {
+            lines.add(Component.translatable("isekai.tooltip.weapon_gate.title")
+                    .withStyle(ChatFormatting.GOLD));
+            lines.add(Component.translatable(matched
+                            ? "isekai.tooltip.weapon_gate.matched"
+                            : "isekai.tooltip.weapon_gate.unmatched")
+                    .withStyle(matched ? ChatFormatting.GREEN : ChatFormatting.RED));
+            if (WeaponRules.isShieldForbidden(profile)) {
+                lines.add(Component.translatable("isekai.tooltip.weapon_gate.no_shield")
+                        .withStyle(ChatFormatting.GRAY));
+            }
         }
 
+        // 没有武器档（例如纯封印节点）时不挂图标组件：WeaponIconTooltipComponent 对 NONE 返回空图标表，
+        // 传进去只会得到一个 0 宽的图标列。
+        // ⚠ 这里仍然必须走带 Optional 的重载：1.20.1 的 GuiGraphics 没有
+        //   renderTooltip(Font, List<Component>, int, int) 这个三参版本，只有
+        //   renderTooltip(Font, List, Optional<TooltipComponent>, int, int) 与 Component 单行版。
+        //   之前写成三参在宿主编译时直接报 "no suitable method found"。
+        if (!hasWeaponGate) {
+            graphics.renderTooltip(this.font, lines, Optional.empty(), mouseX, mouseY);
+            return;
+        }
         // ⚠ 泛型不变性：Optional<Data> 不能直接传给 Optional<TooltipComponent>，
         //   必须先落到 TooltipComponent 类型的局部变量上，让 Optional.of 推断出正确类型参数。
         TooltipComponent icons = WeaponIconTooltipComponent.of(profile, matched);
@@ -464,6 +503,16 @@ public class SkillTreeScreen extends Screen {
             // 未解锁（含互斥冲突）：压暗，但保持能看清是什么图标
             graphics.fill(x + ICON_INSET, y + 2,
                     x + ICON_INSET + ICON_SIZE, y + 2 + ICON_SIZE, 0x99000000);
+        } else if (state == SkillTreeRules.DisplayState.SEALED) {
+            // 封印中（P3-2）：比 LOCKED 再暗一档（0xCC 对 0x99）。
+            // 两档必须能一眼分开：LOCKED 的下一步是「回去点前置」，SEALED 是「去打 Boss / 找秘典」，
+            // 混成同一种灰会让玩家在树里反复找根本不存在的可点前置。
+            graphics.fill(x + ICON_INSET, y + 2,
+                    x + ICON_INSET + ICON_SIZE, y + 2 + ICON_SIZE, 0xCC000000);
+            // 右上角的锁标。用字符而不是新贴图：本模组不为单个显示态再加一张 32×32 资源，
+            // 而 "🔒" 走原版字体的回退字形，零资源成本。
+            // ⚠ 位置压在图标右上角外面一点（x + NODE_SIZE - 11），不遮节点中部的图标主体。
+            graphics.drawString(this.font, "🔒", x + NODE_SIZE - 11, y + 1, 0xFFFFE080, false);
         }
 
         graphics.drawCenteredString(this.font, node.displayName(),
@@ -471,13 +520,15 @@ public class SkillTreeScreen extends Screen {
                 learned ? 0xFF8CE89A : 0xFFD8C8C8);
     }
 
-    /** 颜色只按 4 个显示态走：互斥与缺前置同色，红框已经取消。 */
+    /** 颜色只按 5 个显示态走：互斥与缺前置同色，红框已经取消；封印中单独一档紫色。 */
     private int stateColor(SkillTreeRules.DisplayState state, boolean selected) {
         return switch (state) {
             case LEARNED -> selected ? 0xFFE0B060 : 0xFF3FA34D;
             case LEARNABLE -> selected ? 0xFFE0B060 : 0xFFB08A40;
             case LOCKED -> 0xFF4A4046;
             case NO_POINTS -> 0xFFB0602A;
+            // 封印中：紫灰。不用红色——红色在本界面是「出错了」的语义，封印是进度状态不是错误
+            case SEALED -> 0xFF5C3E6E;
         };
     }
 
@@ -534,6 +585,7 @@ public class SkillTreeScreen extends Screen {
             case LEARNABLE -> "isekai.screen.skill.state.available";
             case LOCKED -> "isekai.screen.skill.state.locked";
             case NO_POINTS -> "isekai.screen.skill.state.no_points";
+            case SEALED -> "isekai.screen.skill.state.sealed";
         });
     }
 
@@ -543,6 +595,8 @@ public class SkillTreeScreen extends Screen {
             case LEARNABLE -> 0xFFE0B060;
             case LOCKED -> 0xFF8C8C8C;
             case NO_POINTS -> 0xFFD08040;
+            // 比边框亮一档：文字要能压在同色系背景上读清
+            case SEALED -> 0xFFB98CE0;
         };
     }
 
@@ -561,6 +615,10 @@ public class SkillTreeScreen extends Screen {
             case EXCLUSIVE_CONFLICT -> Component.translatable("isekai.screen.skill.exclusive_hint",
                     other == null ? Component.empty() : other.displayName());
             case NOT_ENOUGH_POINTS -> Component.translatable("isekai.screen.skill.need_points");
+            // 封印中：说明行必须写清「差的是 Boss 进度 / 秘典」，否则玩家会以为界面卡了。
+            // 具体的 Boss 名与秘典 id 在悬浮框里给（见 renderWeaponTooltip 的 gate 分支）——
+            // 详情区只有 120px 宽，塞整串 id 会溢出。
+            case BOSS_GATE_LOCKED -> Component.translatable("isekai.screen.skill.boss_locked");
             default -> null;
         };
     }
