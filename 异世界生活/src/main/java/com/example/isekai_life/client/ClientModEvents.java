@@ -54,6 +54,8 @@ public final class ClientModEvents {
     public static void onRegisterOverlays(RegisterGuiOverlaysEvent event) {
         event.registerAbove(VanillaGuiOverlay.EXPERIENCE_BAR.id(), "berserker_pool", new BerserkerHud());
         event.registerAbove(VanillaGuiOverlay.EXPERIENCE_BAR.id(), "assassin_combo", new AssassinComboHud());
+        // P2-1 剑士：盾势 / 剑势槽位（两条流派互斥，同一个图层内部二选一渲染）。
+        event.registerAbove(VanillaGuiOverlay.EXPERIENCE_BAR.id(), "swordsman_hud", new SwordsmanHud());
     }
 
     /**

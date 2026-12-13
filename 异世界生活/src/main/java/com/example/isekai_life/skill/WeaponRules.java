@@ -322,8 +322,16 @@ public final class WeaponRules {
             // 理由是它们不改变持械姿态（与铁皮、鲜血代偿同一条口径）。
             case SHADOW_MASTER, WEAKNESS_CLEAVE, SHADOW_DANCE, SHADOW_STEP_EXECUTION ->
                     WeaponProfile.ASSASSIN_COMBO;
-            // 剑士：盾卫流派与盾牌反击都属盾卫档
-            case SWORDSMAN_SHIELD_GUARD, SWORDSMAN_SHIELD_COUNTER -> WeaponProfile.SWORDSMAN_SHIELD;
+            // 剑士 · 盾卫档：盾卫流派与盾牌反击（原有两个）+ P2-1 的两个盾卫流终端。
+            // 终端也要挂档，否则「学了不灭堡垒之后武器门禁突然放开」——与血魔流 B2 终端同一个坑。
+            // 中间节点（重盾冲锋 / 盾誓 / 荆棘盾击）保持 NONE：它们不改变持械姿态（始终是剑 + 盾）。
+            case SWORDSMAN_SHIELD_GUARD, SWORDSMAN_SHIELD_COUNTER, BULWARK_VOW, IMMOVABLE_FORTRESS ->
+                    WeaponProfile.SWORDSMAN_SHIELD;
+            // 剑士 · 纯刃档（P2-1）：剑意是剑势流并列根，另外两个是改写攻击形态的终端
+            // （破势突刺 / 刃之余震）。中间节点（精准招架 / 剑心通明 / 断钢决斗 / 压迫优势）返回 NONE，
+            // 与「铁皮、鲜血代偿」同一条口径：不改变持械姿态就不额外限武器。
+            case SWORDSMAN_BLADE_INTENT, STANCE_BREAKER_THRUST, BLADE_AFTERSHOCK ->
+                    WeaponProfile.SWORDSMAN_BLADE;
             // 游侠 / 牧师：两个互斥流派各自一档
             case RANGER_EXTREME -> WeaponProfile.RANGER_EXTREME;
             case RANGER_SWIFT -> WeaponProfile.RANGER_SWIFT;

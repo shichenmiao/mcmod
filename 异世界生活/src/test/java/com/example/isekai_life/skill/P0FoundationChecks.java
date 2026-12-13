@@ -107,8 +107,11 @@ public final class P0FoundationChecks {
         check("刺客 3 根（暗杀专家 + 影子大师 + 敏锐感知）",
                 SkillTreeRules.rootsOf(BloodOath.ASSASSIN).size() == 3,
                 "实际 " + SkillTreeRules.rootsOf(BloodOath.ASSASSIN).size());
-        check("剑士 1 根（盾卫流派）",
-                SkillTreeRules.rootsOf(BloodOath.SWORDSMAN).size() == 1,
+        // P2-1 起剑士也长到「3 根 = 2 互斥流派根 + 1 通用根」：
+        //   盾卫流派（swordsman_shield_guard）/ 剑意（swordsman_blade_intent）同属 swordsman_root 二选一，
+        //   剑术根基（parry_mastery）是两条流派都能点的通用根（exclusiveGroup == null）。
+        check("剑士 3 根（盾卫流派 + 剑意 + 剑术根基）",
+                SkillTreeRules.rootsOf(BloodOath.SWORDSMAN).size() == 3,
                 "实际 " + SkillTreeRules.rootsOf(BloodOath.SWORDSMAN).size());
         check("游侠 2 根（极限 + 迅捷）",
                 SkillTreeRules.rootsOf(BloodOath.RANGER).size() == 2,
@@ -452,7 +455,9 @@ public final class P0FoundationChecks {
         route("无血誓：全部 NONE", Slot.SLOT1_SIDE4, BloodOath.NONE, allAssassin, Action.NONE);
         route("null 血誓：NONE", Slot.SLOT1_SIDE4, null, allAssassin, Action.NONE);
         route("null 槽位：NONE", null, BloodOath.ASSASSIN, allAssassin, Action.NONE);
-        route("剑士非侧键4 槽位也放行（V / 侧键5 不属于剑士）", Slot.SLOT5_V,
+        // 剑士 V 键（P2-1）：只学了刺客技能时仍无归属 → 放行给原版。
+        // 剑士本人四条大招的正向路由断言在 checkSlotRouter 末尾。
+        route("剑士未学任何 V 键大招时 SLOT5_V → NONE（放行）", Slot.SLOT5_V,
                 BloodOath.SWORDSMAN, allAssassin, Action.NONE);
 
         // ---- P1：连击流 / 承伤流 / 血魔 B2 的新槽位映射 ----
@@ -497,6 +502,35 @@ public final class P0FoundationChecks {
         route("剑士即使学过影子大师 / 影舞，SLOT1_SIDE4 仍为 NONE",
                 Slot.SLOT1_SIDE4, BloodOath.SWORDSMAN,
                 Set.of(SkillNode.SHADOW_MASTER.id(), SkillNode.SHADOW_DANCE.id()),
+                Action.NONE);
+
+        // ---- P2-1：剑士 4 个 V 键大招 ----
+        // 盾卫线（壁垒誓约 / 不动要塞）与剑势线（破势突刺 / 剑意余波）因 swordsman_root 互斥
+        // 在正常流程下不会并存；但通用树让两条线都能点，所以优先级必须显式钉住——
+        // 「互斥」是数据层约定，路由层不能把它当保证（与刺客连击流同一条纪律）。
+        route("剑士盾卫流：SLOT5_V → 壁垒誓约", Slot.SLOT5_V, BloodOath.SWORDSMAN,
+                Set.of(SkillNode.BULWARK_VOW.id()), Action.BULWARK_VOW);
+        route("剑士盾卫流：SLOT5_V → 不动要塞", Slot.SLOT5_V, BloodOath.SWORDSMAN,
+                Set.of(SkillNode.IMMOVABLE_FORTRESS.id()), Action.IMMOVABLE_FORTRESS);
+        route("剑士剑势流：SLOT5_V → 破势突刺", Slot.SLOT5_V, BloodOath.SWORDSMAN,
+                Set.of(SkillNode.STANCE_BREAKER_THRUST.id()), Action.STANCE_BREAKER_THRUST);
+        route("剑士剑势流：SLOT5_V → 剑意余波", Slot.SLOT5_V, BloodOath.SWORDSMAN,
+                Set.of(SkillNode.BLADE_AFTERSHOCK.id()), Action.BLADE_AFTERSHOCK);
+        route("剑士 SLOT5_V 优先级：壁垒誓约 > 不动要塞 > 破势突刺 > 剑意余波",
+                Slot.SLOT5_V, BloodOath.SWORDSMAN,
+                Set.of(SkillNode.BULWARK_VOW.id(), SkillNode.IMMOVABLE_FORTRESS.id(),
+                        SkillNode.STANCE_BREAKER_THRUST.id(), SkillNode.BLADE_AFTERSHOCK.id()),
+                Action.BULWARK_VOW);
+        route("剑士 SLOT5_V：剑势线两个终端同时学过时破势突刺优先",
+                Slot.SLOT5_V, BloodOath.SWORDSMAN,
+                Set.of(SkillNode.STANCE_BREAKER_THRUST.id(), SkillNode.BLADE_AFTERSHOCK.id()),
+                Action.STANCE_BREAKER_THRUST);
+        // ⚠ 哨兵：学了全部剑士大招之后，侧键4 仍然必须放行给 TachiAddon 的纳刀。
+        // 这条与上面「学刺客技能」那条同类，但覆盖的是剑士自己的节点——最能暴露路由写歪。
+        route("剑士学过全部 V 键大招后，SLOT1_SIDE4 仍为 NONE",
+                Slot.SLOT1_SIDE4, BloodOath.SWORDSMAN,
+                Set.of(SkillNode.BULWARK_VOW.id(), SkillNode.IMMOVABLE_FORTRESS.id(),
+                        SkillNode.STANCE_BREAKER_THRUST.id(), SkillNode.BLADE_AFTERSHOCK.id()),
                 Action.NONE);
     }
 
@@ -578,6 +612,30 @@ public final class P0FoundationChecks {
         // 通用树对两条流派都开放，所以绝不能挂任何一派的门禁；挂了就等于强行二选一。
         map("BLOOD_THIRST → 不限（通用根）", SkillNode.BLOOD_THIRST, WeaponProfile.NONE);
         map("KEEN_SENSES → 不限（通用根）", SkillNode.KEEN_SENSES, WeaponProfile.NONE);
+
+        // ---- P2-1：剑士盾卫流后端 ----
+        // 两个终端改写持械姿态（壁垒誓约的领域、不动要塞的格挡规则），必须与根同档；
+        // 中间节点（重盾蓄能 / 分担痛楚 / 荆棘盾击）保持 NONE：始终是剑 + 盾，不改变姿态。
+        map("BULWARK_VOW → 盾卫", SkillNode.BULWARK_VOW, WeaponProfile.SWORDSMAN_SHIELD);
+        map("IMMOVABLE_FORTRESS → 盾卫", SkillNode.IMMOVABLE_FORTRESS, WeaponProfile.SWORDSMAN_SHIELD);
+        // ---- P2-1：剑士剑势流 ----
+        // 剑意是剑势流并列根（放弃盾牌），两个终端也改写攻击形态 → 三者都挂纯刃档。
+        map("SWORDSMAN_BLADE_INTENT → 纯刃", SkillNode.SWORDSMAN_BLADE_INTENT,
+                WeaponProfile.SWORDSMAN_BLADE);
+        map("STANCE_BREAKER_THRUST → 纯刃", SkillNode.STANCE_BREAKER_THRUST,
+                WeaponProfile.SWORDSMAN_BLADE);
+        map("BLADE_AFTERSHOCK → 纯刃", SkillNode.BLADE_AFTERSHOCK, WeaponProfile.SWORDSMAN_BLADE);
+        // 中间节点与通用树：不额外限制武器（与铁皮 / 鲜血代偿同一条口径）
+        map("HEAVY_SHIELD_CHARGE → 不限", SkillNode.HEAVY_SHIELD_CHARGE, WeaponProfile.NONE);
+        map("SHARE_PAIN → 不限", SkillNode.SHARE_PAIN, WeaponProfile.NONE);
+        map("THORN_SHIELD_BASH → 不限", SkillNode.THORN_SHIELD_BASH, WeaponProfile.NONE);
+        map("PRECISE_PARRY → 不限", SkillNode.PRECISE_PARRY, WeaponProfile.NONE);
+        map("SWORD_HEART_CLARITY → 不限", SkillNode.SWORD_HEART_CLARITY, WeaponProfile.NONE);
+        map("STEEL_BREAKER_DUEL → 不限", SkillNode.STEEL_BREAKER_DUEL, WeaponProfile.NONE);
+        map("PRESS_ADVANTAGE → 不限", SkillNode.PRESS_ADVANTAGE, WeaponProfile.NONE);
+        map("PARRY_MASTERY → 不限（通用根）", SkillNode.PARRY_MASTERY, WeaponProfile.NONE);
+        map("STEADFAST_STANCE → 不限", SkillNode.STEADFAST_STANCE, WeaponProfile.NONE);
+        map("SWIFT_LUNGE → 不限（通用终端）", SkillNode.SWIFT_LUNGE, WeaponProfile.NONE);
 
         map("null 节点 → 不限", null, WeaponProfile.NONE);
 

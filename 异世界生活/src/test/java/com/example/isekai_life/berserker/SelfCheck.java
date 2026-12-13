@@ -63,6 +63,9 @@ public final class SelfCheck {
         // AssassinComboChecks 在 skill 包（不像 BerserkerP1Checks 与本类同包），所以写全限定名。
         failures += com.example.isekai_life.skill.AssassinComboChecks.run();
         failures += BerserkerP1Checks.run();
+        // P2-1 剑士共享基础层（盾卫流 + 剑势流 + 通用树）。
+        // 与 AssassinComboChecks 同理：该类在 skill 包，所以写全限定名。
+        failures += com.example.isekai_life.skill.SwordsmanP2Checks.run();
         System.exit(failures == 0 ? 0 : 1);
     }
 }

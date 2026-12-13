@@ -231,8 +231,11 @@ public final class SchoolChecks {
         check("盾牌反击的前置是盾卫流派",
                 "swordsman_shield_guard".equals(SkillNode.SWORDSMAN_SHIELD_COUNTER.requiredId()),
                 String.valueOf(SkillNode.SWORDSMAN_SHIELD_COUNTER.requiredId()));
-        check("盾卫流派没有互斥组（与盾牌反击不互斥）",
-                SkillNode.SWORDSMAN_SHIELD_GUARD.exclusiveGroup() == null,
+        // P2-1 起盾卫流派进互斥组 swordsman_root：与并列根「剑意」二选一（盾卫 vs 纯刃，两套持械姿态）。
+        // ⚠ 互斥组名与 requiredId 无关——它仍是根节点（requiredId == null），
+        //   只是「还没学另一个根」才有资格点它。
+        check("盾卫流派在互斥组 swordsman_root（与剑意二选一）",
+                "swordsman_root".equals(SkillNode.SWORDSMAN_SHIELD_GUARD.exclusiveGroup()),
                 String.valueOf(SkillNode.SWORDSMAN_SHIELD_GUARD.exclusiveGroup()));
         check("盾牌反击没有互斥组",
                 SkillNode.SWORDSMAN_SHIELD_COUNTER.exclusiveGroup() == null,

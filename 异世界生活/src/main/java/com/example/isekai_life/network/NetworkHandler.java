@@ -28,10 +28,11 @@ public final class NetworkHandler {
     /**
      * 协议版本，改包结构时必须同步改这里。
      *
-     * <p>历史：16 = 锻造师淬火印记请求包；<b>17 = P1 共享基础层</b>
-     * （刺客连击流状态下发 + 通用施放意图包 CastSkillPacket）。</p>
+     * <p>历史：16 = 锻造师淬火印记请求包；17 = P1 共享基础层
+     * （刺客连击流状态下发 + 通用施放意图包 CastSkillPacket）；
+     * <b>18 = P2-1 剑士共享基础层</b>（剑士状态下发 SyncSwordsmanPacket）。</p>
      */
-    private static final String PROTOCOL = "17";
+    private static final String PROTOCOL = "18";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))
@@ -173,6 +174,15 @@ public final class NetworkHandler {
                 CastSkillPacket::encode,
                 CastSkillPacket::decode,
                 CastSkillPacket::handle);
+
+        // ---- P2-1 剑士共享基础层（v18 新增，PROTOCOL 已同步改成 "18"）----
+
+        // 剑士状态下发：盾层数 / 刃层数 / 刃上限 / 余震 / 盾誓 / 不动如山。
+        // 与刺客连击流包同一套口径：只发本人，节流在服务端 handler 的脏标记里做。
+        register(SyncSwordsmanPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                SyncSwordsmanPacket::encode,
+                SyncSwordsmanPacket::decode,
+                SyncSwordsmanPacket::handle);
     }
 
     private static <T> void register(Class<T> type, int id, NetworkDirection direction,

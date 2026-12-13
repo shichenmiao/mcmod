@@ -119,6 +119,32 @@ public final class ModEffects {
     public static final RegistryObject<MobEffect> BLOOD_FOR_BLOOD = EFFECTS.register("blood_for_blood",
             () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0x641E16));
 
+    // ==================================================================
+    // P2-1 剑士共享基础层：4 个状态标记
+    //
+    // 全部是<b>挂在自己身上</b>的增益，所以一律 {@link MobEffectCategory#BENEFICIAL}
+    // （与 P1 同一口径：自己的爆发/防御窗口不该被「清除负面效果」顺手擦掉）。
+    // 同样只做状态显示 + 客户端渲染/时长判据，不带数值副作用——真实逻辑在对应 Handler 里。
+    // ⚠ 这四个 id 与 {@code SkillNode} 的节点 id 同名，属于有意对齐：效果名 = 技能名，
+    //   HUD 与技能树读同一套字符串，不用维护映射表。
+    // ==================================================================
+
+    /** 盾誓（挂在自己身上）：剑士盾卫流 A 线终端的持续状态，同时是其持续时间来源。 */
+    public static final RegistryObject<MobEffect> BULWARK_VOW = EFFECTS.register("bulwark_vow",
+            () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0xE6B800));
+
+    /** 不动如山（挂在自己身上）：剑士盾卫流 B 线终端的防御窗口，客户端靠它画减伤表现。 */
+    public static final RegistryObject<MobEffect> IMMOVABLE_FORTRESS = EFFECTS.register("immovable_fortress",
+            () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0x8E9BA8));
+
+    /** 破势突刺（挂在自己身上）：剑士剑势流 A 线终端的攻击强化窗口。 */
+    public static final RegistryObject<MobEffect> STANCE_BREAKER_THRUST = EFFECTS.register("stance_breaker_thrust",
+            () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0x38B6FF));
+
+    /** 刃之余震（挂在自己身上）：剑士剑势流 B 线终端的余震层数/持续时间标记。 */
+    public static final RegistryObject<MobEffect> BLADE_AFTERSHOCK = EFFECTS.register("blade_aftershock",
+            () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0x00E5FF));
+
     private ModEffects() {
     }
 

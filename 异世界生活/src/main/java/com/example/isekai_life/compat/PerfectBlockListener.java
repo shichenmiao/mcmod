@@ -58,6 +58,13 @@ public final class PerfectBlockListener {
             // 武器差异只在「额外箭」那一步用得上（见 RangerHandler.onArrowLoose）。
             com.example.isekai_life.skill.RangerHandler.onPerfectDodge(event.getPlayer());
         }
+        // 剑士（P2-1）：完美格挡 → 剑势流的「完美招架」结算（叠剑势 / 精准拆招窗口 /
+        // 剑心澄明缩 CD / 压迫优势回血）。只在已经确认装了 efperfectblock 时才会加载本类，
+        // 所以这里直接引用 SwordsmanHandler 不会引入新的可选依赖。
+        // 完美闪避不转发：闪避没挡下任何东西，不给「拆招」窗口。
+        if (event.getType() == PerfectActionType.PERFECT_BLOCK) {
+            com.example.isekai_life.skill.SwordsmanHandler.onPerfectParry(event.getPlayer(), true);
+        }
         // 极限切割：完美格挡与完美闪避都算「完美招架」信号。
         // 不在显形处决窗口内时它什么也不做（不消耗、不改任何状态）。
         AssassinHandler.onPerfectParry(event.getPlayer(), event.getElapsedTicks(),

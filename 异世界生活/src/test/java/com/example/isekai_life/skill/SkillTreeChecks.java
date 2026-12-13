@@ -91,10 +91,15 @@ public final class SkillTreeChecks {
                 countRoots(BloodOath.RANGER) == 2, "实际 " + countRoots(BloodOath.RANGER) + " 个");
         check("牧师树有 2 个并列根（治愈 / 伤害）",
                 countRoots(BloodOath.PRIEST) == 2, "实际 " + countRoots(BloodOath.PRIEST) + " 个");
-        check("剑士树有 1 个根（盾卫流派）",
-                countRoots(BloodOath.SWORDSMAN) == 1, "实际 " + countRoots(BloodOath.SWORDSMAN) + " 个");
-        check("剑士树恰好 2 个节点（盾卫 + 盾牌反击）",
-                SkillNode.tree(BloodOath.SWORDSMAN).length == 2,
+        // P2-1 起剑士与刺客 / 狂战士同形：3 根 = 2 个互斥流派根（盾卫流派 / 剑意）+ 1 个通用根（剑术根基）。
+        // 节点数 17 = 原有 2（盾卫流派 + 盾牌反击）+ P2-1 新增 15
+        //（盾卫后端 5：重盾蓄能 / 分担痛楚 / 壁垒誓约 / 荆棘盾击 / 不动要塞；
+        //  剑势线 7：剑意 / 精准拆招 / 剑心澄明 / 断钢决斗 / 破势突刺 / 乘胜追击 / 剑意余波；
+        //  通用树 3：剑术根基 / 稳固架势 / 迅捷突进）。
+        check("剑士树有 3 个根（盾卫流派 / 剑意 / 剑术根基）",
+                countRoots(BloodOath.SWORDSMAN) == 3, "实际 " + countRoots(BloodOath.SWORDSMAN) + " 个");
+        check("剑士树恰好 17 个节点（2 个旧节点 + P2-1 的 15 个）",
+                SkillNode.tree(BloodOath.SWORDSMAN).length == 17,
                 "实际 " + SkillNode.tree(BloodOath.SWORDSMAN).length + " 个");
 
         // 魔法师：根（魔符铭刻）+ 每个自有魔符一格。本轮只有「定位魔符」。
@@ -518,10 +523,12 @@ public final class SkillTreeChecks {
         // P1 新增 7 个：刺客的 弱点割裂 / 影舞；狂战士的 痛苦壁垒 / 爆血无敌 /
         // 暴食之血 / 猩红虚弱 / 血债血偿。清单是「全部已注册效果」的镜像——
         // 只加效果不加图标，这条会先红，而不是等玩家在 HUD 上看到紫黑格。
+        // P2-1 再补剑士 4 个：壁垒誓约 / 不动要塞 / 破势突刺 / 剑意余波。
         for (String effectId : new String[]{
                 "omen", "omen_vulnerability", "blood_feast", "blood_boiling",
                 "weakness_cleave", "shadow_dance", "pain_barrier", "blood_burst_invuln",
-                "gluttonous_blood", "crimson_weakness", "blood_for_blood"}) {
+                "gluttonous_blood", "crimson_weakness", "blood_for_blood",
+                "bulwark_vow", "immovable_fortress", "stance_breaker_thrust", "blade_aftershock"}) {
             String path = ASSET_ROOT + "textures/mob_effect/" + effectId + ".png";
             byte[] png = readBytes(path);
             check("[" + effectId + "] 效果图标存在（缺了会显示紫黑格）", png != null, path);

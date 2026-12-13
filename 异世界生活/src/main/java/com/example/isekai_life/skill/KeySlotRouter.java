@@ -88,7 +88,24 @@ public final class KeySlotRouter {
         /** 暴食之血（狂战士承伤流，侧键4 + 右键）。 */
         GLUTTONOUS_BLOOD,
         /** 猩红冲击波（狂战士血魔流 B2，侧键4）。 */
-        CRIMSON_SHOCKWAVE
+        CRIMSON_SHOCKWAVE,
+
+        // ---- P2-1 新增的 4 个剑士 V 键大招（追加在末尾，既有名字/顺序不动）----
+
+        /**
+         * 盾誓（剑士盾卫流 A 线终端，V 键）。
+         *
+         * <p>与 {@link #IMMOVABLE_FORTRESS} 同属互斥组 {@code swordsman_shield_branch}，
+         * 理论上不会并存；但本表仍写显式优先级（与刺客连击流同一条纪律），
+         * 因为「互斥」是数据层约定，路由层不能把它当保证。</p>
+         */
+        BULWARK_VOW,
+        /** 不动如山（剑士盾卫流 B 线终端，V 键）。 */
+        IMMOVABLE_FORTRESS,
+        /** 破势突刺（剑士剑势流 A 线终端，V 键）。 */
+        STANCE_BREAKER_THRUST,
+        /** 刃之余震（剑士剑势流 B 线终端，V 键）。 */
+        BLADE_AFTERSHOCK
     }
 
     private KeySlotRouter() {
@@ -197,6 +214,29 @@ public final class KeySlotRouter {
                 if (oath == BloodOath.ASSASSIN) {
                     yield has && learned.contains(SkillNode.WEAKNESS_CLEAVE.id())
                             ? Action.WEAKNESS_CLEAVE : Action.SHADOW_CLOAK;
+                }
+                // 剑士 V（P2-1）：四个 V 键大招按「盾誓 → 不动如山 → 破势突刺 → 刃之余震」取第一个学过的。
+                // 盾卫线（盾誓 / 不动如山）与剑势线（破势突刺 / 刃之余震）因 swordsman_root 互斥不会并存，
+                // 通用树则两条线都能点，所以仍必须显式定优先级——不能把「互斥」当成本表的保证。
+                // 四选全空 → NONE：剑士的 V 键在没学任何大招时不该被本模组吃掉
+                // （SLOT1_SIDE4 有硬约束，V 键没有，所以这里显式返回 NONE 而不是落到别的动作）。
+                if (oath == BloodOath.SWORDSMAN) {
+                    if (!has) {
+                        yield Action.NONE;
+                    }
+                    if (learned.contains(SkillNode.BULWARK_VOW.id())) {
+                        yield Action.BULWARK_VOW;
+                    }
+                    if (learned.contains(SkillNode.IMMOVABLE_FORTRESS.id())) {
+                        yield Action.IMMOVABLE_FORTRESS;
+                    }
+                    if (learned.contains(SkillNode.STANCE_BREAKER_THRUST.id())) {
+                        yield Action.STANCE_BREAKER_THRUST;
+                    }
+                    if (learned.contains(SkillNode.BLADE_AFTERSHOCK.id())) {
+                        yield Action.BLADE_AFTERSHOCK;
+                    }
+                    yield Action.NONE;
                 }
                 yield Action.NONE;
             }

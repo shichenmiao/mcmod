@@ -282,12 +282,16 @@ public enum SkillNode {
     PRIEST_DAMAGE("priest_damage", BloodOath.PRIEST, 1, null, "priest_school", 0, 2),
 
     /**
-     * 剑士 · 盾卫流派（根节点）。
+     * 剑士 · 盾卫流派（根本体，互斥组 {@code swordsman_root}）。
      *
      * <p>挑衅：附近敌对的生物优先把目标切成你。放在 (0,1)——技能树的默认选中行，
      * 界面上与右侧的「盾牌反击」处于同一行，两个图标是平行摆放的。</p>
+     *
+     * <p><b>P2-1 起进入互斥组 {@code swordsman_root}</b>：与「剑势流 · 剑意」二选一
+     * （盾卫 vs 纯刃，是两套互斥的持械姿态）。互斥组名与 requiredId 无关——
+     * 它仍是根节点（{@code requiredId == null}），只是「还没学另一个根」才有资格点它。</p>
      */
-    SWORDSMAN_SHIELD_GUARD("swordsman_shield_guard", BloodOath.SWORDSMAN, 1, null, null, 0, 1),
+    SWORDSMAN_SHIELD_GUARD("swordsman_shield_guard", BloodOath.SWORDSMAN, 1, null, "swordsman_root", 0, 1),
 
     /**
      * 剑士 · 盾牌反击（前置：盾卫流派，<b>不与它互斥</b>）。
@@ -456,7 +460,96 @@ public enum SkillNode {
      * <p><b>备选前置</b>：「背水一战」<b>或</b>「困兽之怒」二选一（两者互斥，玩家只会学到其中一个），
      * 与「极限切割」的「死兆 或 灾兆群袭」是同一种写法。坐标 (3,5) 收束在中线。</p>
      */
-    BLOOD_FOR_BLOOD("blood_for_blood", BloodOath.BERSERKER, 1, "last_stand", null, 3, 5, "desperate_fury");
+    BLOOD_FOR_BLOOD("blood_for_blood", BloodOath.BERSERKER, 1, "last_stand", null, 3, 5, "desperate_fury"),
+
+    // ==================================================================
+    // P2-1 剑士共享基础层：15 个新节点（一律追加在末尾，既有节点顺序与 id 一个字都不动）
+    //
+    // 三块区域，互不重叠：
+    //   盾卫流后端  row 0-2，从「盾牌反击」(1,1) 往右接 (2,1) → 分叉 (3,0)/(3,2) → 终端 (4,0)/(4,2)
+    //   剑势流      row 3-4，从并列根 (0,3) 往右接 (1,3) → (2,3) → 分叉 (3,3)/(3,4) → 终端 (4,3)/(4,4)
+    //   通用树      row 4-6，并列根 (0,5) → (1,4)/(1,6) 二选一
+    //
+    // 互斥组一览（新增 4 个）：
+    //   swordsman_root          盾卫流派(根) 与 剑意(并列根) 二选一
+    //   swordsman_shield_branch 盾誓 / 荆棘盾击 二选一（盾卫流的两个后端方向）
+    //   swordsman_blade_branch  断钢决斗 / 压迫优势 二选一（剑势流的两个后端方向）
+    //   swordsman_common_branch 坚定架势 / 迅捷突刺 二选一（通用树）
+    // 与上一节刺客/狂战士同一口径：互斥组只表达「二选一」，前置缺失造成的连锁锁定是有意联动。
+    // ==================================================================
+
+    /**
+     * 剑士盾卫流后端首格：重盾冲锋（主动）。
+     *
+     * <p>前置「盾牌反击」：冲锋是反击的延长线——先会挡、再会用盾推进。
+     * 坐标 (2,1) 接在盾牌反击正右方，主链保持 row 1 一条直线。</p>
+     */
+    HEAVY_SHIELD_CHARGE("heavy_shield_charge", BloodOath.SWORDSMAN, 1, "swordsman_shield_counter", null, 2, 1),
+
+    /** 剑士盾卫流 A 线：盾誓（互斥组 {@code swordsman_shield_branch}，与「荆棘盾击」二选一）。坐标 (3,0)。 */
+    SHARE_PAIN("share_pain", BloodOath.SWORDSMAN, 1, "heavy_shield_charge", "swordsman_shield_branch", 3, 0),
+
+    /**
+     * 剑士盾卫流 A 线终端：不灭堡垒（主动，V 键）。
+     *
+     * <p>坐标 (4,0)：盾誓正右方，与 B 线终端 (4,2) 在同一列上下并列，
+     * 两者因互斥分支不会并存（界面上仍各画一条线，符合既有排版）。</p>
+     */
+    BULWARK_VOW("bulwark_vow", BloodOath.SWORDSMAN, 1, "share_pain", null, 4, 0),
+
+    /** 剑士盾卫流 B 线：荆棘盾击（互斥组 {@code swordsman_shield_branch}，与「盾誓」二选一）。坐标 (3,2)。 */
+    THORN_SHIELD_BASH("thorn_shield_bash", BloodOath.SWORDSMAN, 1,
+            "heavy_shield_charge", "swordsman_shield_branch", 3, 2),
+
+    /** 剑士盾卫流 B 线终端：不动如山（主动，V 键）。坐标 (4,2)，与盾誓线终端同列并列。 */
+    IMMOVABLE_FORTRESS("immovable_fortress", BloodOath.SWORDSMAN, 1, "thorn_shield_bash", null, 4, 2),
+
+    /**
+     * 剑士 · 剑意：<b>剑势 / 决斗流的并列根</b>（互斥组 {@code swordsman_root}，与「盾卫流派」二选一）。
+     *
+     * <p>坐标 (0,3)：与盾卫流派根 (0,1) 同列不同行，是第二条独立起点。
+     * 选了它 → 盾卫流派永久不可学 → 盾卫流整条后端（重盾冲锋 → 盾誓/荆棘盾击 → 两个终端）
+     * 随之全部锁死。这是有意联动：盾卫与纯刃是两套互斥的持械姿态，不是遗漏。</p>
+     *
+     * <p>注意它<b>还</b>另有一个互斥组成员是「坚定架势」所在的通用树——通用树根（招架精通）
+     * 的互斥组为 {@code null}，所以两条流派都能点，这符合「通用 = 中立强化」的既有口径。</p>
+     */
+    SWORDSMAN_BLADE_INTENT("swordsman_blade_intent", BloodOath.SWORDSMAN, 1, null, "swordsman_root", 0, 3),
+
+    /** 剑士剑势流第二格：精准招架（前置剑意）。坐标 (1,3)，主链直线。 */
+    PRECISE_PARRY("precise_parry", BloodOath.SWORDSMAN, 1, "swordsman_blade_intent", null, 1, 3),
+
+    /** 剑士剑势流第三格：剑心通明（前置精准招架）。坐标 (2,3)，分叉前的主干。 */
+    SWORD_HEART_CLARITY("sword_heart_clarity", BloodOath.SWORDSMAN, 1, "precise_parry", null, 2, 3),
+
+    /** 剑士剑势流 A 线：断钢决斗（互斥组 {@code swordsman_blade_branch}，与「压迫优势」二选一）。坐标 (3,3)。 */
+    STEEL_BREAKER_DUEL("steel_breaker_duel", BloodOath.SWORDSMAN, 1,
+            "sword_heart_clarity", "swordsman_blade_branch", 3, 3),
+
+    /** 剑士剑势流 A 线终端：破势突刺（主动，V 键）。坐标 (4,3)，与 B 线终端同列并列。 */
+    STANCE_BREAKER_THRUST("stance_breaker_thrust", BloodOath.SWORDSMAN, 1, "steel_breaker_duel", null, 4, 3),
+
+    /** 剑士剑势流 B 线：压迫优势（互斥组 {@code swordsman_blade_branch}，与「断钢决斗」二选一）。坐标 (3,4)。 */
+    PRESS_ADVANTAGE("press_advantage", BloodOath.SWORDSMAN, 1,
+            "sword_heart_clarity", "swordsman_blade_branch", 3, 4),
+
+    /** 剑士剑势流 B 线终端：刃之余震（主动，V 键）。坐标 (4,4)。 */
+    BLADE_AFTERSHOCK("blade_aftershock", BloodOath.SWORDSMAN, 1, "press_advantage", null, 4, 4),
+
+    /**
+     * 剑士 · 招架精通：<b>通用树的并列根</b>（{@code exclusiveGroup == null}，不与任何节点互斥）。
+     *
+     * <p>坐标 (0,5)：与盾卫根 (0,1)、剑意 (0,3) 同一列，是剑士树的第三个独立起点。
+     * 通用树的定位是「两条流派都能点的中立强化」，所以不进任何互斥组。</p>
+     */
+    PARRY_MASTERY("parry_mastery", BloodOath.SWORDSMAN, 1, null, null, 0, 5),
+
+    /** 剑士通用树：坚定架势（互斥组 {@code swordsman_common_branch}，与「迅捷突刺」二选一）。坐标 (1,4)。 */
+    STEADFAST_STANCE("steadfast_stance", BloodOath.SWORDSMAN, 1,
+            "parry_mastery", "swordsman_common_branch", 1, 4),
+
+    /** 剑士通用树：迅捷突刺（互斥组 {@code swordsman_common_branch}，与「坚定架势」二选一）。坐标 (1,6)。 */
+    SWIFT_LUNGE("swift_lunge", BloodOath.SWORDSMAN, 1, "parry_mastery", "swordsman_common_branch", 1, 6);
 
     private final String id;
     private final BloodOath job;

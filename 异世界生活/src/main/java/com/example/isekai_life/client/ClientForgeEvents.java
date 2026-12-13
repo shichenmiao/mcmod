@@ -80,6 +80,9 @@ public final class ClientForgeEvents {
         ClientAssassinComboData.reset();
         // 极限切割的招架窗口是本地 tick：不清的话换存档后 1.5 秒内的右键会被旧的窗口吃掉
         ClientExtremeSlashWindow.reset();
+        // 剑士共享基础层资源（盾势 / 剑势 / 刃上限 / 余震 / 壁垒誓约 / 不动要塞）：与血池同生命周期。
+        // 不清的话换存档后 HUD 会先闪一帧上一局的盾势与剑势格数。
+        ClientSwordsmanData.reset();
     }
 
     /**
@@ -141,6 +144,14 @@ public final class ClientForgeEvents {
                 case WEAKNESS_CLEAVE, PAIN_BARRIER, BLOOD_BURST -> {
                     LOGGER.debug("[client] V 键：{}", action);
                     NetworkHandler.sendToServer(new CastSkillPacket(action, sneaking));
+                }
+                // 剑士 4 个 V 键大招（P2-1）：壁垒誓约 / 不动要塞 / 破势突刺 / 剑意余波。
+                // 与刺客、狂战士的 P1 技能走同一条路径：客户端只发「想放哪个」，冷却 / 盾势 / 剑势
+                // 是否够、是否满足武器与前置，全部留在服务端 SwordsmanHandler 判定（这里拦会变成静默无反应）。
+                // ⚠ 潜行位传 false：剑士没有影子形态，这个布尔是刺客的语义，别顺手复用上面的 sneaking。
+                case BULWARK_VOW, IMMOVABLE_FORTRESS, STANCE_BREAKER_THRUST, BLADE_AFTERSHOCK -> {
+                    LOGGER.debug("[client] V 键：{}", action);
+                    NetworkHandler.sendToServer(new CastSkillPacket(action, false));
                 }
                 default -> LOGGER.debug("[client] V 键不属于当前流派，放行");
             }
