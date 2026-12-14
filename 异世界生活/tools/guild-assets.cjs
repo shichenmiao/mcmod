@@ -18,6 +18,7 @@ const models=['brick','iron_nugget','gold_nugget','ghast_tear','bundle','chisele
 const lang=JSON.parse(fs.readFileSync(root+'lang/zh_cn.json','utf8').replace(/^\uFEFF/,''))
 Object.entries(names).forEach(([id,name],i)=>{
   const block=i>=5&&i<=8
+  if(i===5||i===8)return // custom geometry in guild-models.cjs
   lang[(block?'block':'item')+'.isekai_life.'+id]=name
   if(block) write('blockstates/'+id+'.json',{variants:{'':{model:'minecraft:block/'+(i===7?'cartography_table':models[i])}}})
   write('models/item/'+id+'.json',block?{parent:'minecraft:block/'+models[i]}:{parent:'minecraft:item/generated',textures:{layer0:'minecraft:item/'+models[i]}})
@@ -32,7 +33,7 @@ const tag=(type,key,b)=>cat(byte(type),str(key),b), list=(key,type,items)=>tag(9
 const merchants=['blacksmith','alchemist','tavern','appraisal','arcane_library']
 const facilities=['guild_warehouse','training_dojo','eco_greenhouse','war_room']
 function room(file,lv,kind,station){
-  const main=kind==='hall', dorm=kind==='dorm', w=main?11:9,d=main?11:9,height=(main&&lv>=3?7:4)+(w>>1)+1
+  const main=kind==='hall', dorm=kind==='dorm', w=main?17:dorm?15:9,d=w,height=(main?(lv>=3?9:6):dorm?5:4)+(w>>1)+1
   const palette=[], blocks=Array(w*d*height).fill(0), tiles=[]
   function set(x,y,z,name,props={}){
     if(x<0||x>=w||z<0||z>=d||y<0||y>=height)throw Error(file+" bounds "+[x,y,z])
@@ -41,7 +42,7 @@ function room(file,lv,kind,station){
     blocks[(y*d+z)*w+x]=palette.indexOf(state)
   }
   const ridge=w>>1
-  const eaves=main&&lv>=3?7:4
+  const eaves=main?(lv>=3?9:6):dorm?5:4
   const stair=(x,y,z,face,half='bottom')=>set(x,y,z,'spruce_stairs',{facing:face,half,shape:'straight',waterlogged:'false'})
   const beam=(x,y,z,axis='y')=>set(x,y,z,'stripped_spruce_log',{axis})
   const lantern=(x,y,z)=>set(x,y,z,'lantern',{hanging:'true',waterlogged:'false'})
@@ -78,55 +79,63 @@ function room(file,lv,kind,station){
   }
   for(const half of ['lower','upper'])set(ridge,half==='lower'?1:2,0,'spruce_door',{facing:'north',half,hinge:'left',open:'false',powered:'false'})
   if(main){
-    for(const [i,[x,z]] of [[-10,5],[10,5],[-10,15],[10,15],[0,15]].entries()){
+    for(const [i,[x,z]] of [[-13,8],[13,8],[-13,24],[13,24],[0,24]].entries()){
       set(i+2,0,2,'isekai_life:guild_module_anchor')
       tiles.push(cat(...Object.entries({x:i+2,y:0,z:2,dx:x,dz:z,slot_id:i+1,facing:0}).map(([k,v])=>tag(3,k,int(v))),tag(8,'id',str('isekai_life:guild_module_anchor')),byte(0)))
     }
-    for(let x=3;x<=7;x++){
-      if(x===5)set(x,1,6,'isekai_life:receptionist_anchor')
+    for(let x=6;x<=10;x++){
+      if(x===8)set(x,1,6,'isekai_life:receptionist_anchor')
       else set(x,1,6,'spruce_slab',{type:'top'})
-      if(x===3||x===7)set(x,1,7,'spruce_trapdoor',{half:'top',open:'true',facing:x===3?'west':'east'})
+      if(x===6||x===10)set(x,1,7,'spruce_trapdoor',{half:'top',open:'true',facing:x===6?'west':'east'})
     }
-    for(let z=3;z<=5;z++)set(5,1,z,lv>=3?'blue_carpet':'red_carpet')
-    set(2,1,3,'isekai_life:guild_board')
-    barrel(1,3);shelf(1,2);shelf(9,8)
-    table(8,3);stool(7,3,'west');stool(9,3,'east')
-    set(1,1,8,'crafting_table')
-    for(let z=3;z<=8;z+=5){
-      for(let x=1;x<=9;x++)beam(x,eaves-1,z,'x')
-      for(let y=eaves-2;y>3;y--)set(5,y,z,'chain')
-      if(lv>=3)lantern(5,3,z)
+    for(let z=3;z<=5;z++)set(8,1,z,lv>=3?'blue_carpet':'red_carpet')
+    for(let i=0;i<4;i++){
+      const z=4-i%2, y=1+(i>>1)
+      set(0,y,z,'spruce_planks')
+      set(1,y,z,'isekai_life:guild_board',{facing:'east',right:String(i%2===1),top:String(i>=2)})
+    }
+    barrel(1,5);shelf(1,2);shelf(15,14)
+    table(13,3);stool(12,3,'west');stool(14,3,'east')
+    set(1,1,14,'crafting_table')
+    for(const z of [4,11,14]){
+      for(let x=1;x<16;x++)beam(x,eaves-1,z,'x')
+      for(const x of [4,12]){
+        for(let y=eaves-2;y>4;y--)set(x,y,z,'chain')
+        lantern(x,4,z)
+      }
     }
     if(lv>=3){
-      for(let x=1;x<=9;x++)for(let z=1;z<=9;z++){
-        if(x<=2||x>=8||z>=8)set(x,4,z,'spruce_planks')
-        if((x===2||x===8)&&z<8||z===8&&x>2&&x<8)set(x,5,z,'dark_oak_fence')
+      for(let x=1;x<=15;x++)for(let z=1;z<=15;z++){
+        if(x<=2||x>=14||z>=14)set(x,5,z,'spruce_planks')
+        if((x===2||x===14)&&z<14||z===14&&x>2&&x<14)set(x,6,z,'dark_oak_fence')
       }
-      for(let i=0;i<4;i++){
-        set(1,4,4+i,'air')
-        stair(1,1+i,4+i,'south')
+      for(let i=0;i<5;i++){
+        set(1,5,8+i,'air')
+        stair(1,1+i,8+i,'south')
       }
-      for(let x=3;x<=7;x++)beam(x,5,5,'x')
-      for(const x of [3,5,7])lantern(x,4,5)
-      set(5,6,5,'chain')
-      for(let y=7;y<eaves+ridge;y++)set(5,y,5,'chain')
-      if(lv>=4)for(let z=2;z<=lv;z++)set(9,5,z,'bookshelf')
-      if(lv===5)set(5,5,9,'enchanting_table')
+      for(let x=6;x<=10;x++)beam(x,6,8,'x')
+      for(const x of [6,8,10])lantern(x,5,8)
+      for(let y=7;y<eaves+ridge;y++)set(8,y,8,'chain')
+      if(lv>=4)for(let z=2;z<=lv;z++)set(15,6,z,'bookshelf')
+      if(lv===5)set(8,6,15,'enchanting_table')
     }
   }else if(dorm){
-    const beds=[3,5,1,7].slice(0,lv)
-    for(const x of beds){
-      for(const [z,part] of [[5,'foot'],[6,'head']])set(x,1,z,['','red','blue','cyan','purple'][lv]+'_bed',{part,facing:'south'})
-      set(x,1,7,'spruce_slab',{type:'top'})
-      if(lv>=2&&x!==7)for(let z=5;z<=7;z++)for(let y=1;y<lv+1;y++)set(x+1,y,z,'spruce_planks')
+    for(const x of [5,9,2,12].slice(0,lv)){
+      for(const [z,part] of [[10,'foot'],[11,'head']])set(x,1,z,['','red','blue','cyan','purple'][lv]+'_bed',{part,facing:'south'})
+      set(x,1,12,'spruce_slab',{type:'top'})
+      if(lv>=2&&x!==12)for(let z=10;z<=12;z++)for(let y=1;y<=lv;y++)set(x+2, y,z,'spruce_planks')
     }
     for(let y=1;y<=eaves+3;y++)set(1,y,2,'bricks')
     set(1,1,3,'campfire',{lit:'false',facing:'east'})
     set(2,1,3,'iron_bars')
-    shelf(7,1);shelf(7,2)
-    if(lv>=2)barrel(6,3)
-    if(lv>=3)set(6,1,2,'loom')
-    if(lv>=4)set(6,1,1,'ender_chest')
+    shelf(13,1);shelf(13,2)
+    if(lv>=2)barrel(12,3)
+    if(lv>=3)set(12,1,2,'loom')
+    if(lv>=4)set(12,1,1,'ender_chest')
+    for(const x of [3,11]){
+      for(let z=1;z<14;z++)beam(x,5,z,'z')
+      for(const z of [4,9])lantern(x,4,z)
+    }
   }else{
     for(let i=0;i<lv;i++)set(2+i*2,1,2,station)
     switch(kind){

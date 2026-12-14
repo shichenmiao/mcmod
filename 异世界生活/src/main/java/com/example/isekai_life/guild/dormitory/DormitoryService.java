@@ -38,7 +38,8 @@ public class DormitoryService {
         var s=p.level().getBlockState(pos);
         if(!(s.getBlock() instanceof BedBlock)) return;
         if(s.getValue(BedBlock.PART)==BedPart.FOOT) pos=pos.relative(s.getValue(BedBlock.FACING));
-        if(!center(h,5).closerThan(pos,4.5)) return;
+        var c=center(h,5);
+        if(pos.getY()!=c.getY()+1||Math.abs(pos.getX()-c.getX())>=radius(h,5)||Math.abs(pos.getZ()-c.getZ())>=radius(h,5))return;
         var beds=child(h,"beds");
         for(String id:new HashSet<>(beds.getAllKeys()))if(!h.getCompound("members").contains(id))beds.remove(id);
         for(String id:beds.getAllKeys()) if(!id.equals(key(p))&&beds.getLong(id)==pos.asLong()) {

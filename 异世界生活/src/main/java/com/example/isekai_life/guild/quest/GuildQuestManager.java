@@ -52,6 +52,7 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
         if(!(e.getEntity() instanceof ServerPlayer p)||e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND)return;
         var s=p.level().getBlockState(e.getPos());
         if(s.is(ModBlocks.BOARD.get())) {
+            p.getPersistentData().putLong("isekai:active_board",e.getPos().asLong());
             com.example.isekai_life.guild.npc.DeskPacket.board(p,0);
             e.setCanceled(true);
         }
@@ -61,6 +62,11 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
     @SubscribeEvent public static void daily(TickEvent.PlayerTickEvent e) {
         if(e.phase==TickEvent.Phase.END && e.player instanceof ServerPlayer p &&
             p.server.overworld().getDayTime()%24000==0 && GuildHallSavedData.get(p).find(p.getUUID())!=null) board(p);
+    }
+    public static boolean eligible(ServerPlayer p,String rank){
+        String ranks=com.example.isekai_life.guild.companion.CompanionManager.RANKS;
+        int current=Math.max(0,ranks.indexOf(person(p).getString("rank")));
+        return rank.length()==1&&ranks.indexOf(rank)>=0&&ranks.indexOf(rank)<=current;
     }
     public static String journal(ServerPlayer p) {
         var d=person(p);
@@ -128,7 +134,7 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
             return;
         }
         if(a[0].equals("take")) {
-            require(b.contains(a[1],10)&&orders.size()<8,"无此委托或已满");
+            require(b.contains(a[1],10)&&eligible(p,b.getCompound(a[1]).getString("rank"))&&orders.size()<8,"无此委托或已满");
             var card=b.getCompound(a[1]);
             card.putString("state","UNREGISTERED");
             b.remove(a[1]);

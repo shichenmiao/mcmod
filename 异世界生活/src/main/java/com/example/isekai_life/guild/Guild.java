@@ -67,6 +67,7 @@ public class Guild {
                     }
                     say(p,"待领取 "+box.size());
                 }
+                case "depositAll" -> say(p,"已存入 "+IsekaiCurrency.depositAll(p)+" 铜");
                 case "deposit" -> {
                     var item=ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("isekai_life",a[1]+"_coin"));
                     require(item instanceof IsekaiCurrency,"无效币种");

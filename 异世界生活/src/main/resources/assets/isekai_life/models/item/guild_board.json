@@ -1,3 +1,6 @@
 {
-  "parent": "minecraft:block/bookshelf"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "isekai_life:block/guild_board"
+  }
 }

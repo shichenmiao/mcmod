@@ -42,35 +42,16 @@ public final class Gear {
             return !map.isEmpty();
         }catch(ReflectiveOperationException|LinkageError|RuntimeException ignored){return false;}
     }
-    public static void rows(ServerPlayer p,String id,List<String> labels,List<String> actions){
-        CompanionEntity c;
-        try{c=CompanionManager.get(p,id);}catch(IllegalArgumentException ex){return;}
-        labels.add("攻击 "+Math.round(c.getAttributeValue(Attributes.ATTACK_DAMAGE))+"   护甲 "+c.getArmorValue()+"   生命 "+Math.round(c.getHealth())+"/"+Math.round(c.getMaxHealth()));
-        actions.add("");
-        for(int i=0;i<9;i++){
-            ItemStack stack=i<6?c.getItemBySlot(EquipmentSlot.values()[i]):ItemStack.of(c.profile.getCompound(keyAt(i-6)));
-            labels.add(List.of("主手","副手","靴","护腿","胸甲","头盔","饰品 Ⅰ","饰品 Ⅱ","饰品 Ⅲ").get(i)+" · "+(stack.isEmpty()?"空":stack.getHoverName().getString())+"  | 主手替换 · 空手取回");
-            actions.add("equip "+id+" "+i);
-        }
-    }
-    public static void swap(ServerPlayer p,String id,int i){
-        require(i>=0&&i<9,"槽位错误");
-        var c=CompanionManager.get(p,id);
-        var hand=p.getMainHandItem();
-        if(i>=6){
-            require(hand.isEmpty()||charm(hand),"需要饰品");
-            String key=keyAt(i-6);
-            mail(p,ItemStack.of(c.profile.getCompound(key)));
-            c.profile.put(key,hand.split(1).save(new CompoundTag()));
-            c.gear.refresh(c);
-        }else{
-            var slot=EquipmentSlot.values()[i];
-            if(!hand.isEmpty()&&slot.getType()==EquipmentSlot.Type.ARMOR)require(Mob.getEquipmentSlotForItem(hand)==slot,"防具部位错误");
-            if(!hand.isEmpty()&&slot==EquipmentSlot.MAINHAND&&"qishuang".equals(id))
-                require(com.example.isekai_life.skill.EpicFightBridge.holdsSpear(p,net.minecraft.world.InteractionHand.MAIN_HAND),"柒霜只接受长矛");
-            if(!intrinsic(c.getItemBySlot(slot)))mail(p,c.getItemBySlot(slot));
-            c.setItemSlot(slot,hand.split(1));
-        }
+    static boolean spear(ItemStack stack){
+        if(stack.is(Items.TRIDENT))return true;
+        if(!ModList.get().isLoaded("epicfight"))return false;
+        try{
+            var api=Class.forName("yesman.epicfight.world.capabilities.EpicFightCapabilities");
+            var cap=api.getMethod("getItemStackCapability",ItemStack.class).invoke(null,stack);
+            if(cap==null)return false;
+            Object category=cap.getClass().getMethod("getWeaponCategory").invoke(cap);
+            return "SPEAR".equalsIgnoreCase(category instanceof Enum<?> e?e.name():String.valueOf(category));
+        }catch(ReflectiveOperationException|LinkageError ex){return false;}
     }
     static boolean charm(ItemStack s){
         return s.is(com.example.isekai_life.registry.ModItems.GUILD_CHARM.get())||s.getTags().anyMatch(t->t.location().getNamespace().equals("curios"))||s.is(Items.TOTEM_OF_UNDYING);

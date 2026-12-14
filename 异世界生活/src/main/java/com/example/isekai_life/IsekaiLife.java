@@ -74,6 +74,7 @@ public class IsekaiLife {
         // 这里只保留一处。
         com.example.isekai_life.guild.npc.GuildReceptionistEntity.register();
         com.example.isekai_life.guild.facility.TrainingDojo.registerFeedback();
+        com.example.isekai_life.guild.companion.CompanionMenu.MENUS.register(modBus);
         ModItems.register(modBus);
         ModBlocks.register(modBus);
         // 熔融异界精钢：用 Forge 原生流体注册，缺匠魂时也只是没人用（见 ModFluids）

@@ -26,6 +26,23 @@ public class IsekaiCurrency extends Item {
         person(p).putLong("walletBalance",balance);
         return balance;
     }
+    public static long depositAll(ServerPlayer p){
+        var inventory=p.getInventory();
+        var slots=new ArrayList<Integer>();
+        long amount=0;
+        for(int i=0;i<inventory.getContainerSize();i++){
+            var stack=inventory.getItem(i);
+            if(!stack.isEmpty()&&stack.getItem() instanceof IsekaiCurrency coin&&!stack.is(ModItems.STARTER.get())){
+                slots.add(i);
+                amount=Math.addExact(amount,(long)coin.value*stack.getCount());
+            }
+        }
+        // Validate the full sum before touching any inventory slot.
+        change(p,amount);
+        for(int i:slots)inventory.removeItemNoUpdate(i);
+        inventory.setChanged();
+        return amount;
+    }
     public static void withdraw(ServerPlayer p, Item item,int count) {
         if (!(item instanceof IsekaiCurrency coin) || count<1 || count>64 || item==ModItems.STARTER.get())
             throw new IllegalArgumentException("请选择硬币，数量 1~64");

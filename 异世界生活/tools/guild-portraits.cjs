@@ -40,6 +40,7 @@ for(const [id,hairColor,coat,trim] of cast)png('../entity/companions/'+id,64,64,
  for(let i=0;i<7;i++)b(id==='shichen_clone'?20+i:23,21+i,2,1,trim)
  if(id==='noah')b(22,23,4,2,trim)
 })
+require("./guild-models.cjs")(png)
 const hair=0x653846,light=0xaf5860,skin=0xf6c39b,gold=0xf5bf53,white=0xffefcc,ink=0x291e32
 for(const [level,cloth] of [[1,0x216668],[3,0x354c96],[5,0x882f58]]){
  const base='outfit_lv'+level

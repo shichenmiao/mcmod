@@ -1,7 +1,68 @@
 {
   "variants": {
-    "": {
-      "model": "minecraft:block/bookshelf"
+    "facing=north,right=false,top=false": {
+      "model": "isekai_life:block/guild_board_lower_left",
+      "y": 0
+    },
+    "facing=east,right=false,top=false": {
+      "model": "isekai_life:block/guild_board_lower_left",
+      "y": 90
+    },
+    "facing=south,right=false,top=false": {
+      "model": "isekai_life:block/guild_board_lower_left",
+      "y": 180
+    },
+    "facing=west,right=false,top=false": {
+      "model": "isekai_life:block/guild_board_lower_left",
+      "y": 270
+    },
+    "facing=north,right=false,top=true": {
+      "model": "isekai_life:block/guild_board_upper_left",
+      "y": 0
+    },
+    "facing=east,right=false,top=true": {
+      "model": "isekai_life:block/guild_board_upper_left",
+      "y": 90
+    },
+    "facing=south,right=false,top=true": {
+      "model": "isekai_life:block/guild_board_upper_left",
+      "y": 180
+    },
+    "facing=west,right=false,top=true": {
+      "model": "isekai_life:block/guild_board_upper_left",
+      "y": 270
+    },
+    "facing=north,right=true,top=false": {
+      "model": "isekai_life:block/guild_board_lower_right",
+      "y": 0
+    },
+    "facing=east,right=true,top=false": {
+      "model": "isekai_life:block/guild_board_lower_right",
+      "y": 90
+    },
+    "facing=south,right=true,top=false": {
+      "model": "isekai_life:block/guild_board_lower_right",
+      "y": 180
+    },
+    "facing=west,right=true,top=false": {
+      "model": "isekai_life:block/guild_board_lower_right",
+      "y": 270
+    },
+    "facing=north,right=true,top=true": {
+      "model": "isekai_life:block/guild_board_upper_right",
+      "y": 0
+    },
+    "facing=east,right=true,top=true": {
+      "model": "isekai_life:block/guild_board_upper_right",
+      "y": 90
+    },
+    "facing=south,right=true,top=true": {
+      "model": "isekai_life:block/guild_board_upper_right",
+      "y": 180
+    },
+    "facing=west,right=true,top=true": {
+      "model": "isekai_life:block/guild_board_upper_right",
+      "y": 270
     }
   }
 }

@@ -66,26 +66,19 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
             }
             case 1 -> {
                 row(rows,actions,GuildQuestManager.journal(p).replace("ch1_01_guild_foundation","协会奠基").replace("ch1_02_diamond_awakening","钻石觉醒").replace("rank_f_to_e","晋升考核"),"journal");
-                row(rows,actions,"大厅 Lv."+h.getInt("level")+" · 升级大厅 · 建材 "+h.getCompound("pool").getInt("steel"),"hall");
-                row(rows,actions,"升级宿舍 Lv."+h.getInt("dorm"),"dorm");
-                row(rows,actions,"捐赠手中锻钢","donate");
                 for(var entry:com.example.isekai_life.guild.companion.CompanionManager.stories().entrySet()){
                     var n=entry.getValue();
                     String id=entry.getKey();
-                    if(d.getCompound("companions").contains(id))continue;
+                    if(d.getCompound("companions").contains(id)||!GuildQuestManager.eligible(p,n.getString("rank")))continue;
                     boolean ready=d.getBoolean("side_"+id);
                     row(rows,actions,(ready?"招募 ":"支线 "+n.getString("rank")+" · 交付绿宝石 ×"+n.getInt("cost")+" ")+n.getString("name"),(ready?"recruit ":"sidequest ")+id);
                 }
             }
             case 2 -> {
                 row(rows,actions,"考核进度 · "+GuildQuestManager.journal(p).replace("ch1_01_guild_foundation","协会奠基").replace("ch1_02_diamond_awakening","钻石觉醒").replace("rank_f_to_e","晋升考核"),"journal");
-                row(rows,actions,"钱包 "+d.getLong("walletBalance")+" 铜 · 右键硬币存入","status");
+                row(rows,actions,"钱包 "+d.getLong("walletBalance")+" 铜 · 存入全部硬币","depositAll");
                 row(rows,actions,"申请晋升 · 声望 "+d.getInt("reputation"),"advance");
-                for(String coin:List.of("copper","silver","gold","platinum")){
-                    String name=Map.of("copper","铜币","silver","银币","gold","金币","platinum","白金币").get(coin);
-                    row(rows,actions,"取出一枚"+name,"withdraw "+coin+" 1");
-                    row(rows,actions,"存入背包全部"+name,"deposit "+coin);
-                }
+                row(rows,actions,"取款","bank");
             }
             case 3 -> {
                 row(rows,actions,"聊聊近况 · 好感 "+d.getInt("friendship")+"/100","chat");
@@ -96,7 +89,7 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
             }
             case 4 -> {
                 row(rows,actions,"公会成员 "+h.getCompound("members").size()+" · 地下城推荐 1~2 人 / 野外 Boss 推荐 3~4 人","teams");
-                row(rows,actions,"晋升 · 每 5 次委托可申请下一阶","advance");
+
                 var guests=h.getCompound("visitors");
                 for(String id:guests.getAllKeys()) {
                     var g=guests.getCompound(id);
@@ -105,12 +98,12 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
                 var team=d.getCompound("companions");
                 for(String id:team.getAllKeys()){
                     var c=team.getCompound(id);
-                    String status=c.getString("job").isEmpty()?"同行":"居家 · "+c.getString("job");
+                    String status=c.getString("job").isEmpty()?"同行":c.getString("job").equals("guard")?"驻守":"居家 · "+c.getString("job");
                     var body=c.hasUUID("entity")?p.serverLevel().getEntity(c.getUUID("entity")):null;
                     if(body instanceof com.example.isekai_life.guild.companion.CompanionEntity companion&&companion.resting())status="休养";
                     row(rows,actions,id+" · 好感 "+c.getInt("bond")+"/100 "+status,"roster");
                     row(rows,actions,"紧急集结 · "+id,"recall "+id);
-                    com.example.isekai_life.guild.companion.Gear.rows(p,id,rows,actions);
+
                 }
                 var jobs=DispatchService.jobs(p);
                 for(String id:jobs.getAllKeys()) {
@@ -135,7 +128,8 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
     static boolean nearBoard(ServerPlayer p) {
         var h=GuildHallSavedData.get(p).find(p.getUUID());
         if(h==null||!local(p,h)||h.contains("construction"))return false;
-        var pos=com.example.isekai_life.guild.builder.GuildBlueprintManager.at(h,-3,1,4);
+        if(!p.getPersistentData().contains("isekai:active_board"))return false;
+        var pos=net.minecraft.core.BlockPos.of(p.getPersistentData().getLong("isekai:active_board"));
         return p.blockPosition().closerThan(pos,7)&&p.level().getBlockState(pos).is(ModBlocks.BOARD.get());
     }
     public static void board(ServerPlayer p,int page) {
@@ -145,7 +139,7 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
         var pool=com.example.isekai_life.guild.quest.CommissionTemplateManager.board(p);
         if(page==0){
             for(String id:pool.getAllKeys())if(pool.contains(id,10))
-                row(rows,actions,"摘取 F · "+GuildQuestManager.describe(pool.getCompound(id)),"take "+id);
+                row(rows,actions,"摘取 "+pool.getCompound(id).getString("rank")+" · "+GuildQuestManager.describe(pool.getCompound(id)),"take "+id);
         } else {
             var targets=new ArrayList<>(List.of("iron","diamond","clear"));
             targets.addAll(person(p).getCompound("defeated").getAllKeys());
@@ -170,11 +164,6 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
             if(action.startsWith("recall ")){
                 try{com.example.isekai_life.guild.companion.Recall.start(p,permitted(p,npc),action.substring(7));}
                 catch(IllegalArgumentException ex){say(p,ex.getMessage());}
-            }else if(action.startsWith("equip ")){
-                String[] parts=action.split(" ");
-                if(parts.length!=3)return;
-                try{com.example.isekai_life.guild.companion.Gear.swap(p,parts[1],Integer.parseInt(parts[2]));}
-                catch(IllegalArgumentException e){say(p,e.getMessage());}
             }else if(action.startsWith("drop ")){
                 var parts=action.split(" ");
                 if(parts.length!=3||!parts[2].matches("[0-9]{1,2}"))return;
@@ -192,7 +181,7 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
                 }
                 say(p,"今天也要平安回来。");
             } else if(!action.isEmpty()) {
-                if(!Set.of("deposit","rumor","gift","tea","roster","advance","recruit","sidequest","board","journal","status","stamp","finish","donate","hall","dorm","withdraw","mail","post","teams","supply","insure","depart").contains(action.split(" ",2)[0]))return;
+                if(!Set.of("depositAll","rumor","gift","tea","roster","advance","recruit","sidequest","board","journal","status","stamp","finish","withdraw","mail","post","teams","supply","insure","depart").contains(action.split(" ",2)[0]))return;
                 if(Guild.run(p,action)==1&&action.startsWith("stamp ")) {
                     var l=p.serverLevel();
                     l.broadcastEntityEvent(npc,(byte)61);

@@ -38,6 +38,7 @@ public final class GuildHallSavedData extends SavedData {
         h.putString("dimension", p.level().dimension().location().toString());
         h.putLong("origin", pos.asLong());
         h.putInt("facing", facing.get2DDataValue());
+        h.putBoolean("spacious",true);
         h.putInt("level", 1);
         h.putInt("dorm", 1);
         child(h,"members").putString(key(p),"LEADER");

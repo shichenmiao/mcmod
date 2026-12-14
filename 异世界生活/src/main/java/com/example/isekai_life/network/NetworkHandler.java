@@ -37,7 +37,7 @@ public final class NetworkHandler {
      * RequestBeastActionPacket + Boss 过场拉镜 BossCutsceneTransitionPacket；
      * 同一版本里 SyncSkillTreePacket 也追加了 {@code unlockedBossMarks} 字段）。</p>
      */
-    private static final String PROTOCOL = "21";
+    private static final String PROTOCOL = "22";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))

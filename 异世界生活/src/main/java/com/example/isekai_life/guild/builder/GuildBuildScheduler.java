@@ -37,7 +37,7 @@ public class GuildBuildScheduler {
                 if(id.equals(h.getString("id")))continue;
                 var other=all.getCompound(id);
                 if(other.getString("dimension").equals(h.getString("dimension")))
-                    require(!at(h,0,0,10).closerThan(at(other,0,0,10),36),"与已有公会预留范围重叠");
+                    require(!at(h,0,0,16).closerThan(at(other,0,0,other.getBoolean("spacious")?16:10),48),"与已有公会预留范围重叠");
             }
         }
         var plan=HallBuildTask.plan(l,h,j,true);
@@ -139,10 +139,10 @@ public class GuildBuildScheduler {
         for(var p:l.players()) {
             int slot=j.getInt("slot");
             var c=center(h,slot);
-            int radius=slot==0?5:4;
-            var box=new AABB(c).inflate(radius,0,radius).expandTowards(0,9,0);
+            int radius=radius(h,slot);
+            var box=new AABB(c).inflate(radius,0,radius).expandTowards(0,19,0);
             if(!box.intersects(p.getBoundingBox())&&!(j.getBoolean("initial")&&
-                new AABB(center(h,5)).inflate(4,0,4).expandTowards(0,8,0).intersects(p.getBoundingBox())))continue;
+                new AABB(center(h,5)).inflate(radius(h,5),0,radius(h,5)).expandTowards(0,16,0).intersects(p.getBoundingBox())))continue;
             for(int z=1;z<=4;z++) {
                 var safe=at(h,0,1,z);
                 if(l.isLoaded(safe)&&l.isEmptyBlock(safe)&&l.isEmptyBlock(safe.above())&&l.getBlockState(safe.below()).isSolid()) {
@@ -156,7 +156,7 @@ public class GuildBuildScheduler {
             child(h,"woodStone").putBoolean(""+j.getInt("slot"),true);
             if(j.getBoolean("initial"))child(h,"woodStone").putBoolean("5",true);
             if(j.getInt("slot")==5&&h.getInt("dorm")>=2){
-                var pos=at(h,-2,1,13);
+                var pos=at(h,-2,1,h.getBoolean("spacious")?19:13);
                 if(l.isLoaded(pos)&&l.isEmptyBlock(pos)&&l.getEntitiesOfClass(net.minecraft.world.entity.decoration.ArmorStand.class,new AABB(pos)).isEmpty())
                     l.addFreshEntity(new net.minecraft.world.entity.decoration.ArmorStand(l,pos.getX()+.5,pos.getY(),pos.getZ()+.5));
             }

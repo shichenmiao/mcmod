@@ -123,7 +123,7 @@ public class CompanionManager extends SimpleJsonResourceReloadListener {
         String id=a[1];
         if(a[0].equals("sidequest")){
             var n=stories.get(id);
-            require(n!=null&&rank(p)>=RANKS.indexOf(n.getString("rank"))&&!person(p).getBoolean("side_"+id),"支线不可用");
+            require(n!=null&&com.example.isekai_life.guild.quest.GuildQuestManager.eligible(p,n.getString("rank"))&&!person(p).getBoolean("side_"+id),"支线不可用");
             var stack=p.getMainHandItem();
             require(n.getString("item").equals(ForgeRegistries.ITEMS.getKey(stack.getItem()).toString())&&stack.getCount()>=n.getInt("cost"),"请手持任务物品");
             stack.shrink(n.getInt("cost"));
@@ -155,7 +155,7 @@ public class CompanionManager extends SimpleJsonResourceReloadListener {
         }
         require(id.length()<=60&&count<cap&&!team.contains(id),"队伍已满或已招募");
         var n=stories.get(id);
-        if(n!=null) require(person(p).getBoolean("side_"+id),"请先完成支线");
+        if(n!=null) require(com.example.isekai_life.guild.quest.GuildQuestManager.eligible(p,n.getString("rank"))&&person(p).getBoolean("side_"+id),"请先完成支线");
         else {require(guests.contains(id),"没有此人");n=guests.getCompound(id);}
         var c=CompanionEntity.spawn(p,h,id,n.copy());
         if(n.hasUUID("visitor")&&p.serverLevel().getEntity(n.getUUID("visitor")) instanceof CompanionEntity guest)guest.discard();

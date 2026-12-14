@@ -70,6 +70,15 @@ public class CompanionEntity extends PathfinderMob {
         entityData.set(SKIN,profile.getInt("skin"));
     }
     boolean mystery(){return "mystery".equals(profile.getString("role"));}
+    public UUID contractOwner(){
+        return !mystery()&&!profile.contains("visiting")&&profile.hasUUID("owner")?profile.getUUID("owner"):null;
+    }
+    @Override public boolean isAlliedTo(Entity other){
+        return com.example.isekai_life.skill.TeamRules.isAlliedCompanion(other,this)||super.isAlliedTo(other);
+    }
+    @Override public void setTarget(LivingEntity target){
+        super.setTarget(target!=null&&isAlliedTo(target)?null:target);
+    }
     boolean owned(ServerPlayer p){return profile.hasUUID("owner")&&profile.getUUID("owner").equals(p.getUUID());}
     String id(){return profile.getString("id");}
     void applyStats(){
@@ -110,11 +119,13 @@ public class CompanionEntity extends PathfinderMob {
     void rescue(){profile.remove("down");setHealth(getMaxHealth()*.4f);setPose(Pose.STANDING);}
     public boolean hurt(DamageSource source,float amount){
         if(profile.contains("visiting")||mystery()||down()||profile.getLong("rest")>time())return false;
+        if(com.example.isekai_life.skill.TeamRules.friendlyDamage(source,this))return false;
         if(!level().isClientSide&&StoryCombat.dodge(this,source.getEntity()))return false;
         return super.hurt(source,source.getEntity()==null?amount*.15f:amount);
     }
     protected void actuallyHurt(DamageSource s,float amount){
         if(profile.contains("visiting")||mystery()||down())return;
+        if(com.example.isekai_life.skill.TeamRules.friendlyDamage(s,this))return;
         super.actuallyHurt(s,amount);
         if(getHealth()<=0&&!level().isClientSide){
             setHealth(1);
@@ -142,28 +153,7 @@ public class CompanionEntity extends PathfinderMob {
                 else say(p,profile.getString("role")+" · "+profile.getString("trait")+" · 潜行右键招募");
             }
         } else if(owned(p)){
-            if(down()&&time()<=profile.getLong("down"))rescue();
-            else if(s.is(Items.COOKED_BEEF)||s.is(ItemTags.FISHES)){
-                boolean hates=id().equals("shichen_clone")&&s.is(ItemTags.FISHES);
-                s.shrink(1);
-                bond(p,hates?-5:id().equals("shichen_clone")?10:5);
-            }else if(p.isShiftKeyDown()&&!s.isEmpty()){
-                if(Gear.charm(s)){
-                    int i=0;
-                    while(i<2&&!ItemStack.of(profile.getCompound(Gear.keyAt(i))).isEmpty())i++;
-                    mail(p,ItemStack.of(profile.getCompound(Gear.keyAt(i))));
-                    profile.put(Gear.keyAt(i),s.split(1).save(new CompoundTag()));
-                    gear.refresh(this);
-                } else {
-                    var slot=Mob.getEquipmentSlotForItem(s);
-                    if(slot==EquipmentSlot.MAINHAND&&profile.getString("role").equals("lancer")&&
-                        !com.example.isekai_life.skill.EpicFightBridge.holdsSpear(p,hand)){
-                        say(p,"柒霜只接受长矛");return InteractionResult.CONSUME;
-                    }
-                    if(!Gear.intrinsic(getItemBySlot(slot)))mail(p,getItemBySlot(slot));
-                    setItemSlot(slot,s.split(1));
-                }
-            } else say(p,profile.getString("role")+" "+Arrays.toString(profile.getIntArray("stats"))+" 好感 "+profile.getInt("bond")+"/100");
+            CompanionMenu.open(p,this);
         }
         return InteractionResult.CONSUME;
     }
@@ -199,7 +189,7 @@ public class CompanionEntity extends PathfinderMob {
                 if(isRemoved())return;
                 var h=GuildHallSavedData.get(p).find(p.getUUID());
                 if(h!=null)for(var dest:p.server.getAllLevels())if(dest.dimension().location().toString().equals(h.getString("dimension"))){
-                    var pos=at(h,0,1,15);
+                    var pos=at(h,0,1,h.getBoolean("spacious")?24:15);
                     teleportTo(dest,pos.getX()+.5,pos.getY(),pos.getZ()+.5,Set.of(),0,0);
                     break;
                 }
@@ -210,9 +200,9 @@ public class CompanionEntity extends PathfinderMob {
         String job=profile.getString("job");
         if(!job.isEmpty()){
             var home=BlockPos.of(profile.getLong("home"));
-            if(!home.closerThan(blockPosition(),8)) {getNavigation().moveTo(home.getX(),home.getY(),home.getZ(),1);return;}
+            if(!home.closerThan(blockPosition(),job.equals("guard")?4:8)) {getNavigation().moveTo(home.getX(),home.getY(),home.getZ(),1);return;}
             if(tickCount%200==0)work(p,l,job,home);
-            if(!job.equals("patrol"))return;
+            if(!job.equals("patrol")&&!job.equals("guard"))return;
         } else if(p.level()!=l||distanceTo(p)>24) {
             if(p.isAlive()&&!p.isSpectator())teleportTo(p.serverLevel(),p.getX(),p.getY(),p.getZ(),Set.of(),0,0);
             return;

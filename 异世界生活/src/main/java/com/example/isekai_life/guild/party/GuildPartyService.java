@@ -16,6 +16,28 @@ import static com.example.isekai_life.guild.Guild.*;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 @Mod.EventBusSubscriber(modid="isekai_life")
 public class GuildPartyService {
+    public static boolean sameParty(ServerLevel level,UUID owner,UUID other){
+        var hall=GuildHallSavedData.get(level).find(owner);
+        return hall!=null&&hall.getCompound("members").contains(other.toString());
+    }
+
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
+    public static void attack(net.minecraftforge.event.entity.living.LivingAttackEvent e){
+        if(com.example.isekai_life.skill.TeamRules.friendlyDamage(e.getSource(),e.getEntity()))e.setCanceled(true);
+    }
+
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
+    public static void hurt(net.minecraftforge.event.entity.living.LivingHurtEvent e){
+        if(com.example.isekai_life.skill.TeamRules.friendlyDamage(e.getSource(),e.getEntity())){
+            e.setAmount(0);
+            e.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
+    public static void direct(net.minecraftforge.event.entity.player.AttackEntityEvent e){
+        if(com.example.isekai_life.skill.TeamRules.isAlliedCompanion(e.getEntity(),e.getTarget()))e.setCanceled(true);
+    }
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e) {
         if(e.getEntity() instanceof ServerPlayer p && !person(p).getBoolean("issued")) {
             give(p,new ItemStack(ModItems.CORNERSTONE.get()));

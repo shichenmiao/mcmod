@@ -35,7 +35,7 @@ public class GuildCornerstoneBlock extends Block {
             return super.place(ctx);
         }
     }
-    public GuildCornerstoneBlock(){super(Properties.of().strength(-1,3600000));}
+    public GuildCornerstoneBlock(){super(Properties.of().strength(-1,3600000).noOcclusion().lightLevel(s->8));}
     public void setPlacedBy(Level l,BlockPos pos,BlockState state,net.minecraft.world.entity.LivingEntity who,ItemStack s) {
         if(who instanceof ServerPlayer p) {
             var data=person(p);
@@ -90,7 +90,7 @@ public class GuildCornerstoneBlock extends Block {
                 } else {
                     for(int i:new int[]{0,5}) {
                         var c=center(h,i);
-                        int r=i==0?5:4;
+                        int r=radius(h,i);
                         for(int x=-r;x<=r;x++) for(int z=-r;z<=r;z++) if(Math.abs(x)==r||Math.abs(z)==r)
                             l.sendParticles(p,net.minecraft.core.particles.ParticleTypes.END_ROD,true,c.getX()+x+.5,c.getY()+.5,c.getZ()+z+.5,1,0,0,0,0);
                     }

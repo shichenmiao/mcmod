@@ -28,7 +28,7 @@ public final class ModBlocks {
     public static final RegistryObject<Block> STONE_GUILD = BLOCKS.register("guild_cornerstone", com.example.isekai_life.guild.block.GuildCornerstoneBlock::new);
     public static final RegistryObject<Block> ANCHOR = BLOCKS.register("guild_module_anchor", () -> new Block(Block.Properties.of().strength(-1,3600000)));
     public static final RegistryObject<Block> DESK = BLOCKS.register("receptionist_anchor", () -> new Block(Block.Properties.of().strength(-1,3600000)));
-    public static final RegistryObject<Block> BOARD = BLOCKS.register("guild_board", () -> new Block(Block.Properties.of().strength(-1,3600000)));
+    public static final RegistryObject<Block> BOARD = BLOCKS.register("guild_board", com.example.isekai_life.guild.block.GuildBoardBlock::new);
     private ModBlocks() {
     }
 

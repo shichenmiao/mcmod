@@ -107,6 +107,7 @@ public final class EpicFightBridge {
      * @return 是否成功发起调用；<b>不代表处决一定生效</b>（它内部还有前置条件）
      */
     public static boolean execute(ServerPlayer player, LivingEntity target) {
+        if(TeamRules.isAlliedCompanion(player,target))return false;
         probe();
         if (executeTarget == null) {
             return false;
@@ -246,6 +247,7 @@ public final class EpicFightBridge {
      * @return 是否成功播放
      */
     public static boolean playExecutionAnimation(ServerPlayer player, LivingEntity target) {
+        if(TeamRules.isAlliedCompanion(player,target))return false;
         probe();
         if (getEntityPatch == null || playAnimationSync == null
                 || daggerExecute == null || daggerExecuted == null) {

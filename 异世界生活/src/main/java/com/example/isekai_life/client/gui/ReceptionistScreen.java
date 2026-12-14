@@ -62,6 +62,7 @@ public class ReceptionistScreen extends Screen {
         for(int i=0;i<capacity&&i+offset<data.rows().size();i++){
             int row=i+offset;
             String cmd=data.actions().get(row);
+            if(cmd.equals("bank")){bank(top+extra+96+i*20);continue;}
             int pad=cmd.startsWith("slot ")||cmd.equals("roster")?20:0;
             String label=data.rows().get(row);
             if(cmd.equals("roster")){
@@ -74,6 +75,17 @@ public class ReceptionistScreen extends Screen {
         if(offset>0)button(left+7,y,55,"上一页",()->{offset=Math.max(0,offset-capacity);rebuildWidgets();});
         if(offset+capacity<data.rows().size())button(left+w-62,y,55,"下一页",()->{offset+=capacity;rebuildWidgets();});
         button(width/2-28,y,56,"离开",this::onClose);
+    }
+    private int denomination;
+    private void bank(int y){
+        String[] names={"铜币","银币","金币","白金币"};
+        String[] ids={"copper","silver","gold","platinum"};
+        int size=(w-22)/4;
+        button(left+7,y,size,"◀ "+names[denomination]+" ▶",()->{denomination=(denomination+1)%4;rebuildWidgets();});
+        int i=1;
+        for(int count:new int[]{1,10,64}){
+            button(left+7+(size+2)*i++,y,size,"取出 "+count+" 枚",()->send(2,"withdraw "+ids[denomination]+" "+count));
+        }
     }
     private String pending="";
     private int dragged=-1;

@@ -21,7 +21,7 @@ public class GuildBlueprintManager {
     private static final Map<String,CompoundTag> CACHE=new HashMap<>();
     public static CompoundTag read(String path) {
         return CACHE.computeIfAbsent(path,name->{
-            try(var in=GuildBlueprintManager.class.getResourceAsStream("/assets/isekai_life/blueprints/"+(name.startsWith("legacy/")?name+".nbt":"guild/"+name+".blueprint"))) {
+            try(var in=GuildBlueprintManager.class.getResourceAsStream("/assets/isekai_life/blueprints/"+((name.startsWith("legacy/")||name.startsWith("classic/"))?name+".nbt":"guild/"+name+".blueprint"))) {
                 if(in==null) throw new IllegalArgumentException("缺少蓝图 "+name);
                 return NbtIo.readCompressed(in);
             } catch(IOException e) { throw new IllegalArgumentException("蓝图读取失败 "+name); }
@@ -31,22 +31,31 @@ public class GuildBlueprintManager {
         Direction d=Direction.from2DDataValue(h.getInt("facing"));
         return BlockPos.of(h.getLong("origin")).relative(d,z).relative(d.getCounterClockWise(),x).above(y);
     }
+    public static int radius(CompoundTag hall,int slot){
+        if(slot==0)return hall.getBoolean("spacious")?8:5;
+        return slot==5&&hall.getBoolean("spacious")?7:4;
+    }
+    private static String template(CompoundTag h,String name){
+        if(!h.getBoolean("spacious")&&(name.startsWith("main_hall/")||name.startsWith("dormitory/")))return "classic/"+name;
+        return name;
+    }
     public static BlockPos center(CompoundTag h,int slot) {
-        if(slot==0) return at(h,0,0,6);
-        for(Tag t:read("main_hall/hall_lv"+h.getInt("level")).getList("tile_entities",10)) {
+        if(slot==0) return at(h,0,0,radius(h,0)+1);
+        for(Tag t:read(template(h,"main_hall/hall_lv"+h.getInt("level"))).getList("tile_entities",10)) {
             var a=(CompoundTag)t;
             if(a.contains("dx")&&a.contains("dz")&&a.getInt("slot_id")==slot) return at(h,a.getInt("dx"),0,1+a.getInt("dz"));
         }
         // Structurize 扫描普通标记方块时可能不保留自定义坐标标签。
+        if(h.getBoolean("spacious")&&slot>=1&&slot<=5)return at(h,slot==5?0:(slot%2==1?-13:13),0,slot<=2?9:25);
         if(slot>=1&&slot<=5)return at(h,slot==5?0:(slot%2==1?-10:10),0,slot<=2?6:16);
         throw new IllegalArgumentException("缺少扩建锚点");
     }
     public static Map<BlockPos,BlockState> blocks(ServerLevel level,CompoundTag h,int slot,String file) {
         var result=new LinkedHashMap<BlockPos,BlockState>();
         if(file.isEmpty()) return result;
-        var n=read(file);
+        var n=read(template(h,file));
         int w=n.getShort("size_x"),d=n.getShort("size_z");
-        require(w==(slot==0?11:9)&&d==w&&n.getShort("size_y")>0&&n.getShort("size_y")<=64,"蓝图尺寸错误 "+file);
+        require(w==radius(h,slot)*2+1&&d==w&&n.getShort("size_y")>0&&n.getShort("size_y")<=64,"蓝图尺寸错误 "+file);
         var origin=center(h,slot);
         var rotation=Rotation.values()[h.getInt("facing")];
         var palette=n.getList("palette",10).stream().map(t->NbtUtils.readBlockState(
@@ -65,7 +74,8 @@ public class GuildBlueprintManager {
     private static boolean inModule(CompoundTag h,BlockPos pos) {
         for(int i=1;i<=5;i++) if(i==5 || h.getCompound("slot"+i).getInt("level")>0) {
             var c=center(h,i);
-            if(Math.abs(pos.getX()-c.getX())<=4 && Math.abs(pos.getZ()-c.getZ())<=4) return true;
+            int r=radius(h,i);
+            if(Math.abs(pos.getX()-c.getX())<=r && Math.abs(pos.getZ()-c.getZ())<=r) return true;
         }
         return false;
     }

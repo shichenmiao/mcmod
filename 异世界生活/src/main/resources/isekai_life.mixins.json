@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "isekai_life.refmap.json",
   "mixins": [
+    "common.GuildAllianceMixin",
     "common.LivingVisibilityMixin",
     "common.ResurrectionExecuteMixin",
     "common.CombatEvolutionAssassinateMixin",

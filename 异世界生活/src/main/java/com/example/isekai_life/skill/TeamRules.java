@@ -1,28 +1,31 @@
 package com.example.isekai_life.skill;
 
-/**
- * 友军过滤口径——<b>纯逻辑，零 Minecraft 依赖</b>。
- *
- * <h2>为什么要有一个统一口径</h2>
- * 本模组里「对谁生效」的判定散在四五处：AOE 技能（血之狂宴 / 灾兆群袭）、治疗转化
- * （牧师伤害流派）、召唤物与宠物的归属、友方 NPC 的保护。每处手写一遍
- * 「这不是我自己 && 不是队友 && 不是我宠物 && 不是友方 NPC」的结果是必然分叉：
- * 有一处漏掉宠物，玩家的狗就会被自己的狂宴打死。
- *
- * <p>所以判定收敛到这一个类，输入是<b>已经算好的四个布尔</b>而不是实体对象——
- * 因为「是否同队 / 是否自己的宠物 / 是否友方 NPC」各自需要不同的 MC 侧查询
- * （scoreboard team、{@code getOwner()}、整合包 NPC 标记），把它们留在调用点，
- * 这个类就能在零 MC 依赖的 selfCheck 里被完整覆盖。</p>
- *
- * <h2>两个渠道的区别</h2>
- * <ul>
- *   <li><b>敌对渠道</b>（{@link #canAffectAsEnemy}）：打伤害 / 施加负面效果。友军必须全部排除；
- *       自己也在排除之列（自己不该被自己的 AOE 打到）。</li>
- *   <li><b>友方渠道</b>（{@link #canAffectAsAlly}）：治疗 / 增益 / 护盾。同队、宠物、友方 NPC 都算；
- *       <b>自己也算</b>——自我治疗是常态，不应被「友军过滤」挡掉。</li>
- * </ul>
- */
+import com.example.isekai_life.guild.companion.CompanionEntity;
+import com.example.isekai_life.guild.party.GuildPartyService;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.server.level.ServerLevel;
+import java.util.UUID;
+
+/** 统一处理实体归属和技能的友军判定。 */
 public final class TeamRules {
+
+    public static boolean isAlliedCompanion(Entity attacker,Entity target) {
+        if (!(target instanceof CompanionEntity ally) || attacker==null) return false;
+        UUID owner=ally.contractOwner();
+        if(owner==null)return false;
+        if(attacker instanceof Projectile projectile && projectile.getOwner()!=null)attacker=projectile.getOwner();
+        UUID id=attacker instanceof CompanionEntity companion ? companion.contractOwner()
+            : attacker instanceof OwnableEntity pet ? pet.getOwnerUUID() : attacker.getUUID();
+        return owner.equals(id) || id!=null && target.level() instanceof ServerLevel level
+            && GuildPartyService.sameParty(level,owner,id);
+    }
+
+    public static boolean friendlyDamage(DamageSource source,Entity target){
+        return isAlliedCompanion(source.getEntity(),target)||isAlliedCompanion(source.getDirectEntity(),target);
+    }
 
     private TeamRules() {
     }
