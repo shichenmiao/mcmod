@@ -33,6 +33,17 @@ public class GuildMerchant {
             }
         }
     }
+    public static void exchange(ServerPlayer p,CompoundTag h){
+        require(HallSlotManager.level(h,"appraisal")>0,"需要鉴定行");
+        var s=p.getMainHandItem();
+        require(s.is(ModItems.GUILD_CHARM.get())||s.getTags().anyMatch(t->t.location().getNamespace().equals("curios")),"请手持重复饰品");
+        for(var other:p.getInventory().items)if(ItemStack.isSameItemSameTags(s,other)&&(other!=s||s.getCount()>1)){
+            other.shrink(1);s.shrink(1);
+            give(p,new ItemStack(ModItems.APPRAISAL_VOUCHER.get()));
+            return;
+        }
+        throw new IllegalArgumentException("同款饰品不足两件");
+    }
     public static void trade(ServerPlayer p,CompoundTag h,String[] args) {
         String type=args[1];
         var drop=deliveryTarget(p,args);
@@ -79,6 +90,14 @@ public class GuildMerchant {
                 reward=new ItemStack(Items.COOKED_BEEF,lv*2);
             }
             case "appraisal" -> {
+                if(hand.is(ModItems.UNIDENTIFIED_RELIC.get())){
+                    if(p.getOffhandItem().is(ModItems.APPRAISAL_VOUCHER.get()))p.getOffhandItem().shrink(1);
+                    else IsekaiCurrency.change(p,-40);
+                    hand.shrink(1);
+                    reward=p.getRandom().nextBoolean()?new ItemStack(ModItems.GUILD_CHARM.get()):
+                        net.minecraft.world.item.enchantment.EnchantmentHelper.enchantItem(p.getRandom(),new ItemStack(ModItems.GUILD_BLADE.get()),10*lv,false);
+                    break;
+                }
                 require(hand.is(Items.AMETHYST_SHARD),"请提供紫水晶碎片");
                 IsekaiCurrency.change(p,-40);
                 hand.shrink(1);

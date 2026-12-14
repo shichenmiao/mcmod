@@ -1,0 +1,29 @@
+package com.example.isekai_life.client.gui;
+
+import com.example.isekai_life.guild.npc.DeskPacket;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.api.distmarker.Dist;
+import java.util.List;
+
+// Opt-in render smoke test. No player, world or networking required.
+@Mod.EventBusSubscriber(modid="isekai_life",value=Dist.CLIENT)
+public class GuildPreview {
+    private static int tick;
+    @SubscribeEvent public static void preview(TickEvent.ClientTickEvent event){
+        var mc=Minecraft.getInstance();
+        if(event.phase!=TickEvent.Phase.END||mc.getOverlay()!=null||mc.screen==null)return;
+        tick++;
+        switch(tick){
+            case 15 -> ReceptionistScreen.show(new DeskPacket(1,0,3,"日安，剑士。今天的委托已经整理好了。",List.of("盖章承接 · 讨伐僵尸  0/12   奖励 300 铜","交付结算 · 粗铁采集  8/8   奖励 300 铜","批量登记","批量交付"),List.of("stamp 1","finish 2","stamp all","finish all")));
+            case 45,75,105,135 -> Screenshot.grab(mc.gameDirectory,"guild-"+tick+".png",mc.getMainRenderTarget(),s->{});
+            case 50 -> ReceptionistScreen.show(new DeskPacket(-1,0,1,"每日委托",List.of("F · 僵尸 12","F · 骷髅 9","F · 粗铁 14","F · 骷髅 11"),List.of("take 1","take 2","take 3","take 4")));
+            case 80 -> ReceptionistScreen.show(new DeskPacket(-2,1,75,"大厅 Lv.3   宿舍 Lv.2   锻钢 12",List.of("槽 1 · 锻钢铁匠铺 Lv.1   锻钢 4","槽 1 · 冒险者酒馆 Lv.1   锻钢 4","槽 1 · 魔导书库 Lv.1   锻钢 4"),List.of("slot 1 blacksmith","slot 1 tavern","slot 1 arcane_library")));
+            case 110 -> ReceptionistScreen.show(new DeskPacket(-2,3,75,"仓库",List.of("minecraft:diamond 48","minecraft:oak_log 23","橡木木板"),List.of("","","craft minecraft:oak_planks")));
+            case 155 -> mc.stop();
+        }
+    }
+}

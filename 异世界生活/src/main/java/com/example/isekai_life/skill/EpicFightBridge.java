@@ -34,6 +34,18 @@ import java.lang.reflect.Method;
  * 「站在地上做空中动作」，而玩家根本看不到处决动作。相关代码已全部删除。
  */
 public final class EpicFightBridge {
+    public static boolean spearThrust(LivingEntity entity) {
+        probe();
+        if(getEntityPatch==null||playAnimationSync==null)return false;
+        try {
+            Object patch=getEntityPatch.invoke(null,entity,Class.forName(LIVING_PATCH_CLASS));
+            if(patch==null)return false;
+            Object attack=Class.forName(ANIMATIONS_CLASS).getField("BIPED_MOB_SPEAR_TWOHAND1").get(null);
+            playAnimationSync.invoke(patch,attack,0f);
+            return true;
+        } catch(ReflectiveOperationException | LinkageError | RuntimeException unavailable){return false;}
+    }
+
     public static boolean holdsSpear(ServerPlayer player, net.minecraft.world.InteractionHand hand) {
         return com.example.isekai_life.compat.WeaponGate.isSpear(player,hand);
     }

@@ -12,10 +12,37 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid="isekai_life",value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
 public class GuildRenderers {
+    public static ResourceLocation companion(String id,int fallback){
+        var texture=ResourceLocation.fromNamespaceAndPath("isekai_life","textures/entity/companions/"+id+".png");
+        return net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(texture).isPresent()?texture:ReceptionistScreen.art("outfit_lv"+fallback);
+    }
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers e){
         e.registerEntityRenderer(CompanionEntity.TYPE.get(),ctx->new HumanoidMobRenderer<CompanionEntity,HumanoidModel<CompanionEntity>>(
-            ctx,new HumanoidModel<>(ctx.bakeLayer(ModelLayers.PLAYER)),.4f){
-            public ResourceLocation getTextureLocation(CompanionEntity c){return ReceptionistScreen.art("outfit_lv"+c.skin());}
+            ctx,new HumanoidModel<CompanionEntity>(ctx.bakeLayer(ModelLayers.PLAYER)){
+                public void setupAnim(CompanionEntity n,float f,float a,float t,float yaw,float pitch){
+                    super.setupAnim(n,f,a,t,yaw,pitch);
+                    if(n.appearance().equals("mystery")&&n.tickCount%160<30){
+                        rightArm.xRot=-2.35f;rightArm.yRot=-.45f;
+                    }
+                    if(n.appearance().equals("qishuang")){
+                        rightArm.xRot=-1.3f-attackTime*.6f;
+                        rightArm.yRot=-.22f;
+                    }
+                }
+            },.4f){
+            {
+                addLayer(new net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer<>(this,
+                    new HumanoidModel<>(ctx.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
+                    new HumanoidModel<>(ctx.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)),ctx.getModelManager()));
+            }
+            public ResourceLocation getTextureLocation(CompanionEntity c){
+                var mc=net.minecraft.client.Minecraft.getInstance();
+                if(c.appearance().equals("mystery")&&mc.getConnection()!=null){
+                    var players=mc.getConnection().getOnlinePlayers().stream().sorted(java.util.Comparator.comparing(i->i.getProfile().getId())).toList();
+                    if(!players.isEmpty())return players.get(Math.floorMod(c.getUUID().hashCode(),players.size())).getSkinLocation();
+                }
+                return companion(c.appearance(),c.skin());
+            }
         });
         e.registerEntityRenderer(GuildReceptionistEntity.TYPE.get(),ctx->new HumanoidMobRenderer<GuildReceptionistEntity,HumanoidModel<GuildReceptionistEntity>>(
             ctx,new HumanoidModel<GuildReceptionistEntity>(ctx.bakeLayer(ModelLayers.PLAYER)){

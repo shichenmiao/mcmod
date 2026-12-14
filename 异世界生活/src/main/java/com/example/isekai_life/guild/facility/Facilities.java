@@ -28,6 +28,7 @@ public class Facilities {
             if(slot==0||h.contains("construction")||!l.dimension().location().toString().equals(h.getString("dimension")))continue;
             var c=center(h,slot);
             if(!l.isLoaded(c))continue;
+            Ranch.tick(l,h,c);
             for(var pos:BlockPos.betweenClosed(c.offset(-3,1,-3),c.offset(3,2,3))){
                 if(!l.isLoaded(pos))continue;
                 var state=l.getBlockState(pos);
@@ -43,8 +44,8 @@ public class Facilities {
         int index=HallSlotManager.slot(h,"guild_warehouse");
         if(index==0 || !local(p,h)) return result;
         var center=center(h,index);
-        for(int x=-4;x<=4;x++) for(int z=-4;z<=4;z++) {
-            var pos=center.offset(x,1,z);
+        for(int y=1;y<=2;y++)for(int x=-4;x<=4;x++) for(int z=-4;z<=4;z++) {
+            var pos=center.offset(x,y,z);
             if(p.level().isLoaded(pos)&&p.level().getBlockEntity(pos) instanceof Container c) result.add(c);
         }
         return result;

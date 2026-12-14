@@ -55,6 +55,7 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
             com.example.isekai_life.guild.npc.DeskPacket.board(p,0);
             e.setCanceled(true);
         }
+        if(s.is(ModBlocks.ANCHOR.get())) com.example.isekai_life.guild.npc.Management.open(p,1,"");
         if(s.is(ModBlocks.DESK.get())) Guild.run(p,"journal");
     }
     @SubscribeEvent public static void daily(TickEvent.PlayerTickEvent e) {
@@ -64,7 +65,7 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
     public static String journal(ServerPlayer p) {
         var d=person(p);
         String result="评级 "+(d.contains("rank")?d.getString("rank"):"F")+" 声望 "+d.getInt("reputation");
-        for(var q:quests) if(!d.getBoolean(q.id)) return result+" | "+q.id+" "+q.target+" "+d.getInt(q.id+"_progress")+"/"+q.count;
+        for(var q:quests) if(!d.getBoolean(q.id)) return result+" | "+q.id+" "+GuildLabels.label(q.target)+" "+d.getInt(q.id+"_progress")+"/"+q.count;
         return result+" | 本章完成";
     }
     static void progress(ServerPlayer p,String event,String target) {
@@ -113,7 +114,7 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
         }
     }
     public static String describe(CompoundTag card) {
-        return card.getString("id")+" "+card.getString("state")+" "+card.getInt("progress")+"/"+card.getInt("count")+" +"+card.getInt("reward");
+        return GuildLabels.label(card.getString("id"))+"  "+card.getInt("progress")+"/"+card.getInt("count")+"  奖励 "+card.getInt("reward")+" 铜";
     }
     public static void action(ServerPlayer p,CompoundTag h,String[] a) {
         var d=person(p);

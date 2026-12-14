@@ -92,6 +92,12 @@ public final class ModItems {
     public static final RegistryObject<Item> GOLD_COIN = ITEMS.register("gold_coin", () -> new com.example.isekai_life.guild.currency.IsekaiCurrency(10000));
     public static final RegistryObject<Item> PLATINUM_COIN = ITEMS.register("platinum_coin", () -> new com.example.isekai_life.guild.currency.IsekaiCurrency(1000000));
     public static final RegistryObject<Item> STARTER = ITEMS.register("starter", () -> new com.example.isekai_life.guild.currency.IsekaiCurrency(500));
+    public static final RegistryObject<Item> UNIDENTIFIED_RELIC = ITEMS.register("unidentified_relic", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> APPRAISAL_VOUCHER = ITEMS.register("appraisal_voucher", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> GUILD_CHARM = ITEMS.register("guild_charm", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> GUILD_BLADE = ITEMS.register("guild_blade", () -> new net.minecraft.world.item.SwordItem(net.minecraft.world.item.Tiers.DIAMOND,3,-2.4f,new Item.Properties()));
+    public static final RegistryObject<Item> MONSTER_CORE = ITEMS.register("monster_core", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> RARE_CATALYST = ITEMS.register("rare_catalyst", () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> GUILD_SCROLL = ITEMS.register("guild_scroll",com.example.isekai_life.guild.dormitory.DormitoryService.Scroll::new);
     public static final RegistryObject<Item> CORNERSTONE = ITEMS.register("guild_cornerstone", com.example.isekai_life.guild.block.GuildCornerstoneBlock.StoneItem::new);
     public static final RegistryObject<Item> FORGE_STEEL_INGOT = ITEMS.register("forge_steel_ingot",

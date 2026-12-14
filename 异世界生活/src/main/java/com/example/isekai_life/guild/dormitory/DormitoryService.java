@@ -21,6 +21,15 @@ import static com.example.isekai_life.guild.builder.GuildBlueprintManager.*;
 
 @Mod.EventBusSubscriber(modid="isekai_life")
 public class DormitoryService {
+    public static void release(ServerPlayer p,CompoundTag h){
+        var beds=child(h,"beds");
+        if(beds.contains(key(p))&&BlockPos.of(beds.getLong(key(p))).equals(p.getRespawnPosition())&&
+            p.getRespawnDimension().location().toString().equals(h.getString("dimension")))
+            p.setRespawnPosition(p.getRespawnDimension(),null,0,false,false);
+        beds.remove(key(p));
+        person(p).remove("bed");
+        GuildHallSavedData.get(p).setDirty();
+    }
     @SubscribeEvent public static void bind(PlayerInteractEvent.RightClickBlock e) {
         if(!(e.getEntity() instanceof ServerPlayer p)) return;
         var h=GuildHallSavedData.get(p).find(p.getUUID());
@@ -31,6 +40,7 @@ public class DormitoryService {
         if(s.getValue(BedBlock.PART)==BedPart.FOOT) pos=pos.relative(s.getValue(BedBlock.FACING));
         if(!center(h,5).closerThan(pos,4.5)) return;
         var beds=child(h,"beds");
+        for(String id:new HashSet<>(beds.getAllKeys()))if(!h.getCompound("members").contains(id))beds.remove(id);
         for(String id:beds.getAllKeys()) if(!id.equals(key(p))&&beds.getLong(id)==pos.asLong()) {
             say(p,"该床已有主人");
             e.setCanceled(true);
@@ -56,6 +66,10 @@ public class DormitoryService {
         public net.minecraft.world.InteractionResultHolder<ItemStack> use(net.minecraft.world.level.Level level,
             net.minecraft.world.entity.player.Player user,net.minecraft.world.InteractionHand hand) {
             var s=user.getItemInHand(hand);
+            if(user.isShiftKeyDown()){
+                if(user instanceof ServerPlayer p)com.example.isekai_life.guild.npc.Management.open(p,4,"");
+                return net.minecraft.world.InteractionResultHolder.sidedSuccess(s,level.isClientSide);
+            }
             if(user instanceof ServerPlayer p) {
                 var h=GuildHallSavedData.get(p).find(p.getUUID());
                 if(h==null||h.getInt("dorm")<4||!person(p).contains("bed"))return net.minecraft.world.InteractionResultHolder.fail(s);

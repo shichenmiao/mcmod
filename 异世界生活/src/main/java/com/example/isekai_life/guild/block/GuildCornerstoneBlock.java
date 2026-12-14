@@ -67,7 +67,7 @@ public class GuildCornerstoneBlock extends Block {
             for(String id:db.halls.getAllKeys()) {
                 var h=db.halls.getCompound(id);
                 if(h.getLong("origin")==pos.asLong()&&h.getString("dimension").equals(level.dimension().location().toString())) {
-                    if(h.getCompound("members").contains(key(p))) Guild.run(p,"status");
+                    if(h.getCompound("members").contains(key(p))) com.example.isekai_life.guild.npc.Management.open(p,0,"");
                     else GuildPartyService.apply(p,h);
                     return InteractionResult.CONSUME;
                 }

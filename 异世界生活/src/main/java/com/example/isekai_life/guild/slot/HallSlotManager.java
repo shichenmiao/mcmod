@@ -77,6 +77,7 @@ public class HallSlotManager {
         require(steel+stores.stream().mapToInt(c->c.countItem(ModItems.FORGE_STEEL_INGOT.get())).sum()>=cost,"需要锻钢 "+cost);
         var job=GuildBuildScheduler.job(slot,old,next);
         job.put("commit",commit);
+        job.putInt("paid",cost);
         GuildBuildScheduler.start(p.serverLevel(),h,job);
         pool.putInt("steel",Math.max(0,steel-cost));
         int missing=cost-steel;

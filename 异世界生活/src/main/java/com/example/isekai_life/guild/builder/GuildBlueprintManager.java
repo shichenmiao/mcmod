@@ -21,7 +21,7 @@ public class GuildBlueprintManager {
     private static final Map<String,CompoundTag> CACHE=new HashMap<>();
     public static CompoundTag read(String path) {
         return CACHE.computeIfAbsent(path,name->{
-            try(var in=GuildBlueprintManager.class.getResourceAsStream("/assets/isekai_life/blueprints/guild/"+name+".blueprint")) {
+            try(var in=GuildBlueprintManager.class.getResourceAsStream("/assets/isekai_life/blueprints/"+(name.startsWith("legacy/")?name+".nbt":"guild/"+name+".blueprint"))) {
                 if(in==null) throw new IllegalArgumentException("缺少蓝图 "+name);
                 return NbtIo.readCompressed(in);
             } catch(IOException e) { throw new IllegalArgumentException("蓝图读取失败 "+name); }
@@ -35,8 +35,10 @@ public class GuildBlueprintManager {
         if(slot==0) return at(h,0,0,6);
         for(Tag t:read("main_hall/hall_lv"+h.getInt("level")).getList("tile_entities",10)) {
             var a=(CompoundTag)t;
-            if(a.getInt("slot_id")==slot) return at(h,a.getInt("dx"),0,1+a.getInt("dz"));
+            if(a.contains("dx")&&a.contains("dz")&&a.getInt("slot_id")==slot) return at(h,a.getInt("dx"),0,1+a.getInt("dz"));
         }
+        // Structurize 扫描普通标记方块时可能不保留自定义坐标标签。
+        if(slot>=1&&slot<=5)return at(h,slot==5?0:(slot%2==1?-10:10),0,slot<=2?6:16);
         throw new IllegalArgumentException("缺少扩建锚点");
     }
     public static Map<BlockPos,BlockState> blocks(ServerLevel level,CompoundTag h,int slot,String file) {
@@ -44,15 +46,19 @@ public class GuildBlueprintManager {
         if(file.isEmpty()) return result;
         var n=read(file);
         int w=n.getShort("size_x"),d=n.getShort("size_z");
+        require(w==(slot==0?11:9)&&d==w&&n.getShort("size_y")>0&&n.getShort("size_y")<=64,"蓝图尺寸错误 "+file);
         var origin=center(h,slot);
         var rotation=Rotation.values()[h.getInt("facing")];
         var palette=n.getList("palette",10).stream().map(t->NbtUtils.readBlockState(
             level.holderLookup(Registries.BLOCK),(CompoundTag)t).rotate(rotation)).toList();
         int[] packed=n.getIntArray("blocks");
+        require(packed.length*2>=w*d*n.getShort("size_y"),"蓝图方块数据不完整 "+file);
         for(int i=0;i<w*d*n.getShort("size_y");i++){
             var pos=origin.offset(new BlockPos(i%w-w/2,i/(w*d),i/w%d-d/2).rotate(rotation));
             if(slot==0 && inModule(h,pos)) continue;
-            result.put(pos,palette.get((packed[i/2]>>>(i%2==0?16:0))&65535));
+            int index=(packed[i/2]>>>(i%2==0?16:0))&65535;
+            require(index<palette.size(),"无效调色板索引 "+file);
+            result.put(pos,palette.get(index));
         }
         return result;
     }

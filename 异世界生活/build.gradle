@@ -20,7 +20,10 @@ minecraft {
             property 'forge.logging.console.level', 'debug'
             mods { "isekai_life" { source sourceSets.main } }
         }
-        client { property 'forge.enabledGameTestNamespaces', mod_id }
+        client {
+            property 'forge.enabledGameTestNamespaces', mod_id
+            if (project.hasProperty('guildPreview')) workingDirectory project.file('build/guild-preview')
+        }
         server { property 'forge.enabledGameTestNamespaces', mod_id; args '--nogui' }
         gameTestServer {
             property 'forge.enabledGameTestNamespaces', mod_id
@@ -34,6 +37,7 @@ minecraft {
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
+if (project.hasProperty('guildPreview')) sourceSets.main.java.srcDir 'src/guildPreview/java'
 if (project.hasProperty('guildChecks')) {
     sourceSets.main.java.srcDir 'src/guildTest/java'
     sourceSets.main.resources.srcDir 'src/guildTest/resources'

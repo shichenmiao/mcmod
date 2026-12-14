@@ -161,7 +161,12 @@ public class CompanionManager extends SimpleJsonResourceReloadListener {
         if(n.hasUUID("visitor")&&p.serverLevel().getEntity(n.getUUID("visitor")) instanceof CompanionEntity guest)guest.discard();
         var record=child(team,id);
         record.putUUID("entity",c.getUUID());
+        Recall.remember(c);
         record.putInt("bond",50);
+        if(id.equals("shichen_clone")&&(person(p).getBoolean("shichen_egg_steak_gifted")||person(p).getBoolean("hiddenBond"))){
+            c.bond(p,15);
+            say(p,"时辰 · 那次你请我吃牛排，这次换我守护你。");
+        }
         guests.remove(id);
         say(p,"已招募 "+n.getString("name"));
     }

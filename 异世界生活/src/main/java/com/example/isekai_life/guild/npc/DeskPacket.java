@@ -48,24 +48,24 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
         var d=person(p);
         var rows=new ArrayList<String>();
         var actions=new ArrayList<String>();
-        String greeting=p.getHealth()<p.getMaxHealth()*.35?"你受伤了！先休息一下吧。":
-            (p.level().isDay()?"日安":"晚上好")+"，"+PlayerData.getOath(p).id()+" · "+ProfessionData.profession(p).name()+"。";
+        String greeting=p.getHealth()<p.getMaxHealth()*.30?"你受伤了！先休息一下吧。":
+            (p.level().isDay()?"日安":"晚上好")+"，"+GuildLabels.label(PlayerData.getOath(p).id())+(ProfessionData.profession(p).isReal()?" · "+GuildLabels.label(ProfessionData.profession(p).id()):"")+"。";
         switch(page) {
             case 0 -> {
                 var orders=d.getCompound("orders");
                 for(String id:orders.getAllKeys()){
                     var c=orders.getCompound(id);
                     boolean stamp=c.getString("state").equals("UNREGISTERED");
-                    row(rows,actions,(stamp?"盖章 ":"交付 ")+GuildQuestManager.describe(c),(stamp?"stamp ":"finish ")+id);
+                    row(rows,actions,(stamp?"盖章承接 · ":"交付结算 · ")+GuildQuestManager.describe(c),(stamp?"stamp ":"finish ")+id);
                 }
                 if(h.getInt("level")>=3) {
                     row(rows,actions,"批量登记","stamp all");
                     row(rows,actions,"批量交付","finish all");
                 }
-                row(rows,actions,"查看委托板","board");
+                row(rows,actions,"前往主线与支线","quests");
             }
             case 1 -> {
-                row(rows,actions,GuildQuestManager.journal(p),"journal");
+                row(rows,actions,GuildQuestManager.journal(p).replace("ch1_01_guild_foundation","协会奠基").replace("ch1_02_diamond_awakening","钻石觉醒").replace("rank_f_to_e","晋升考核"),"journal");
                 row(rows,actions,"大厅 Lv."+h.getInt("level")+" · 升级大厅 · 建材 "+h.getCompound("pool").getInt("steel"),"hall");
                 row(rows,actions,"升级宿舍 Lv."+h.getInt("dorm"),"dorm");
                 row(rows,actions,"捐赠手中锻钢","donate");
@@ -78,12 +78,20 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
                 }
             }
             case 2 -> {
-                row(rows,actions,"考核进度 · "+GuildQuestManager.journal(p),"journal");
+                row(rows,actions,"考核进度 · "+GuildQuestManager.journal(p).replace("ch1_01_guild_foundation","协会奠基").replace("ch1_02_diamond_awakening","钻石觉醒").replace("rank_f_to_e","晋升考核"),"journal");
                 row(rows,actions,"钱包 "+d.getLong("walletBalance")+" 铜 · 右键硬币存入","status");
-                for(String coin:List.of("copper","silver","gold","platinum"))row(rows,actions,"取出 1 × "+coin,"withdraw "+coin+" 1");
+                row(rows,actions,"申请晋升 · 声望 "+d.getInt("reputation"),"advance");
+                for(String coin:List.of("copper","silver","gold","platinum")){
+                    String name=Map.of("copper","铜币","silver","银币","gold","金币","platinum","白金币").get(coin);
+                    row(rows,actions,"取出一枚"+name,"withdraw "+coin+" 1");
+                    row(rows,actions,"存入背包全部"+name,"deposit "+coin);
+                }
             }
             case 3 -> {
                 row(rows,actions,"聊聊近况 · 好感 "+d.getInt("friendship")+"/100","chat");
+                row(rows,actions,"赠送主手鲜花 · 好感 +3","gift");
+                row(rows,actions,"打听情报 · 25 铜","rumor");
+                if(d.getInt("friendship")>=30&&!d.getBoolean("friendQuest"))row(rows,actions,"莉雅的茶会 · 蜂蜜瓶换 200 铜","tea");
                 row(rows,actions,"领取邮箱物品","mail");
             }
             case 4 -> {
@@ -92,19 +100,32 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
                 var guests=h.getCompound("visitors");
                 for(String id:guests.getAllKeys()) {
                     var g=guests.getCompound(id);
-                    row(rows,actions,"招募 · "+g.getString("name")+" / "+g.getString("role")+" / "+g.getString("trait"),"recruit "+id);
+                    row(rows,actions,"招募 · "+g.getString("name")+" / "+GuildLabels.label(g.getString("role"))+" / "+g.getString("trait"),"recruit "+id);
                 }
                 var team=d.getCompound("companions");
                 for(String id:team.getAllKeys()){
                     var c=team.getCompound(id);
-                    row(rows,actions,id+" · 好感 "+c.getInt("bond")+"/100 "+c.getString("job"),"roster");
+                    String status=c.getString("job").isEmpty()?"同行":"居家 · "+c.getString("job");
+                    var body=c.hasUUID("entity")?p.serverLevel().getEntity(c.getUUID("entity")):null;
+                    if(body instanceof com.example.isekai_life.guild.companion.CompanionEntity companion&&companion.resting())status="休养";
+                    row(rows,actions,id+" · 好感 "+c.getInt("bond")+"/100 "+status,"roster");
+                    row(rows,actions,"紧急集结 · "+id,"recall "+id);
+                    com.example.isekai_life.guild.companion.Gear.rows(p,id,rows,actions);
                 }
                 var jobs=DispatchService.jobs(p);
                 for(String id:jobs.getAllKeys()) {
                     var j=jobs.getCompound(id);
                     row(rows,actions,DispatchService.info(id,j),"teams");
-                    if(j.getString("state").equals("READY"))for(String verb:List.of("supply","insure","depart"))
-                        row(rows,actions,verb+" #"+id,verb+" "+id);
+                    for(int i=0;i<3;i++)if(j.contains("stats"+i))row(rows,actions,"成员 "+(i+1)+"   "+Arrays.toString(j.getIntArray("stats"+i)),"");
+                    if(j.getString("state").equals("READY")){
+                        row(rows,actions,"拖入装备或药水 → 小队 #"+id,"supply "+id);
+                        row(rows,actions,(j.getBoolean("insured")?"☑ 已投保":"☐ 购买空间回收保险"),j.getBoolean("insured")?"":"insure "+id);
+                        row(rows,actions,"派出小队 #"+id,"depart "+id);
+                    }
+                    if(j.getString("state").equals("AWAY")){
+                        long duration=com.example.isekai_life.guild.slot.HallSlotManager.level(h,"war_room")>0?1920:2400;
+                        row(rows,actions,"远征进度 "+Math.max(0,Math.min(100,100-(j.getLong("end")-p.server.overworld().getGameTime())*100/duration))+"%","");
+                    }
                 }
                 row(rows,actions,"发布粗铁悬赏 · 100%","post iron 100");
             }
@@ -139,13 +160,30 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
         public void handle(Supplier<NetworkEvent.Context> ctx) {
             ctx.get().setPacketHandled(true);
             var p=ctx.get().getSender();
+            if(entity==-2&&p!=null){Management.open(p,page,action);return;}
             if(entity==-1&&p!=null&&page>=0&&page<=1&&nearBoard(p)){
                 if(action.startsWith("take ")||action.startsWith("post "))Guild.run(p,action);
                 board(p,page);
                 return;
             }
             if(p==null||page<0||page>4||!(p.level().getEntity(entity) instanceof GuildReceptionistEntity npc)||permitted(p,npc)==null)return;
-            if(action.equals("chat")) {
+            if(action.startsWith("recall ")){
+                try{com.example.isekai_life.guild.companion.Recall.start(p,permitted(p,npc),action.substring(7));}
+                catch(IllegalArgumentException ex){say(p,ex.getMessage());}
+            }else if(action.startsWith("equip ")){
+                String[] parts=action.split(" ");
+                if(parts.length!=3)return;
+                try{com.example.isekai_life.guild.companion.Gear.swap(p,parts[1],Integer.parseInt(parts[2]));}
+                catch(IllegalArgumentException e){say(p,e.getMessage());}
+            }else if(action.startsWith("drop ")){
+                var parts=action.split(" ");
+                if(parts.length!=3||!parts[2].matches("[0-9]{1,2}"))return;
+                int slot=Integer.parseInt(parts[2]);
+                if(slot>=36)return;
+                try{DispatchService.supply(p,DispatchService.jobs(p).getCompound(parts[1]),p.getInventory().getItem(slot));}
+                catch(IllegalArgumentException ignored){return;}
+                p.getInventory().setChanged();
+            }else if(action.equals("chat")) {
                 var d=person(p);
                 long day=p.server.overworld().getDayTime()/24000+1;
                 if(d.getLong("chatDay")!=day) {
@@ -154,7 +192,7 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
                 }
                 say(p,"今天也要平安回来。");
             } else if(!action.isEmpty()) {
-                if(!Set.of("roster","advance","recruit","sidequest","board","journal","status","stamp","finish","donate","hall","dorm","withdraw","mail","post","teams","supply","insure","depart").contains(action.split(" ",2)[0]))return;
+                if(!Set.of("deposit","rumor","gift","tea","roster","advance","recruit","sidequest","board","journal","status","stamp","finish","donate","hall","dorm","withdraw","mail","post","teams","supply","insure","depart").contains(action.split(" ",2)[0]))return;
                 if(Guild.run(p,action)==1&&action.startsWith("stamp ")) {
                     var l=p.serverLevel();
                     l.broadcastEntityEvent(npc,(byte)61);

@@ -21,6 +21,28 @@ import com.example.isekai_life.guild.currency.IsekaiCurrency;
 
 @Mod.EventBusSubscriber(modid="isekai_life")
 public class GuildServices {
+    public static void inscribed(net.minecraft.world.level.block.entity.BlockEntity tile){
+        if(!(tile.getLevel() instanceof ServerLevel l)||!tile.getPersistentData().hasUUID("isekai:scribe"))return;
+        var p=l.getServer().getPlayerList().getPlayer(tile.getPersistentData().getUUID("isekai:scribe"));
+        tile.getPersistentData().remove("isekai:scribe");
+        if(p==null||p.isCreative())return;
+        var hall=GuildHallSavedData.get(p).find(p.getUUID());
+        if(hall==null||!l.dimension().location().toString().equals(hall.getString("dimension")))return;
+        int slot=HallSlotManager.slot(hall,"arcane_library");
+        if(slot==0||!com.example.isekai_life.guild.builder.GuildBlueprintManager.center(hall,slot).closerThan(tile.getBlockPos(),16))return;
+        try{
+            var recipe=tile.getClass().getField("recipe").get(tile);
+            if(recipe==null)return;
+            int lv=HallSlotManager.level(hall,"arcane_library");
+            int xp=recipe.getClass().getField("exp").getInt(recipe);
+            if(xp>0)p.giveExperiencePoints(Math.max(1,xp*lv/10));
+            var used=(List<?>)tile.getClass().getField("consumedStacks").get(tile);
+            for(Object item:used)if(item instanceof ItemStack stack&&!stack.isEmpty()&&!stack.hasCraftingRemainingItem()){
+                mail(p,stack.copyWithCount(1));
+                break;
+            }
+        }catch(ReflectiveOperationException|LinkageError ignored){}
+    }
     public static void locate(ServerPlayer p,CompoundTag h){
         int lv=HallSlotManager.level(h,"tavern");
         require(lv>0,"需要酒馆");

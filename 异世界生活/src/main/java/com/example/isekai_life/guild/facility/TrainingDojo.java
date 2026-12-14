@@ -21,6 +21,26 @@ import static com.example.isekai_life.guild.builder.GuildBlueprintManager.center
 
 @Mod.EventBusSubscriber(modid="isekai_life")
 public class TrainingDojo {
+    public static void registerFeedback(){
+        try{
+            var type=Class.forName("com.hm.efperfectblock.PerfectActionEvent").asSubclass(net.minecraftforge.eventbus.api.Event.class);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL,false,type,TrainingDojo::feedback);
+        }catch(ClassNotFoundException|LinkageError ignored){}
+    }
+    private static void feedback(net.minecraftforge.eventbus.api.Event event){
+        try{
+            var cls=event.getClass();
+            var source=(net.minecraft.world.damagesource.DamageSource)cls.getMethod("getDamageSource").invoke(event);
+            if(source==null||source.getEntity()==null||!source.getEntity().getTags().contains("isekai_spar"))return;
+            var p=(ServerPlayer)cls.getMethod("getPlayer").invoke(event);
+            int elapsed=((Number)cls.getMethod("getElapsedTicks").invoke(event)).intValue();
+            String type=cls.getMethod("getType").invoke(event).toString();
+            boolean batto=StackWalker.getInstance().walk(frames->frames.anyMatch(f->f.getClassName().equals("com.hm.tachiaddon.compat.BattoParry")));
+            String label=batto?"居合弹反":type.contains("DODGE")?"完美闪避":"精准格挡";
+            cls.getMethod("setFeedbackEnabled",boolean.class).invoke(event,false);
+            p.displayClientMessage(Component.literal(label+(elapsed==0?" · 完美命中！":" · 提前 "+elapsed+" ticks")),true);
+        }catch(ReflectiveOperationException ignored){}
+    }
     public static void start(ServerPlayer p,CompoundTag h){
         int slot=HallSlotManager.slot(h,"training_dojo");
         require(slot>0,"需要演武场");

@@ -31,7 +31,7 @@ public class DispatchService {
         item.setCount(0);
     }
     public static String info(String id,CompoundTag j) {
-        return "#"+id+" "+j.getString("target")+" "+j.getString("state")+" "+j.getString("rank")+" "+j.getInt("price")+" 铜 "+
+        return "#"+id+" "+GuildLabels.label(j.getString("target"))+" "+GuildLabels.label(j.getString("state"))+" "+j.getString("rank")+" "+j.getInt("price")+" 铜 "+
             (j.getBoolean("insured")?"已投保 ":"")+"装备 "+j.getCompound("gear").size();
     }
     public static void action(ServerPlayer p,CompoundTag h,String[] a) {
@@ -81,6 +81,7 @@ public class DispatchService {
                 j.putBoolean("insured",true);
             }
             case "depart" -> {
+                com.example.isekai_life.guild.facility.Logistics.supply(p,h,j);
                 j.putString("state","AWAY");
                 j.putLong("end",p.server.overworld().getGameTime()+(war?1920:2400));
             }

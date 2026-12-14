@@ -31,13 +31,16 @@ public class CompanionEntity extends PathfinderMob {
     public static final net.minecraftforge.registries.RegistryObject<EntityType<CompanionEntity>> TYPE=
         ModEntities.ENTITIES.register("guild_companion",()->EntityType.Builder.of(CompanionEntity::new,MobCategory.CREATURE)
             .sized(.6f,1.8f).build("guild_companion"));
+    final Gear gear=new Gear();
+    private static final EntityDataAccessor<String> IDENTITY=SynchedEntityData.defineId(CompanionEntity.class,EntityDataSerializers.STRING);
+    public String appearance(){return entityData.get(IDENTITY);}
     CompoundTag profile=new CompoundTag();
     public CompanionEntity(EntityType<? extends PathfinderMob> t,Level l){
         super(t,l);
         setPersistenceRequired();
         for(var slot:EquipmentSlot.values())setDropChance(slot,0);
     }
-    protected void defineSynchedData(){super.defineSynchedData();entityData.define(SKIN,1);}
+    protected void defineSynchedData(){super.defineSynchedData();entityData.define(SKIN,1);entityData.define(IDENTITY,"");}
     public int skin(){return entityData.get(SKIN);}
     public boolean canBeLeashed(Player p){return false;}
     public static CompanionEntity spawn(ServerPlayer p,CompoundTag h,String id,CompoundTag n){
@@ -48,6 +51,7 @@ public class CompanionEntity extends PathfinderMob {
         n.putInt("bond",50);
         n.putInt("skin",1+2*p.getRandom().nextInt(3));
         c.profile=n;
+        c.entityData.set(IDENTITY,id);
         c.entityData.set(SKIN,n.getInt("skin"));
         c.setCustomName(Component.literal(n.getString("name")));
         c.setCustomNameVisible(true);
@@ -57,10 +61,12 @@ public class CompanionEntity extends PathfinderMob {
         require(p.serverLevel().addFreshEntity(c),"生成失败");
         return c;
     }
-    public void addAdditionalSaveData(CompoundTag n){super.addAdditionalSaveData(n);n.put("profile",profile);}
+    public void addAdditionalSaveData(CompoundTag n){super.addAdditionalSaveData(n);Recall.remember(this);n.put("profile",profile);}
     public void readAdditionalSaveData(CompoundTag n){
         super.readAdditionalSaveData(n);
         profile=n.getCompound("profile");
+        entityData.set(IDENTITY,id());
+        if(!level().isClientSide)gear.refresh(this);
         entityData.set(SKIN,profile.getInt("skin"));
     }
     boolean mystery(){return "mystery".equals(profile.getString("role"));}
@@ -90,19 +96,21 @@ public class CompanionEntity extends PathfinderMob {
     }
     void leave(ServerPlayer p){
         for(var slot:EquipmentSlot.values()){
-            mail(p,getItemBySlot(slot));
+            if(!Gear.intrinsic(getItemBySlot(slot)))mail(p,getItemBySlot(slot));
             setItemSlot(slot,ItemStack.EMPTY);
         }
-        if(profile.contains("accessory"))mail(p,ItemStack.of(profile.getCompound("accessory")));
+        for(int i=0;i<3;i++)mail(p,ItemStack.of(profile.getCompound(Gear.keyAt(i))));
         CompanionManager.roster(p).remove(id());
         say(p,"同伴离队，装备已寄至邮箱");
         discard();
     }
     long time(){return level().getGameTime();}
+    public boolean resting(){return down()||profile.getLong("rest")>time();}
     boolean down(){return profile.contains("down");}
     void rescue(){profile.remove("down");setHealth(getMaxHealth()*.4f);setPose(Pose.STANDING);}
     public boolean hurt(DamageSource source,float amount){
         if(profile.contains("visiting")||mystery()||down()||profile.getLong("rest")>time())return false;
+        if(!level().isClientSide&&StoryCombat.dodge(this,source.getEntity()))return false;
         return super.hurt(source,source.getEntity()==null?amount*.15f:amount);
     }
     protected void actuallyHurt(DamageSource s,float amount){
@@ -124,8 +132,8 @@ public class CompanionEntity extends PathfinderMob {
                 ((ServerLevel)level()).sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE,getX(),getY()+1,getZ(),32,.4,.7,.4,.02);
                 discard();
             } else {
-                if(s.is(Items.COOKED_BEEF)){s.shrink(1);person(p).putBoolean("hiddenBond",true);}
-                say(p,"？？？ · 若下一个清晨仍是昨天，你会记得哪一次相遇？");
+                if(s.is(Items.COOKED_BEEF)){s.shrink(1);person(p).putBoolean("hiddenBond",true);person(p).putBoolean("shichen_egg_steak_gifted",true);say(p,"？？？ · 还是这个味道。下次轮回，换我请你。");}
+                say(p,"？？？  [??? / ??? / ??? / ??? / ??? / ???] · 若下一个清晨仍是昨天，你会记得哪一次相遇？");
             }
         } else if(profile.contains("visiting")){
             var hall=GuildHallSavedData.get(p).find(p.getUUID());
@@ -140,16 +148,19 @@ public class CompanionEntity extends PathfinderMob {
                 s.shrink(1);
                 bond(p,hates?-5:id().equals("shichen_clone")?10:5);
             }else if(p.isShiftKeyDown()&&!s.isEmpty()){
-                if(s.getTags().anyMatch(t->t.location().getNamespace().equals("curios"))||s.is(Items.TOTEM_OF_UNDYING)){
-                    mail(p,ItemStack.of(profile.getCompound("accessory")));
-                    profile.put("accessory",s.split(1).save(new CompoundTag()));
+                if(Gear.charm(s)){
+                    int i=0;
+                    while(i<2&&!ItemStack.of(profile.getCompound(Gear.keyAt(i))).isEmpty())i++;
+                    mail(p,ItemStack.of(profile.getCompound(Gear.keyAt(i))));
+                    profile.put(Gear.keyAt(i),s.split(1).save(new CompoundTag()));
+                    gear.refresh(this);
                 } else {
                     var slot=Mob.getEquipmentSlotForItem(s);
                     if(slot==EquipmentSlot.MAINHAND&&profile.getString("role").equals("lancer")&&
                         !com.example.isekai_life.skill.EpicFightBridge.holdsSpear(p,hand)){
                         say(p,"柒霜只接受长矛");return InteractionResult.CONSUME;
                     }
-                    mail(p,getItemBySlot(slot));
+                    if(!Gear.intrinsic(getItemBySlot(slot)))mail(p,getItemBySlot(slot));
                     setItemSlot(slot,s.split(1));
                 }
             } else say(p,profile.getString("role")+" "+Arrays.toString(profile.getIntArray("stats"))+" 好感 "+profile.getInt("bond")+"/100");
@@ -160,6 +171,7 @@ public class CompanionEntity extends PathfinderMob {
         super.tick();
         if(!(level() instanceof ServerLevel l)||tickCount%5!=0)return;
         if(mystery()){
+            if(tickCount%20==0)l.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE,getX(),getY()+1,getZ(),2,.2,.3,.2,0);
             if(l.getServer().overworld().getDayTime()>=profile.getLong("expires"))discard();
             return;
         }
@@ -169,11 +181,16 @@ public class CompanionEntity extends PathfinderMob {
             return;
         }
         if(!profile.hasUUID("owner"))return;
+        if(tickCount%20==0)Recall.remember(this);
         var p=l.getServer().getPlayerList().getPlayer(profile.getUUID("owner"));
         if(p==null)return;
         if(!CompanionManager.roster(p).contains(id()))return;
-        if(profile.contains("accessory")&&tickCount%80==0)
-            addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,100,0,false,false));
+        if(id().equals("qishuang")&&getMainHandItem().isEmpty()){
+            var spear=new ItemStack(Items.TRIDENT);
+            spear.setHoverName(Component.literal("寒冰长枪"));
+            spear.getOrCreateTag().putBoolean("guild_bound",true);
+            setItemSlot(EquipmentSlot.MAINHAND,spear);
+        }
         if(down()){
             if(time()>=profile.getLong("down")){
                 rescue();
@@ -203,47 +220,22 @@ public class CompanionEntity extends PathfinderMob {
         String role=profile.getString("role");
         if(role.equals("priest")){
             for(var ally:l.getEntitiesOfClass(CompanionEntity.class,getBoundingBox().inflate(8)))if(ally.owned(p)&&ally.down()&&time()<ally.profile.getLong("down")){ally.rescue();return;}
-            if(tickCount%80==0)p.heal(3);
         }
         var mobs=l.getEntitiesOfClass(Monster.class,getBoundingBox().inflate(9),m->m.isAlive()&&hasLineOfSight(m));
         var target=mobs.stream().min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null);
+        StoryCombat.cycle(this,p,l,mobs,target);
         if(target==null){
             if(job.isEmpty()&&distanceTo(p)>3)getNavigation().moveTo(p,1.2);
             return;
         }
         getLookControl().setLookAt(target,60,60);
-        if(distanceTo(target)>(role.equals("lancer")?3.5:2.3)){getNavigation().moveTo(target,1.2);return;}
+        if(distanceTo(target)>(role.equals("lancer")?3.8:2.3)){getNavigation().moveTo(target,1.2);return;}
         if(tickCount%20!=0)return;
         swing(InteractionHand.MAIN_HAND);
-        doHurtTarget(target);
+        if(id().equals("qishuang"))com.example.isekai_life.skill.EpicFightBridge.spearThrust(this);
+        float before=target.getHealth();
+        if(doHurtTarget(target))StoryCombat.hit(this,target,mobs,Math.max(0,before-target.getHealth()));
         if(!target.isAlive())grow(p);
-        if(role.equals("lancer"))target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,50,2));
-        if(id().equals("noah")){
-            boolean harvest=(tickCount/100)%2==1;
-            if(harvest){
-                for(var enemy:mobs)if(enemy!=target&&distanceTo(enemy)<3)enemy.hurt(damageSources().mobAttack(this),4);
-                heal(2);
-            }else target.knockback(.6,getX()-target.getX(),getZ()-target.getZ());
-            if(getHealth()<getMaxHealth()*.3f){
-                addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST,60,2));
-                l.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIMSON_SPORE,getX(),getY()+1,getZ(),12,.3,.4,.3,.02);
-            }
-        }
-        if(tickCount%100==0&&id().equals("lan_xinghai"))for(var m:mobs){
-            m.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,60,8));
-            m.hurt(damageSources().mobAttack(this),7);
-            for(int i=0;i<7;i++){
-                double angle=2*Math.PI*i/7;
-                l.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,m.getX()+Math.cos(angle)*1.5,m.getY()+1,m.getZ()+Math.sin(angle)*1.5,3,0,.4,0,0);
-            }
-        }
-        if(tickCount%100==0&&id().equals("shichen_clone")){
-            if(random.nextBoolean())for(var m:mobs)m.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,60,10));
-            else {
-                l.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE,getX(),getY()+1,getZ(),32,1,.5,1,.05);
-                addEffect(new MobEffectInstance(MobEffects.INVISIBILITY,80));
-            }
-        }
     }
     private void work(ServerPlayer p,ServerLevel l,String job,BlockPos home){
         if(job.equals("farm"))for(var pos:BlockPos.betweenClosed(home.offset(-4,-1,-4),home.offset(4,1,4))){
@@ -252,6 +244,7 @@ public class CompanionEntity extends PathfinderMob {
             if(state.getBlock() instanceof CropBlock crop&&!crop.isMaxAge(state)){crop.growCrops(l,pos,state);break;}
         }
         if(p.level()!=l||distanceTo(p)>10)return;
+        if(job.equals("repair"))com.example.isekai_life.guild.facility.Logistics.sort(p,GuildHallSavedData.get(p).find(p.getUUID()));
         if(job.equals("repair")&&p.getMainHandItem().isDamaged())p.getMainHandItem().setDamageValue(p.getMainHandItem().getDamageValue()-1);
         if(job.equals("assist")&&com.example.isekai_life.profession.ProfessionData.profession(p)!=com.example.isekai_life.profession.Profession.NONE)
             com.example.isekai_life.profession.ProfessionData.addXp(p,1);

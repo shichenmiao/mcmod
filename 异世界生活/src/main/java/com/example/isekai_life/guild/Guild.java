@@ -67,6 +67,15 @@ public class Guild {
                     }
                     say(p,"待领取 "+box.size());
                 }
+                case "deposit" -> {
+                    var item=ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("isekai_life",a[1]+"_coin"));
+                    require(item instanceof IsekaiCurrency,"无效币种");
+                    int count=p.getInventory().countItem(item);
+                    IsekaiCurrency.change(p,(long)count*((IsekaiCurrency)item).value);
+                    for(int i=0;i<p.getInventory().getContainerSize();i++)
+                        if(p.getInventory().getItem(i).is(item))p.getInventory().removeItemNoUpdate(i);
+                    p.getInventory().setChanged();
+                }
                 case "money" -> {
                     require(p.hasPermissions(2),"仅管理员");
                     say(p,"余额 "+IsekaiCurrency.change(p,Long.parseLong(a[1])));
@@ -97,11 +106,36 @@ public class Guild {
                             require((local(p,h)||Set.of("home","follow","dismiss","node","return").contains(a[0]))&&!h.contains("construction"),"请在完工后的大厅附近操作");
                             switch(a[0]) {
                                 case "hall","slot","donate","dorm" -> com.example.isekai_life.guild.slot.HallSlotManager.execute(p,h,a);
+                                case "gift","tea" -> {
+                                    var d=person(p);
+                                    var stack=p.getMainHandItem();
+                                    if(a[0].equals("tea")){
+                                        require(d.getInt("friendship")>=30&&!d.getBoolean("friendQuest")&&stack.is(Items.HONEY_BOTTLE),"请带蜂蜜瓶");
+                                        IsekaiCurrency.change(p,200);
+                                        d.putBoolean("friendQuest",true);
+                                    }else{
+                                        require(stack.is(net.minecraft.tags.ItemTags.FLOWERS),"请手持鲜花");
+                                        d.putInt("friendship",Math.min(100,d.getInt("friendship")+3));
+                                    }
+                                    stack.shrink(1);
+                                }
                                 case "rumor" -> com.example.isekai_life.guild.merchant.GuildServices.locate(p,h);
                                 case "node","warp","return" -> com.example.isekai_life.guild.merchant.GuildServices.travel(p,h,a);
+                                case "release" -> com.example.isekai_life.guild.dormitory.DormitoryService.release(p,h);
                                 case "shop" -> com.example.isekai_life.guild.merchant.GuildMerchant.trade(p,h,a);
                                 case "stock","craft" -> com.example.isekai_life.guild.facility.StoreTerminal.access(p,h,a);
+                                case "quota" -> {
+                                    require(com.example.isekai_life.guild.facility.Logistics.TYPES.contains(a[1]),"补给类型错误");
+                                    var quota=child(person(p),"quota");
+                                    quota.putInt(a[1],(quota.getInt(a[1])+1)%5);
+                                }
+                                case "respec" -> {
+                                    require(com.example.isekai_life.guild.slot.HallSlotManager.level(h,"training_dojo")>0,"需要演武场");
+                                    com.example.isekai_life.skill.SkillTreeHandler.guildReset(p);
+                                }
                                 case "dojo" -> com.example.isekai_life.guild.facility.TrainingDojo.start(p,h);
+                                case "culture","ranch" -> com.example.isekai_life.guild.facility.Ranch.action(p,h,a[0]);
+                                case "exchange" -> com.example.isekai_life.guild.merchant.GuildMerchant.exchange(p,h);
                                 case "harvest" -> com.example.isekai_life.guild.facility.Facilities.harvest(p,h);
                                 case "board","journal","take","stamp","finish" -> com.example.isekai_life.guild.quest.GuildQuestManager.action(p,h,a);
                                 case "teams","post","supply","insure","depart" -> com.example.isekai_life.guild.dispatch.DispatchService.action(p,h,a);

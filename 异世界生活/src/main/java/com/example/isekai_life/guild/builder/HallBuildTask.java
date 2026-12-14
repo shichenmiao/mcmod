@@ -23,9 +23,12 @@ public record HallBuildTask(List<Step> steps, int clearing) {
     record Step(BlockPos pos,BlockState state,BlockState original) {}
     public static HallBuildTask plan(ServerLevel l,CompoundTag h,CompoundTag job,boolean check) {
         int slot=job.getInt("slot");
-        var old=blocks(l,h,slot,job.getString("old"));
-        var next=blocks(l,h,slot,job.getString("next"));
-        if(job.getBoolean("initial")) next.putAll(blocks(l,h,5,"dormitory/dorm_lv1"));
+        String oldName=job.getString("old");
+        String prefix=job.getInt("revision")<2?"legacy/":"";
+        if(!oldName.isEmpty()&&!h.getCompound("woodStone").getBoolean(""+slot))oldName="legacy/"+oldName;
+        var old=blocks(l,h,slot,oldName);
+        var next=blocks(l,h,slot,prefix+job.getString("next"));
+        if(job.getBoolean("initial")) next.putAll(blocks(l,h,5,prefix+"dormitory/dorm_lv1"));
         var clear=new ArrayList<Step>();
         var add=new ArrayList<Step>();
         var positions=new LinkedHashSet<>(next.keySet());
@@ -49,6 +52,11 @@ public record HallBuildTask(List<Step> steps, int clearing) {
         add.sort(Comparator.comparingInt((Step s)->s.pos.getY()).thenComparingInt(s->
             s.state.getBlock() instanceof BedBlock ? (s.state.getValue(BedBlock.PART)==BedPart.FOOT?1:2) :
             s.state.isSolid()?0:1));
+        if(job.getInt("revision")>=2){
+            // 吊灯最后放置，确保链条和梁已就位。
+            add.sort(Comparator.comparingInt(step->step.state.is(Blocks.LANTERN)&&
+                step.state.getValue(net.minecraft.world.level.block.LanternBlock.HANGING)?1:0));
+        }
         int count=clear.size();
         clear.addAll(add);
         return new HallBuildTask(clear,count);

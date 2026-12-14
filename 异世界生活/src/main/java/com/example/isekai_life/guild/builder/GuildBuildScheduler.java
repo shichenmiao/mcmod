@@ -24,6 +24,7 @@ public class GuildBuildScheduler {
     public static CompoundTag job(int slot,String old,String next) {
         var j=new CompoundTag();
         j.putInt("slot",slot);
+        j.putInt("revision",2);
         j.putString("old",old);
         j.putString("next",next);
         return j;
@@ -47,16 +48,72 @@ public class GuildBuildScheduler {
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent e) {
         if(e.phase!=TickEvent.Phase.END || e.getServer().getTickCount()%2!=0) return;
         var db=GuildHallSavedData.get(e.getServer().overworld());
-        for(String id:db.halls.getAllKeys()) {
+        for(String id:new ArrayList<>(db.halls.getAllKeys())) {
             var h=db.halls.getCompound(id);
             if(!h.contains("construction")) continue;
             for(var l:e.getServer().getAllLevels()) if(l.dimension().location().toString().equals(h.getString("dimension")))
                 advance(l,h,db);
         }
     }
+    public static void control(ServerPlayer p,CompoundTag h,String command) {
+        require("LEADER".equals(h.getCompound("members").getString(key(p))),"仅会长可操作");
+        var j=h.getCompound("construction");
+        require(!j.isEmpty(),"没有工程");
+        if(command.equals("cancel")){
+            j.putBoolean("rollback",true);
+            j.remove("blocked");
+        } else {
+            require(j.contains("blocked"),"当前无阻挡");
+            j.putLong("clear",j.getLong("blocked"));
+        }
+        GuildHallSavedData.get(p).setDirty();
+    }
+    private static void blocked(ServerLevel l,CompoundTag h,CompoundTag j,BlockPos pos){
+        if(j.contains("blocked")&&j.getLong("blocked")==pos.asLong())return;
+        j.putLong("blocked",pos.asLong());
+        GuildHallSavedData.get(l).setDirty();
+        for(var p:l.players())if(h.getCompound("members").contains(key(p)))say(p,"施工暂停 · 请移走障碍 "+pos.toShortString());
+    }
+    private static void rollback(ServerLevel l,CompoundTag h,CompoundTag j,HallBuildTask plan,GuildHallSavedData db){
+        int i=j.getInt("cursor");
+        for(int n=0;n<8&&i>0;n++){
+            var step=plan.steps().get(i-1);
+            var pos=step.pos();
+            if(!l.isLoaded(pos))return;
+            var undo=j.getCompound("undo").getCompound(""+(i-1));
+            var live=l.getBlockState(pos);
+            if(!undo.isEmpty()){
+                var before=NbtUtils.readBlockState(l.holderLookup(net.minecraft.core.registries.Registries.BLOCK),undo);
+                if(live!=before){
+                    if((!live.isAir()&&!live.is(step.state().getBlock()))||l.getBlockEntity(pos) instanceof net.minecraft.world.Container c&&!c.isEmpty()){
+                        blocked(l,h,j,pos);return;
+                    }
+                    if(!l.setBlock(pos,before,2|16)){blocked(l,h,j,pos);return;}
+                }
+            }
+            j.putInt("cursor",--i);
+            db.setDirty();
+        }
+        if(i>0)return;
+        var pool=child(h,"pool");
+        pool.putInt("steel",pool.getInt("steel")+j.getInt("paid"));
+        active.remove(j);
+        h.remove("construction");
+        if(j.getBoolean("initial"))db.halls.remove(h.getString("id"));
+        db.setDirty();
+    }
     private static void advance(ServerLevel l,CompoundTag h,GuildHallSavedData db) {
         var j=h.getCompound("construction");
         var plan=active.computeIfAbsent(j,k->HallBuildTask.plan(l,h,k,false));
+        if(j.contains("clear")){
+            var obstacle=BlockPos.of(j.getLong("clear"));
+            if(!l.isLoaded(obstacle))return;
+            j.remove("clear");
+            if(j.contains("blocked")&&obstacle.asLong()==j.getLong("blocked")&&l.getBlockEntity(obstacle)==null&&
+                l.getBlockState(obstacle).getDestroySpeed(l,obstacle)>=0)l.destroyBlock(obstacle,true);
+            db.setDirty();
+        }
+        if(j.getBoolean("rollback")){rollback(l,h,j,plan,db);return;}
         int i=j.getInt("cursor");
         for(int n=0;n<8 && i<plan.steps().size();n++) {
             var step=plan.steps().get(i);
@@ -66,10 +123,12 @@ public class GuildBuildScheduler {
             if(live!=step.state()) {
                 if(i<plan.clearing()) {
                     if(!live.is(step.original().getBlock())
-                        || l.getBlockEntity(pos) instanceof net.minecraft.world.Container c&&!c.isEmpty()) return;
-                } else if(!live.isAir()) return;
-                if(!l.setBlock(pos,step.state(),2|16)) return;
+                        || l.getBlockEntity(pos) instanceof net.minecraft.world.Container c&&!c.isEmpty()){blocked(l,h,j,pos);return;}
+                } else if(!live.isAir()){blocked(l,h,j,pos);return;}
+                if(!l.setBlock(pos,step.state(),2|16)){blocked(l,h,j,pos);return;}
+                child(j,"undo").put(""+i,NbtUtils.writeBlockState(live));
             }
+            j.remove("blocked");
             j.putString("phase",i<plan.clearing()?"CLEARING":"BUILDING");
             j.putInt("cursor",++i);
             db.setDirty();
@@ -93,6 +152,15 @@ public class GuildBuildScheduler {
             }
         }
         h.merge(j.getCompound("commit"));
+        if(j.getInt("revision")>=2){
+            child(h,"woodStone").putBoolean(""+j.getInt("slot"),true);
+            if(j.getBoolean("initial"))child(h,"woodStone").putBoolean("5",true);
+            if(j.getInt("slot")==5&&h.getInt("dorm")>=2){
+                var pos=at(h,-2,1,13);
+                if(l.isLoaded(pos)&&l.isEmptyBlock(pos)&&l.getEntitiesOfClass(net.minecraft.world.entity.decoration.ArmorStand.class,new AABB(pos)).isEmpty())
+                    l.addFreshEntity(new net.minecraft.world.entity.decoration.ArmorStand(l,pos.getX()+.5,pos.getY(),pos.getZ()+.5));
+            }
+        }
         h.remove("construction");
         active.remove(j);
         db.setDirty();

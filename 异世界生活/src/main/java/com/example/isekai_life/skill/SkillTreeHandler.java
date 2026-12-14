@@ -94,6 +94,13 @@ public final class SkillTreeHandler {
      * <p>各 handler 自己判断「我是不是当前职业 / 有没有学我的节点」，不是的话会把修饰器清干净——
      * 所以这里无脑全部调一遍，比在调用点按职业分支更不容易漏（换职业时也正好靠它清理上一职业的残留）。</p>
      */
+    public static void guildReset(ServerPlayer p) {
+        int points=SkillTreeData.resetTree(p);
+        reapplyEffects(p);
+        sync(p);
+        p.sendSystemMessage(Component.literal("演武场已返还 "+points+" 技能点"));
+    }
+
     private static void reapplyEffects(ServerPlayer player) {
         BerserkerHandler.reapplySkills(player);
         AssassinHandler.reapplySkills(player);
