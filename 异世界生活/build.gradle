@@ -22,7 +22,10 @@ minecraft {
         }
         client { property 'forge.enabledGameTestNamespaces', mod_id }
         server { property 'forge.enabledGameTestNamespaces', mod_id; args '--nogui' }
-        gameTestServer { property 'forge.enabledGameTestNamespaces', mod_id }
+        gameTestServer {
+            property 'forge.enabledGameTestNamespaces', mod_id
+            if (project.hasProperty('guildChecks')) workingDirectory project.file('build/guild-test-run')
+        }
         data {
             workingDirectory project.file('run-data')
             args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
@@ -31,6 +34,10 @@ minecraft {
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
+if (project.hasProperty('guildChecks')) {
+    sourceSets.main.java.srcDir 'src/guildTest/java'
+    sourceSets.main.resources.srcDir 'src/guildTest/resources'
+}
 
 // Mixin：刺客隐身的盔甲半透明渲染（client-only）
 // refmap 由 ForgeGradle 生成，dev 与生产都能解析到正确的方法名

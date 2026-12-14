@@ -1,0 +1,25 @@
+{
+  "name": "阑星海",
+  "role": "swordsman",
+  "rank": "A",
+  "stats": [
+    17,
+    18,
+    14,
+    16,
+    12,
+    10
+  ],
+  "growth": [
+    3,
+    3,
+    2,
+    2,
+    1,
+    1
+  ],
+  "sideQuest": {
+    "item": "minecraft:emerald",
+    "count": 5
+  }
+}

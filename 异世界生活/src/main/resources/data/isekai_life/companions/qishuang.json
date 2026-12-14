@@ -1,0 +1,25 @@
+{
+  "name": "柒霜",
+  "role": "lancer",
+  "rank": "D",
+  "stats": [
+    13,
+    14,
+    11,
+    9,
+    8,
+    10
+  ],
+  "growth": [
+    2,
+    3,
+    2,
+    2,
+    1,
+    2
+  ],
+  "sideQuest": {
+    "item": "minecraft:emerald",
+    "count": 2
+  }
+}

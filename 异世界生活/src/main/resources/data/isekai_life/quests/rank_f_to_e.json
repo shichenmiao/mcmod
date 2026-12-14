@@ -1,0 +1,8 @@
+{
+  "order": 2,
+  "event": "kill",
+  "target": "twilightforest:naga",
+  "count": 1,
+  "rank": "E",
+  "fallback": "minecraft:elder_guardian"
+}

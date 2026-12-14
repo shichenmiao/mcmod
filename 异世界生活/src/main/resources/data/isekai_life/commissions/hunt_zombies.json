@@ -1,0 +1,7 @@
+{
+  "rank": "F",
+  "target": "minecraft:zombie",
+  "min": 8,
+  "max": 16,
+  "reward": 300
+}

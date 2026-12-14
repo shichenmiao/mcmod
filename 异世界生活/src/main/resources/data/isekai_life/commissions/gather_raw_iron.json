@@ -1,0 +1,7 @@
+{
+  "rank": "F",
+  "target": "minecraft:raw_iron",
+  "min": 8,
+  "max": 20,
+  "reward": 300
+}

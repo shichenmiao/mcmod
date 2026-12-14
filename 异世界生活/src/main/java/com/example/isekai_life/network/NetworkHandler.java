@@ -1,4 +1,5 @@
 package com.example.isekai_life.network;
+import com.example.isekai_life.guild.npc.DeskPacket;
 
 import com.example.isekai_life.IsekaiLife;
 import net.minecraft.resources.ResourceLocation;
@@ -36,7 +37,7 @@ public final class NetworkHandler {
      * RequestBeastActionPacket + Boss 过场拉镜 BossCutsceneTransitionPacket；
      * 同一版本里 SyncSkillTreePacket 也追加了 {@code unlockedBossMarks} 字段）。</p>
      */
-    private static final String PROTOCOL = "20";
+    private static final String PROTOCOL = "21";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))
@@ -229,6 +230,8 @@ public final class NetworkHandler {
                 BossCutsceneTransitionPacket::encode,
                 BossCutsceneTransitionPacket::decode,
                 BossCutsceneTransitionPacket::handle);
+        register(DeskPacket.class,id++,NetworkDirection.PLAY_TO_CLIENT,DeskPacket::encode,DeskPacket::decode,DeskPacket::handle);
+        register(DeskPacket.Action.class,id++,NetworkDirection.PLAY_TO_SERVER,DeskPacket.Action::encode,DeskPacket.Action::decode,DeskPacket.Action::handle);
     }
 
     private static <T> void register(Class<T> type, int id, NetworkDirection direction,

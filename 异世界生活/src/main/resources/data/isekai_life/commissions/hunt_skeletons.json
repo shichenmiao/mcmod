@@ -1,0 +1,7 @@
+{
+  "rank": "F",
+  "target": "minecraft:skeleton",
+  "min": 6,
+  "max": 12,
+  "reward": 300
+}

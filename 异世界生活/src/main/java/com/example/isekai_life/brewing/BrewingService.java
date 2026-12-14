@@ -492,6 +492,9 @@ public final class BrewingService {
     private static void giveBottle(Player player, BrewingCauldronBlockEntity cauldron) {
         BrewerStamp stamp = cauldron.stamp();
         ItemStack potion = cauldron.potionType().create(cauldron.brewedEffects(), stamp);
+        if (player instanceof net.minecraft.server.level.ServerPlayer brewer) {
+            com.example.isekai_life.guild.merchant.GuildMerchant.resonance(brewer, cauldron.getBlockPos(), potion);
+        }
         if (!player.getInventory().add(potion)) {
             player.drop(potion, false);
         }

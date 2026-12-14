@@ -72,6 +72,7 @@ public class IsekaiLife {
         // 注意：asset_gen 会在构造器里自动插一行 ModItems.register(...)，与下面这行重复。
         // DeferredRegister 被注册两次会让同一个注册事件监听器挂两遍，启动时直接崩（物品重复注册）。
         // 这里只保留一处。
+        com.example.isekai_life.guild.npc.GuildReceptionistEntity.register();
         ModItems.register(modBus);
         ModBlocks.register(modBus);
         // 熔融异界精钢：用 Forge 原生流体注册，缺匠魂时也只是没人用（见 ModFluids）

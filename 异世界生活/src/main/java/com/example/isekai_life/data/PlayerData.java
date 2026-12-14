@@ -355,11 +355,16 @@ public final class PlayerData {
      *       魔符锚点丢失的后果是玩家记下的点凭空消失——两者都值得多一层保险。</li>
      * </ol>
      */
+    public static CompoundTag guild(Player player) {
+        return com.example.isekai_life.guild.Guild.child(player.getPersistentData(), "isekai:guild");
+    }
+
     public static void copyFrom(Player source, Player target) {
         target.getPersistentData().merge(source.getPersistentData());
         copyKey(source, target, NBT_MILESTONE_GRANTED);
         copyKey(source, target, NBT_SCROLL_USED);
         copyKey(source, target, NBT_GLYPH_ANCHOR);
+        copyKey(source, target, "isekai:guild");
     }
 
     /** 把 {@code source} 的某个键原样复制到 {@code target}（不存在则不动）。 */

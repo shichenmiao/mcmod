@@ -1,4 +1,5 @@
 {
+  "conditions": [{ "type": "forge:mod_loaded", "modid": "tconstruct" }],
   "type": "tconstruct:material",
   "ingredient": {
     "item": "isekai_life:forge_steel_ingot"

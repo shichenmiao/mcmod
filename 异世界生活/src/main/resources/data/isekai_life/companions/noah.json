@@ -1,0 +1,25 @@
+{
+  "name": "萨尔·诺亚",
+  "role": "berserker",
+  "rank": "B",
+  "stats": [
+    19,
+    10,
+    18,
+    6,
+    8,
+    9
+  ],
+  "growth": [
+    4,
+    2,
+    3,
+    1,
+    1,
+    1
+  ],
+  "sideQuest": {
+    "item": "minecraft:emerald",
+    "count": 4
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "三笠丘",
+  "role": "priest",
+  "rank": "E",
+  "stats": [
+    5,
+    7,
+    9,
+    16,
+    15,
+    12
+  ],
+  "growth": [
+    1,
+    1,
+    2,
+    3,
+    3,
+    2
+  ],
+  "sideQuest": {
+    "item": "minecraft:emerald",
+    "count": 1
+  }
+}

@@ -34,6 +34,9 @@ import java.lang.reflect.Method;
  * 「站在地上做空中动作」，而玩家根本看不到处决动作。相关代码已全部删除。
  */
 public final class EpicFightBridge {
+    public static boolean holdsSpear(ServerPlayer player, net.minecraft.world.InteractionHand hand) {
+        return com.example.isekai_life.compat.WeaponGate.isSpear(player,hand);
+    }
 
     private static final Logger LOGGER = LoggerFactory.getLogger("isekai_life/resurrection");
 

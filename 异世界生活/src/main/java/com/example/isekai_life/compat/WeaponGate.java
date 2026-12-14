@@ -214,6 +214,13 @@ public final class WeaponGate {
     }
 
     /** EF {@code getWeaponCategory()} 的枚举名；读不到返回 {@code null}。 */
+    public static boolean isSpear(Player player, InteractionHand hand) {
+        probe();
+        if (!available) return player.getItemInHand(hand).is(net.minecraft.world.item.Items.TRIDENT);
+        try { return "SPEAR".equalsIgnoreCase(readCategory(player,hand)); }
+        catch (Exception | LinkageError ignored) { return false; }
+    }
+
     private static String readCategory(Player player, InteractionHand hand) throws Exception {
         Object patch = getEntityPatch.invoke(null, player, patchClass);
         if (patch == null) {

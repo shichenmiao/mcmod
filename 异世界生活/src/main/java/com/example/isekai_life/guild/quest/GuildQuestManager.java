@@ -1,0 +1,161 @@
+package com.example.isekai_life.guild.quest;
+import com.example.isekai_life.guild.*;
+import com.example.isekai_life.guild.data.GuildHallSavedData;
+import com.example.isekai_life.registry.*;
+import net.minecraft.core.*;
+import net.minecraft.nbt.*;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.*;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import java.util.*;
+import static com.example.isekai_life.guild.Guild.*;
+
+import com.google.gson.*;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.*;
+import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraftforge.event.*;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.registries.ForgeRegistries;
+import com.example.isekai_life.guild.currency.IsekaiCurrency;
+import static com.example.isekai_life.guild.quest.CommissionTemplateManager.board;
+
+@Mod.EventBusSubscriber(modid="isekai_life")
+public class GuildQuestManager extends SimpleJsonResourceReloadListener {
+    record Quest(String id,int order,String event,String target,int count,String rank){}
+    private static volatile List<Quest> quests=List.of();
+    public GuildQuestManager(){super(new Gson(),"quests");}
+    protected void apply(Map<ResourceLocation,JsonElement> data,ResourceManager rm,ProfilerFiller profiler){
+        var list=new ArrayList<Quest>();
+        data.forEach((id,value)->{
+            if(!id.getNamespace().equals("isekai_life"))return;
+            var j=value.getAsJsonObject();
+            String target=j.get("target").getAsString();
+            if(j.has("fallback")&&!net.minecraftforge.fml.ModList.get().isLoaded(target.split(":")[0]))
+                target=j.get("fallback").getAsString();
+            list.add(new Quest(id.getPath(),j.get("order").getAsInt(),j.get("event").getAsString(),target,
+                j.get("count").getAsInt(),j.has("rank")?j.get("rank").getAsString():""));
+        });
+        list.sort(Comparator.comparingInt(Quest::order));
+        quests=List.copyOf(list);
+    }
+    @SubscribeEvent public static void reload(AddReloadListenerEvent e) {
+        e.addListener(new GuildQuestManager());
+        e.addListener(new CommissionTemplateManager());
+    }
+    @SubscribeEvent public static void interact(PlayerInteractEvent.RightClickBlock e) {
+        if(!(e.getEntity() instanceof ServerPlayer p)||e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND)return;
+        var s=p.level().getBlockState(e.getPos());
+        if(s.is(ModBlocks.BOARD.get())) {
+            com.example.isekai_life.guild.npc.DeskPacket.board(p,0);
+            e.setCanceled(true);
+        }
+        if(s.is(ModBlocks.DESK.get())) Guild.run(p,"journal");
+    }
+    @SubscribeEvent public static void daily(TickEvent.PlayerTickEvent e) {
+        if(e.phase==TickEvent.Phase.END && e.player instanceof ServerPlayer p &&
+            p.server.overworld().getDayTime()%24000==0 && GuildHallSavedData.get(p).find(p.getUUID())!=null) board(p);
+    }
+    public static String journal(ServerPlayer p) {
+        var d=person(p);
+        String result="评级 "+(d.contains("rank")?d.getString("rank"):"F")+" 声望 "+d.getInt("reputation");
+        for(var q:quests) if(!d.getBoolean(q.id)) return result+" | "+q.id+" "+q.target+" "+d.getInt(q.id+"_progress")+"/"+q.count;
+        return result+" | 本章完成";
+    }
+    static void progress(ServerPlayer p,String event,String target) {
+        var h=GuildHallSavedData.get(p).find(p.getUUID());
+        if(h==null)return;
+        var d=person(p);
+        for(var q:quests) if(!d.getBoolean(q.id)) {
+            if(!q.event.equals(event)||!q.target.equals(target))break;
+            int n=d.getInt(q.id+"_progress")+1;
+            d.putInt(q.id+"_progress",n);
+            if(n>=q.count) {
+                d.putBoolean(q.id,true);
+                if(!q.rank.isEmpty()) d.putString("rank",q.rank);
+                say(p,"已完成 "+q.id+" · "+journal(p));
+            }
+            break;
+        }
+        if(d.getBoolean("rank_f_to_e")) {
+            int milestone=Math.min(5,2+d.getInt("completed")/5);
+            h.putInt("milestone",Math.max(milestone,h.getInt("milestone")));
+            GuildHallSavedData.get(p).setDirty();
+        }
+        var orders=d.getCompound("orders");
+        for(String id:orders.getAllKeys()) {
+            var card=orders.getCompound(id);
+            if("ACTIVE".equals(card.getString("state"))&&target.equals(card.getString("target"))&&card.getInt("progress")<card.getInt("count"))
+                card.putInt("progress",card.getInt("progress")+1);
+        }
+    }
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void death(LivingDeathEvent e) {
+        if(e.getSource().getEntity() instanceof ServerPlayer p) {
+            String id=ForgeRegistries.ENTITY_TYPES.getKey(e.getEntity().getType()).toString();
+            if(Set.of("twilightforest:naga","minecraft:elder_guardian","minecraft:wither","minecraft:ender_dragon").contains(id))
+                child(person(p),"defeated").putBoolean(id,true);
+            progress(p,"kill",id);
+        }
+    }
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void mine(BlockEvent.BreakEvent e) {
+        if(e.getPlayer() instanceof ServerPlayer p&&!p.isCreative()&&p.hasCorrectToolForDrops(e.getState())&&
+            net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(
+                net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH,p.getMainHandItem())==0) {
+            if(e.getState().is(net.minecraft.tags.BlockTags.DIAMOND_ORES)&&e.getPos().getY()<p.level().getSeaLevel()) progress(p,"mine","minecraft:diamond");
+            if(e.getState().is(net.minecraft.tags.BlockTags.IRON_ORES)) progress(p,"mine","minecraft:raw_iron");
+        }
+    }
+    public static String describe(CompoundTag card) {
+        return card.getString("id")+" "+card.getString("state")+" "+card.getInt("progress")+"/"+card.getInt("count")+" +"+card.getInt("reward");
+    }
+    public static void action(ServerPlayer p,CompoundTag h,String[] a) {
+        var d=person(p);
+        var orders=child(d,"orders");
+        var b=board(p);
+        if(a[0].equals("board")||a[0].equals("journal")) {
+            say(p,journal(p));
+            for(String id:b.getAllKeys()) if(b.contains(id,10)) say(p,"take "+id+" "+describe(b.getCompound(id)));
+            for(String id:orders.getAllKeys())say(p,"#"+id+" "+describe(orders.getCompound(id)));
+            say(p,"/isekai_guild take 编号 · stamp 编号 · finish 编号 · post iron 100");
+            return;
+        }
+        if(a[0].equals("take")) {
+            require(b.contains(a[1],10)&&orders.size()<8,"无此委托或已满");
+            var card=b.getCompound(a[1]);
+            card.putString("state","UNREGISTERED");
+            b.remove(a[1]);
+            int i=1;
+            while(orders.contains(""+i))i++;
+            orders.put(""+i,card);
+            say(p,"前台登记 /isekai_guild stamp "+i);
+            return;
+        }
+        require(p.blockPosition().closerThan(com.example.isekai_life.guild.builder.GuildBlueprintManager.at(h,0,1,7),6),"请到前台办理");
+        boolean batch=a[1].equals("all")&&h.getInt("level")>=3;
+        int changed=0;
+        for(String id:new HashSet<>(orders.getAllKeys())) {
+            if(!batch&&!a[1].equals(id))continue;
+            var card=orders.getCompound(id);
+            if(a[0].equals("stamp")&&card.getString("state").equals("UNREGISTERED")) {
+                card.putString("state","ACTIVE");
+                changed++;
+            } else if(a[0].equals("finish")&&card.getString("state").equals("ACTIVE")&&card.getInt("progress")>=card.getInt("count")) {
+                IsekaiCurrency.change(p,card.getInt("reward"));
+                orders.remove(id);
+                d.putInt("completed",d.getInt("completed")+1);
+                d.putInt("reputation",d.getInt("reputation")+10);
+                progress(p,"complete","F");
+                changed++;
+            }
+        }
+        require(changed>0,"没有符合条件的委托");
+        say(p,"办理成功 ×"+changed);
+    }
+}

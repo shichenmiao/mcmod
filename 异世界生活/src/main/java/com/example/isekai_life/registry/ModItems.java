@@ -87,6 +87,13 @@ public final class ModItems {
      *
      * <p>稀有度 RARE、可堆叠 64：它是中后期材料，不该像铁锭那样随处可见。</p>
      */
+    public static final RegistryObject<Item> COPPER_COIN = ITEMS.register("copper_coin", () -> new com.example.isekai_life.guild.currency.IsekaiCurrency(1));
+    public static final RegistryObject<Item> SILVER_COIN = ITEMS.register("silver_coin", () -> new com.example.isekai_life.guild.currency.IsekaiCurrency(100));
+    public static final RegistryObject<Item> GOLD_COIN = ITEMS.register("gold_coin", () -> new com.example.isekai_life.guild.currency.IsekaiCurrency(10000));
+    public static final RegistryObject<Item> PLATINUM_COIN = ITEMS.register("platinum_coin", () -> new com.example.isekai_life.guild.currency.IsekaiCurrency(1000000));
+    public static final RegistryObject<Item> STARTER = ITEMS.register("starter", () -> new com.example.isekai_life.guild.currency.IsekaiCurrency(500));
+    public static final RegistryObject<Item> GUILD_SCROLL = ITEMS.register("guild_scroll",com.example.isekai_life.guild.dormitory.DormitoryService.Scroll::new);
+    public static final RegistryObject<Item> CORNERSTONE = ITEMS.register("guild_cornerstone", com.example.isekai_life.guild.block.GuildCornerstoneBlock.StoneItem::new);
     public static final RegistryObject<Item> FORGE_STEEL_INGOT = ITEMS.register("forge_steel_ingot",
             () -> new Item(new Item.Properties().rarity(Rarity.RARE)));
 
