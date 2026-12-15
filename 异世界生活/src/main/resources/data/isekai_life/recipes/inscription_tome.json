@@ -1,0 +1,15 @@
+{
+  "type": "isekai_life:runesmith",
+  "ingredients": [
+    {
+      "item": "minecraft:book"
+    },
+    {
+      "item": "minecraft:lapis_lazuli"
+    }
+  ],
+  "result": {
+    "item": "isekai_life:inscription_tome",
+    "count": 1
+  }
+}

@@ -29,7 +29,7 @@ public class GuildBlueprintManager {
     }
     public static BlockPos at(CompoundTag h,int x,int y,int z) {
         Direction d=Direction.from2DDataValue(h.getInt("facing"));
-        return BlockPos.of(h.getLong("origin")).relative(d,z).relative(d.getCounterClockWise(),x).above(y);
+        return BlockPos.of(h.getLong("origin")).relative(d,z).relative(d.getCounterClockWise(),x+h.getInt("entryOffset")).above(y);
     }
     public static int radius(CompoundTag hall,int slot){
         if(slot==0)return hall.getBoolean("spacious")?8:5;
@@ -67,7 +67,36 @@ public class GuildBlueprintManager {
             if(slot==0 && inModule(h,pos)) continue;
             int index=(packed[i/2]>>>(i%2==0?16:0))&65535;
             require(index<palette.size(),"无效调色板索引 "+file);
-            result.put(pos,palette.get(index));
+            // Preserve existing saves and blueprint files. Reserve headroom only in new halls.
+            int x=i%w-w/2,z=i/w%d-d/2,y=i/(w*d);
+            boolean path=switch(slot){
+                case 0 -> (x>=0&&x<=1&&(z<=-3||z>=2)) ||
+                    (x>=3&&x<=4&&z>=-4&&z<=3) || (x>=0&&x<=4&&(z==-4||z==-3)) ||
+                    z>=2&&z<=3;
+                case 5 -> x>=0&&x<=1&&z<=1 || z>=0&&z<=1;
+                default -> x==(slot%2==1?4:-4)&&z>=(slot<=2?2:0)&&z<=(slot<=2?3:1);
+            };
+            result.put(pos,h.contains("entryOffset")&&path&&y>=1&&y<=3?Blocks.AIR.defaultBlockState():palette.get(index));
+        }
+        if(h.contains("entryOffset")&&slot==5){
+            // Span the single-block gap between the narrower dorm and the rear wings.
+            for(int x:new int[]{-8,8})for(int z=25;z<=26;z++){
+                result.put(at(h,x,0,z),Blocks.STONE_BRICKS.defaultBlockState());
+                for(int y=1;y<=3;y++)result.put(at(h,x,y,z),Blocks.AIR.defaultBlockState());
+            }
+        }
+        if(h.contains("entryOffset")&&slot==0&&result.get(at(h,-7,1,9)).is(Blocks.SPRUCE_STAIRS)){
+            // Keep the staircase intact along the west wall, before the side aisle.
+            var stair=result.get(at(h,-7,1,9));
+            result.put(at(h,-6,1,6),result.get(at(h,-7,1,6)));
+            for(int i=0;i<5;i++){
+                result.put(at(h,-7,1+i,9+i),Blocks.AIR.defaultBlockState());
+                result.put(at(h,-7,5,9+i),Blocks.SPRUCE_PLANKS.defaultBlockState());
+            }
+            for(int i=0;i<5;i++){
+                result.put(at(h,-7,5,6+i),Blocks.AIR.defaultBlockState());
+                result.put(at(h,-7,1+i,6+i),stair);
+            }
         }
         return result;
     }

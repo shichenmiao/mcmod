@@ -8,7 +8,7 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 /**
- * 服务端 → 客户端：打开「异世界手账 · 副职业」页。
+ * 服务端 → 客户端：打开「冒险者凭证 · 副职业」页。
  *
  * <p>与 {@link OpenOathScreenPacket} 一样，只发一个「开屏」信号；界面显示的数据来自
  * {@link SyncProfessionPacket} 推的客户端缓存。两件事分开的理由：

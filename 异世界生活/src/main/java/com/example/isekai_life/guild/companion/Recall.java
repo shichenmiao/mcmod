@@ -30,6 +30,7 @@ public class Recall {
     }
     public static void start(ServerPlayer p,CompoundTag h,String id){
         var record=CompanionManager.roster(p).getCompound(id);
+        require(!com.example.isekai_life.guild.dispatch.DispatchService.away(p,id),"同伴外派中");
         require(record.hasUUID("entity"),"无此同伴");
         UUID uuid=record.getUUID("entity");
         require(!pending.containsKey(uuid),"正在召回");

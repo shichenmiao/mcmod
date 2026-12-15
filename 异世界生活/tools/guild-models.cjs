@@ -18,6 +18,17 @@ module.exports=function generate(png){
    }
    b(x,y-3,1,7,0xd6fff6);b(x-2,y,5,1,0x55e4cf);b(x,y,1,1,0xffffff)
  }
+ png('../item/isekai_ledger',16,16,b=>{
+   const palette={k:0x172138,g:0xfac561,h:0xffefad,m:0x738da9,s:0xb5d4e0,b:0x25436a,d:0x182e50,t:0x07b2ca,c:0x6ffaff,w:0xffffff}
+   const pixels=[
+     '..kkkkkkkkkkkk..','.khhhhhgggggggk.','kgssssssssssssgk','kgsbbhbbbbbbbmgk',
+     'kgmbhghbddddbmgk','kgmhgcghbsssbmgk','kgmbhghbddddbmgk','kgmbbhbbbbbbbmgk',
+     'kgmddddddddgbmgk','kgmbsssssbgcgmgk','kgmdddddbgwctggk','kgmbbbbbbbgtgmgk',
+     'kgmmmmmmmmmgmmgk','.kggggggggggggk.','..kkkkkkkkkkkk..'
+   ]
+   if(pixels.some(row=>row.length!==16))throw Error('Expected 16 pixels per credential row')
+   pixels.forEach((row,y)=>[...row].forEach((p,x)=>{if(palette[p])b(x,y+1,1,1,palette[p])}))
+ })
  texture('guild_board',64,b=>{
    for(let x=0;x<64;x++)for(let y=0;y<64;y++){
      const n=noise(x,y)

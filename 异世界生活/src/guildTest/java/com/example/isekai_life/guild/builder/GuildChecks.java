@@ -110,7 +110,7 @@ public class GuildChecks {
         test.assertTrue(l.getBlockState(pos)==expected,"placed state "+expected);
         l.setBlock(pos,original,2|16);
     }
-    @GameTest(template="guild_air",timeoutTicks=2600)
+    @GameTest(template="guild_air",timeoutTicks=4400)
     public static void buildHall(GameTestHelper test) {
         var l=test.getLevel();
         var p=FakePlayerFactory.getMinecraft(l);
@@ -124,11 +124,21 @@ public class GuildChecks {
         for(var coin:List.of(ModItems.COPPER_COIN,ModItems.SILVER_COIN,ModItems.GOLD_COIN,ModItems.PLATINUM_COIN))
             IsekaiCurrency.withdraw(p,coin.get(),1);
         test.assertTrue(IsekaiCurrency.depositAll(p)==1010101,"all denominations");
+        IsekaiCurrency.withdraw(p,ModItems.COPPER_COIN.get(),250);
+        IsekaiCurrency.bank(p,new String[]{"deposit","copper","50"});
+        IsekaiCurrency.bank(p,new String[]{"convert"});
+        test.assertTrue(p.getInventory().countItem(ModItems.SILVER_COIN.get())==2&&IsekaiCurrency.depositAll(p)==200,"arbitrary coin amounts");
         IsekaiCurrency.withdraw(p,ModItems.SILVER_COIN.get(),64);
         test.assertTrue(IsekaiCurrency.depositAll(p)==6400,"withdraw stack");
-        var origin=test.absolutePos(new BlockPos(20,1,1));
+        IsekaiCurrency.withdraw(p,ModItems.COPPER_COIN.get(),4000);
+        long remainder=person(p).getCompound("coinMail").getLong("copper");
+        test.assertTrue(remainder>0&&IsekaiCurrency.depositAll(p)+remainder==4000,"mail overflow");
+        IsekaiCurrency.collect(p);
+        test.assertTrue(IsekaiCurrency.depositAll(p)==remainder,"mail delivery");
+        var origin=test.absolutePos(new BlockPos(17,1,3));
         p.setPos(origin.getX(),origin.getY(),origin.getZ());
         var h=db.create(p,origin,Direction.SOUTH);
+        l.setBlockAndUpdate(origin,ModBlocks.STONE_GUILD.get().defaultBlockState());
         for(int r=0;r<4;r++){
             var copy=h.copy();
             copy.putInt("facing",r);
@@ -143,19 +153,18 @@ public class GuildChecks {
                         tile.getValue(com.example.isekai_life.guild.block.GuildBoardBlock.RIGHT)==(part%2==1)&&
                         tile.getValue(com.example.isekai_life.guild.block.GuildBoardBlock.TOP)==(part>=2),"rotated board "+r+"/"+part);
                 }
-                var lower=layout.get(at(copy,0,1,1));
-                var upper=layout.get(at(copy,0,2,1));
-                test.assertTrue(lower.is(Blocks.SPRUCE_DOOR)&&lower.getValue(DoorBlock.FACING)==front&&
-                    lower.getValue(DoorBlock.HALF)==DoubleBlockHalf.LOWER&&upper.getValue(DoorBlock.HALF)==DoubleBlockHalf.UPPER&&
-                    lower.getValue(DoorBlock.HINGE)==DoorHingeSide.LEFT,"door rotation");
+                test.assertTrue(at(copy,-3,0,0).equals(origin),"side stone");
+                for(int y=1;y<=3;y++)for(int a=0;a<2;a++){
+                    for(int z=1;z<=17;z++)
+                        test.assertTrue(layout.get(at(copy,z>=6&&z<=10?3+a:a,y,z)).isAir(),"main path");
+                    for(int x=-8;x<=8;x++)test.assertTrue(layout.get(at(copy,x,y,11+a)).isAir(),"side path");
+                }
                 var roof=layout.get(at(copy,-8,lv>=3?9:6,1));
                 test.assertTrue(roof.is(Blocks.SPRUCE_STAIRS)&&roof.getValue(StairBlock.FACING)==front.getClockWise()&&
                     roof.getValue(StairBlock.HALF)==Half.BOTTOM,"roof rotation");
                 var lamp=layout.get(at(copy,-1,lv>=3?7:4,3));
                 test.assertTrue(lamp.is(Blocks.LANTERN)&&lamp.getValue(LanternBlock.HANGING),"lantern");
                 var sample=origin.offset(r*3-5,1,4);
-                checkPlacement(test,sample,lower);
-                checkPlacement(test,sample.above(),upper);
                 checkPlacement(test,sample.above(2),roof);
                 checkPlacement(test,sample.above(3),lamp);
                 checkPlacement(test,sample.above(4),layout.get(at(copy,0,1,7)));
@@ -163,15 +172,25 @@ public class GuildChecks {
             for(int lv=1;lv<=4;lv++){
                 var dorm=blocks(l,copy,5,"dormitory/dorm_lv"+lv);
                 test.assertTrue(dorm.values().stream().filter(s->s.getBlock() instanceof BedBlock).count()==2*lv,"beds");
+                for(int y=1;y<=3;y++)for(int a=0;a<2;a++){
+                    test.assertTrue(dorm.get(at(copy,a,y,18)).isAir(),"dorm entrance");
+                    for(int x=-7;x<=7;x++)test.assertTrue(dorm.get(at(copy,x,y,25+a)).isAir(),"dorm path");
+                }
                 var head=dorm.get(at(copy,-2,1,29));
                 checkPlacement(test,origin.offset(r*3-5,1,5),head);
                 test.assertTrue(head.getValue(BedBlock.PART)==BedPart.HEAD&&head.getValue(BedBlock.FACING)==Direction.from2DDataValue(r),"bed direction");
             }
             for(String type:HallSlotManager.TYPES)for(int lv=1;lv<=3;lv++){
                 String file=(HallSlotManager.TYPES.indexOf(type)<5?"merchants/":"facilities/")+type+"/lv"+lv;
-                test.assertTrue(!blocks(l,copy,1,file).isEmpty(),"module "+file);
+                for(int slot=1;slot<=4;slot++){
+                    var module=blocks(l,copy,slot,file);
+                    for(int y=1;y<=3;y++)for(int a=0;a<2;a++)
+                        test.assertTrue(module.get(at(copy,slot%2==1?-9:9,y,(slot<=2?11:25)+a)).isAir(),"module "+file);
+                }
             }
         }
+        var sampleBase=at(h,1,-1,5);
+        l.setBlock(sampleBase,Blocks.WATER.defaultBlockState(),2);
         var job=GuildBuildScheduler.job(0,"","main_hall/hall_lv1");
         job.putBoolean("initial",true);
         GuildBuildScheduler.start(l,h,job);
@@ -192,7 +211,9 @@ public class GuildChecks {
             test.assertTrue(l.getBlockState(at(hall,0,1,7)).is(ModBlocks.DESK.get()),"desk");
             test.assertTrue(l.getBlockState(at(hall,-2,1,29)).is(Blocks.RED_BED),"bed");
             test.assertTrue(GuildQuestManager.journal(p).contains("ch1_01"),"quests");
+            test.assertTrue(l.getBlockState(sampleBase).is(Blocks.COBBLESTONE)&&hall.contains("builtTick"),"foundation and reclaim window");
             checkOrders(test,p,hall);
+            test.assertTrue(!hall.contains("reclaimPlan"),"orders lock reclaim");
             test.assertTrue(hall.getInt("milestone")==2,"rank milestone");
             child(hall,"pool").putInt("steel",12);
             HallSlotManager.execute(p,hall,new String[]{"hall"});
@@ -200,6 +221,8 @@ public class GuildChecks {
         test.runAfterDelay(1300,()->{
             var hall=db.find(p.getUUID());
             test.assertTrue(hall.getInt("level")==2,"upgrade");
+            p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,new ItemStack(ModItems.ISEKAI_LEDGER.get()));
+            test.assertTrue(!IsekaiCurrency.remoteAllowed(p),"remote locked");
             HallSlotManager.execute(p,hall,new String[]{"slot","1","guild_warehouse"});
         });
         test.runAfterDelay(1550,()->{
@@ -219,6 +242,7 @@ public class GuildChecks {
         test.runAfterDelay(1850,()->{
             var hall=db.find(p.getUUID());
             test.assertTrue(l.getBlockState(at(hall,-2,1,29)).is(Blocks.BLUE_BED),"upgraded bed");
+            test.assertTrue(l.getBlockState(origin).is(ModBlocks.STONE_GUILD.get())&&l.isEmptyBlock(origin.above()),"protected cornerstone");
             test.assertTrue(hall.getInt("dorm")==2,"dorm upgrade "+hall.getCompound("construction"));
             child(hall,"pool").putInt("steel",8);
             HallSlotManager.execute(p,hall,new String[]{"slot","1","guild_warehouse"});
@@ -248,7 +272,57 @@ public class GuildChecks {
             test.assertTrue(!hall.contains("construction")&&hall.getCompound("pool").getInt("steel")==4,"rollback refund");
             test.assertTrue(HallSlotManager.level(hall,"guild_warehouse")==2,"rollback level");
             test.assertTrue(l.getBlockState(center(hall,1).offset(-3,2,-3)).is(Blocks.CHEST),"rollback chest");
+            hall.putInt("milestone",3);
+            child(hall,"pool").putInt("steel",12);
+            HallSlotManager.execute(p,hall,new String[]{"hall"});
+        });
+        test.runAfterDelay(2630,()->{
+            var hall=db.find(p.getUUID());
+            test.assertTrue(hall.getInt("level")==3&&l.getBlockState(origin).is(ModBlocks.STONE_GUILD.get())&&l.isEmptyBlock(origin.above()),"lv3 protected stone");
+            var d=person(p);
+            test.assertTrue(IsekaiCurrency.remoteAllowed(p),"remote unlocked");
+            p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,ItemStack.EMPTY);
+            test.assertTrue(!IsekaiCurrency.remoteAllowed(p),"credential required");
+            long wallet=d.getLong("walletBalance");
+            d.putBoolean("autoDeposit",true);
+            var remote=child(child(d,"orders"),"4");
+            remote.putString("target","minecraft:zombie");
+            remote.putInt("count",1);
+            remote.putString("state","ACTIVE");
+            remote.putInt("reward",250);
+            GuildQuestManager.death(new net.minecraftforge.event.entity.living.LivingDeathEvent(
+                net.minecraft.world.entity.EntityType.ZOMBIE.create(l),l.damageSources().playerAttack(p)));
+            test.assertTrue(!d.getCompound("orders").contains("4"),"remote completion");
+            test.assertTrue(d.getLong("walletBalance")==wallet+250,"remote reward");
+            var offers=com.example.isekai_life.guild.quest.CommissionTemplateManager.offers(p,hall);
+            test.assertTrue(offers.stream().anyMatch(o->o.id().equals("gather_diamond")),"level unlock");
+            com.example.isekai_life.guild.dispatch.DispatchService.publish(p,hall,"publish gather_raw_iron 150 -1 1 -");
+            var j=d.getCompound("dispatch").getCompound("1");
+            test.assertTrue(d.getLong("walletBalance")==wallet-300&&j.getInt("chance")==50,"publish cost and chance");
+            j.putString("result","全军覆没");
+            j.putLong("end",0);
+            com.example.isekai_life.guild.dispatch.DispatchService.settleReady(p);
+            test.assertTrue(d.getLong("walletBalance")==wallet+60,"20 percent loss and insurance");
             db.halls.remove(hall.getString("id"));
+            // Rebuild on an empty footprint to exercise the actual timed undo path.
+            for(int x=-8;x<=8;x++)for(int z=1;z<=32;z++)for(int y=18;y>=0;y--){
+                var spot=at(hall,x,y,z);
+                if(!l.isEmptyBlock(spot))l.setBlock(spot,Blocks.AIR.defaultBlockState(),2|16);
+            }
+            var again=db.create(p,origin,Direction.SOUTH);
+            var job2=GuildBuildScheduler.job(0,"","main_hall/hall_lv1");
+            job2.putBoolean("initial",true);
+            GuildBuildScheduler.start(l,again,job2);
+        });
+        test.runAfterDelay(3700,()->{
+            var hall=db.find(p.getUUID());
+            int priorCount=p.getInventory().countItem(ModItems.CORNERSTONE.get());
+            child(hall,"pool").putInt("steel",1);
+            try{GuildBuildScheduler.reclaim(p,hall);test.fail("reclaim with pool");}catch(IllegalArgumentException expected){}
+            child(hall,"pool").putInt("steel",0);
+            GuildBuildScheduler.reclaim(p,hall);
+            test.assertTrue(db.find(p.getUUID())==null&&l.isEmptyBlock(origin)&&l.isEmptyBlock(at(hall,0,1,7))&&
+                p.getInventory().countItem(ModItems.CORNERSTONE.get())==priorCount+1,"timed reclaim");
             test.succeed();
         });
     }

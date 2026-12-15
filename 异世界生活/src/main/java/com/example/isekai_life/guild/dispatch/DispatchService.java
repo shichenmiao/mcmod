@@ -22,6 +22,74 @@ import static com.example.isekai_life.guild.slot.HallSlotManager.level;
 public class DispatchService {
     static final Map<String,Item> rewards=Map.of("iron",Items.RAW_IRON,"diamond",Items.DIAMOND,"clear",Items.EMERALD,
         "twilightforest:naga",Items.SCUTE,"minecraft:elder_guardian",Items.PRISMARINE_CRYSTALS,"minecraft:wither",Items.NETHER_STAR,"minecraft:ender_dragon",Items.DRAGON_BREATH);
+    public static Item bossLoot(String target){return target.contains(":")?rewards.get(target):null;}
+    public static boolean away(ServerPlayer p,String key){
+        var jobs=person(p).getCompound("dispatch");
+        return jobs.getAllKeys().stream().anyMatch(id->jobs.getCompound(id).getCompound("crew").contains(key));
+    }
+    public static List<String> available(ServerPlayer p){
+        var team=person(p).getCompound("companions");
+        return team.getAllKeys().stream().filter(id->{
+            var record=team.getCompound(id);
+            return record.hasUUID("entity")&&!away(p,id)&&
+                p.serverLevel().getEntity(record.getUUID("entity")) instanceof com.example.isekai_life.guild.companion.CompanionEntity c
+                &&c.isAlive()&&!c.resting()&&!c.down();
+        }).sorted().toList();
+    }
+    public static int estimate(int rate,int size,ItemStack gear){
+        int bonus=gear.getItem() instanceof PotionItem||gear.getItem() instanceof ArmorItem||gear.getItem() instanceof TieredItem?7:gear.isEdible()?3:0;
+        return Math.min(95,40+(rate-100)/5+size*8+bonus);
+    }
+    public static void publish(ServerPlayer p,CompoundTag h,String request){
+        String[] args=request.split(" ");
+        require(args.length==6&&local(p,h)&&!h.contains("construction"),"发布信息无效");
+        var offer=com.example.isekai_life.guild.quest.CommissionTemplateManager.offers(p,h).stream()
+            .filter(o->o.id().equals(args[1])).findFirst().orElseThrow(()->new IllegalArgumentException("委托已变更"));
+        int rate=Integer.parseInt(args[2]),slot=Integer.parseInt(args[3]);
+        boolean insured=args[4].equals("1");
+        var crew=new CompoundTag();
+        var pool=available(p);
+        if(!args[5].equals("-"))for(String id:args[5].split(",")){
+            require(pool.contains(id)&&!crew.contains(id)&&crew.size()<3,"同伴已不可用");
+            crew.putBoolean(id,true);
+        }
+        var jobs=jobs(p);
+        require(rate>=100&&rate<=250&&jobs.size()<(level(h,"war_room")>0?3:2),"倍率无效或外派已满");
+        require(slot>=-1&&slot<36,"背包位置无效");
+        var gear=slot<0?ItemStack.EMPTY:p.getInventory().getItem(slot);
+        require(slot<0||!gear.isEmpty()&&estimate(100,0,gear)>40,"请选择装备、食物或药水");
+        int price=offer.base()*rate/100;
+        int premium=insured?(level(h,"appraisal")>0?70:100):0;
+        var j=new CompoundTag();
+        j.putString("target",offer.id());
+        j.putString("rank",offer.rank());
+        j.putString("state","AWAY");
+        j.putInt("price",price);
+        j.putInt("chance",estimate(rate,crew.size(),gear));
+        j.put("crew",crew);
+        j.putBoolean("insured",insured);
+        j.putLong("end",p.server.overworld().getGameTime()+offer.seconds()*20L);
+        j.put("loot",new ItemStack(offer.loot(),offer.amount()).save(new CompoundTag()));
+        if(slot>=0)child(j,"gear").put("0",gear.save(new CompoundTag()));
+        int id=1;
+        while(jobs.contains(""+id))id++;
+        IsekaiCurrency.change(p,-price-premium);
+        if(slot>=0)p.getInventory().removeItem(slot,gear.getCount());
+        for(String key:crew.getAllKeys()){
+            var uuid=person(p).getCompound("companions").getCompound(key).getUUID("entity");
+            if(p.serverLevel().getEntity(uuid) instanceof com.example.isekai_life.guild.companion.CompanionEntity c){
+                c.setInvisible(true);
+                c.setInvulnerable(true);
+                c.setTarget(null);
+                c.getNavigation().stop();
+                c.getPersistentData().putBoolean("isekai:dispatched",true);
+            }
+        }
+        jobs.put(""+id,j);
+        h.remove("reclaimPlan");
+        GuildHallSavedData.get(p).setDirty();
+        say(p,"已发布并出发 "+info(""+id,j));
+    }
     public static CompoundTag jobs(ServerPlayer p){return child(person(p),"dispatch");}
     public static void supply(ServerPlayer p,CompoundTag j,ItemStack item) {
         require(j.getString("state").equals("READY")&&!item.isEmpty(),"小队未备战或物品为空");
@@ -120,7 +188,7 @@ public class DispatchService {
                 bonus+=stack.getItem() instanceof PotionItem||stack.getItem() instanceof ArmorItem||stack.getItem() instanceof TieredItem?7:
                     stack.isEdible()?3:0;
             }
-            int chance=Math.min(95,20+total/5+bonus);
+            int chance=j.contains("chance")?j.getInt("chance"):Math.min(95,20+total/5+bonus);
             String outcome=j.getString("result");
             if(outcome.isEmpty()) {
                 outcome=r.nextInt(100)<chance?"大成功":r.nextBoolean()?"惨败逃脱":"全军覆没";
@@ -141,7 +209,7 @@ public class DispatchService {
                         net.minecraft.resources.ResourceLocation.tryParse("twilightforest:naga_scale"));
                     if(scale!=null&&scale!=Items.AIR)item=scale;
                 }
-                Facilities.store(p,h,new ItemStack(item,target.equals("iron")?12:1));
+                Facilities.store(p,h,j.contains("loot")?ItemStack.of(j.getCompound("loot")):new ItemStack(item,target.equals("iron")?12:1));
             }
             String report="#"+id+" "+target+" "+outcome+" 支出 "+fee+" · /isekai_guild mail 领取返还装备";
             person(p).putString("report",report);

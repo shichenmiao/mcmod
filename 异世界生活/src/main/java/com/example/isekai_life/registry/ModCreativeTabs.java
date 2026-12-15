@@ -27,6 +27,11 @@ public final class ModCreativeTabs {
                     .icon(() -> new ItemStack(ModItems.ISEKAI_LEDGER.get()))
                     .displayItems((parameters, output) -> {
                         output.accept(ModItems.ISEKAI_LEDGER.get());
+                        output.accept(ModItems.AETHER_CHISEL.get());
+                        output.accept(ModItems.INSCRIPTION_TOME.get());
+                        output.accept(ModItems.INSCRIPTION_CODEX.get());
+                        output.accept(ModItems.INSCRIPTION_GRIMOIRE.get());
+                        output.accept(ModItems.RUNE_GEM.get());
                         output.accept(ModItems.SKILL_POINT_SCROLL.get());
                         // 炼药一套：锅 + 勺 + 一瓶示例。示例药水给的是「夜视 3 分钟」，
                         // 让玩家在创造栏里就能看出这东西喝下去是什么样（没有炼药人，tooltip 不会多出那两行）。

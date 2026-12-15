@@ -10,7 +10,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
 /**
- * 物品注册。1.0 只有一件：异世界手账。
+ * 物品注册。1.0 只有一件：冒险者凭证。
  *
  * <p>⚠ 坑：这里刻意<b>不用</b> {@code DeferredRegister.Items} —— 那个便捷子类是后续 Forge 版本
  * 才加的，1.20.1 的 Forge 47.x 里根本没有，编译期直接 "cannot find symbol"。
@@ -21,6 +21,16 @@ public final class ModItems {
     public static final DeferredRegister<Item> ITEMS =
             DeferredRegister.create(ForgeRegistries.ITEMS, IsekaiLife.MOD_ID);
 
+    public static final RegistryObject<Item> AETHER_CHISEL = ITEMS.register("aether_chisel",
+            () -> new com.example.isekai_life.item.ItemAetherChisel());
+    public static final RegistryObject<Item> INSCRIPTION_TOME = ITEMS.register("inscription_tome",
+            () -> new com.example.isekai_life.item.ItemInscriptionTome(2));
+    public static final RegistryObject<Item> INSCRIPTION_CODEX = ITEMS.register("inscription_codex",
+            () -> new com.example.isekai_life.item.ItemInscriptionTome(4));
+    public static final RegistryObject<Item> INSCRIPTION_GRIMOIRE = ITEMS.register("inscription_grimoire",
+            () -> new com.example.isekai_life.item.ItemInscriptionTome(8));
+    public static final RegistryObject<Item> RUNE_GEM = ITEMS.register("rune_gem",
+            () -> new com.example.isekai_life.item.ItemRuneGem());
     public static final RegistryObject<Item> ISEKAI_LEDGER = ITEMS.register("isekai_ledger",
             () -> new ItemIsekaiLedger(new Item.Properties()
                     .stacksTo(1)

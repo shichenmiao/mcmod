@@ -27,6 +27,7 @@ public final class TalentCatalog {
         return switch (profession) {
             case ALCHEMIST -> List.of(AlchemistTalent.values());
             case FORGESMITH -> List.of(ForgesmithTalent.values());
+            case RUNESMITH -> List.of(RunesmithTalent.values());
             case NONE -> List.of();
         };
     }

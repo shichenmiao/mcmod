@@ -24,7 +24,7 @@ public class GuildBuildScheduler {
     public static CompoundTag job(int slot,String old,String next) {
         var j=new CompoundTag();
         j.putInt("slot",slot);
-        j.putInt("revision",2);
+        j.putInt("revision",3);
         j.putString("old",old);
         j.putString("next",next);
         return j;
@@ -41,15 +41,67 @@ public class GuildBuildScheduler {
             }
         }
         var plan=HallBuildTask.plan(l,h,j,true);
+        evacuate(l,h,j);
+        h.remove("reclaimPlan");
         h.put("construction",j);
         active.put(j,plan);
         GuildHallSavedData.get(l).setDirty();
+    }
+    private static void evacuate(ServerLevel l,CompoundTag h,CompoundTag j){
+        for(int slot:j.getBoolean("initial")?new int[]{0,5}:new int[]{j.getInt("slot")}){
+            int r=radius(h,slot)+(slot==5&&h.contains("entryOffset")?1:0);
+            var box=new AABB(center(h,slot)).inflate(r,0,r).expandTowards(0,19,0).expandTowards(0,-6,0);
+            for(var entity:l.getEntities((net.minecraft.world.entity.Entity)null,box,e->e instanceof net.minecraft.world.entity.player.Player||
+                e instanceof com.example.isekai_life.guild.companion.CompanionEntity)){
+                BlockPos safe=null;
+                for(int dy:new int[]{0,-1,1,-2,2,-3,3})for(int dx:new int[]{0,1,-1,2,-2}){
+                    if(safe!=null)break;
+                    var spot=at(h,dx,1+dy,-2);
+                    if(l.isLoaded(spot)&&l.isEmptyBlock(spot)&&l.isEmptyBlock(spot.above())&&
+                        l.getBlockState(spot.below()).isFaceSturdy(l,spot.below(),Direction.UP))safe=spot;
+                }
+                require(safe!=null,"请在大门外两格处预留安全落脚点");
+                entity.stopRiding();
+                entity.teleportTo(safe.getX()+.5,safe.getY(),safe.getZ()+.5);
+                if(entity instanceof net.minecraft.world.entity.Mob mob)mob.getNavigation().stop();
+            }
+        }
+    }
+    public static void reclaim(ServerPlayer p,CompoundTag h){
+        var l=p.serverLevel();
+        require("LEADER".equals(h.getCompound("members").getString(key(p)))&&local(p,h),"仅会长可回收");
+        require(l.getBlockState(BlockPos.of(h.getLong("origin"))).is(ModBlocks.STONE_GUILD.get()),"基石已移除");
+        require(h.contains("reclaimPlan")&&l.getGameTime()-h.getLong("builtTick")<1200&&!h.contains("construction"),"仅首次完工后 60 秒内可回收");
+        require(h.getCompound("pool").getInt("steel")==0&&person(p).getCompound("dispatch").isEmpty()&&person(p).getCompound("orders").isEmpty()&&h.getCompound("members").size()==1&&h.getCompound("beds").isEmpty(),"已有物资、成员、床位或委托");
+        var j=h.getCompound("reclaimPlan");
+        var plan=HallBuildTask.plan(l,h,j,false);
+        for(var s:plan.steps()){
+            require(l.isLoaded(s.pos())&&l.getBlockState(s.pos()).is(s.state().getBlock())&&
+                !(l.getBlockEntity(s.pos()) instanceof net.minecraft.world.Container c&&!c.isEmpty()),"请检查建筑改动或容器 "+s.pos().toShortString());
+        }
+        evacuate(l,h,j);
+        var db=GuildHallSavedData.get(p);
+        j.putBoolean("rollback",true);
+        h.remove("reclaimPlan");
+        h.put("construction",j);
+        while(j.getInt("cursor")>0){
+            int cursor=j.getInt("cursor");
+            rollback(l,h,j,plan,db);
+            if(cursor==j.getInt("cursor"))return;
+        }
+        l.removeBlock(BlockPos.of(h.getLong("origin")),false);
+        person(p).remove("stone");
+        give(p,new ItemStack(ModItems.CORNERSTONE.get()));
     }
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent e) {
         if(e.phase!=TickEvent.Phase.END || e.getServer().getTickCount()%2!=0) return;
         var db=GuildHallSavedData.get(e.getServer().overworld());
         for(String id:new ArrayList<>(db.halls.getAllKeys())) {
             var h=db.halls.getCompound(id);
+            if(h.contains("reclaimPlan")&&e.getServer().overworld().getGameTime()-h.getLong("builtTick")>=1200){
+                h.remove("reclaimPlan");
+                db.setDirty();
+            }
             if(!h.contains("construction")) continue;
             for(var l:e.getServer().getAllLevels()) if(l.dimension().location().toString().equals(h.getString("dimension")))
                 advance(l,h,db);
@@ -115,7 +167,7 @@ public class GuildBuildScheduler {
         }
         if(j.getBoolean("rollback")){rollback(l,h,j,plan,db);return;}
         int i=j.getInt("cursor");
-        for(int n=0;n<8 && i<plan.steps().size();n++) {
+        for(int n=0;n<12 && i<plan.steps().size();n++) {
             var step=plan.steps().get(i);
             var pos=step.pos();
             if(!l.isLoaded(pos)) return;
@@ -124,7 +176,7 @@ public class GuildBuildScheduler {
                 if(i<plan.clearing()) {
                     if(!live.is(step.original().getBlock())
                         || l.getBlockEntity(pos) instanceof net.minecraft.world.Container c&&!c.isEmpty()){blocked(l,h,j,pos);return;}
-                } else if(!live.isAir()){blocked(l,h,j,pos);return;}
+                } else if(!live.isAir()&&!(i-plan.clearing()<j.getLongArray("footings").length&&(live.is(Blocks.WATER)||live.canBeReplaced()&&live.getFluidState().isEmpty())&&!live.hasBlockEntity())){blocked(l,h,j,pos);return;}
                 if(!l.setBlock(pos,step.state(),2|16)){blocked(l,h,j,pos);return;}
                 child(j,"undo").put(""+i,NbtUtils.writeBlockState(live));
             }
@@ -150,6 +202,10 @@ public class GuildBuildScheduler {
                     break;
                 }
             }
+        }
+        if(j.getBoolean("initial")){
+            h.putLong("builtTick",l.getGameTime());
+            h.put("reclaimPlan",j);
         }
         h.merge(j.getCompound("commit"));
         if(j.getInt("revision")>=2){

@@ -63,6 +63,7 @@ public final class PerfectBlockListener {
         // 所以这里直接引用 SwordsmanHandler 不会引入新的可选依赖。
         // 完美闪避不转发：闪避没挡下任何东西，不给「拆招」窗口。
         if (event.getType() == PerfectActionType.PERFECT_BLOCK) {
+            com.example.isekai_life.enchanting.RunicEvents.block(event.getPlayer());
             com.example.isekai_life.skill.SwordsmanHandler.onPerfectParry(event.getPlayer(), true);
         }
         // 极限切割：完美格挡与完美闪避都算「完美招架」信号。

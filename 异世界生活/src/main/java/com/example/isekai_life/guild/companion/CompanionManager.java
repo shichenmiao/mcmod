@@ -131,6 +131,7 @@ public class CompanionManager extends SimpleJsonResourceReloadListener {
             say(p,"支线已完成，可选择 recruit "+id);
             return;
         }
+        require(!com.example.isekai_life.guild.dispatch.DispatchService.away(p,id),"同伴外派中");
         if(a[0].equals("dismiss")){get(p,id).leave(p);return;}
         if(a[0].equals("train")) {
             var c=get(p,id);

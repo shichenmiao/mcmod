@@ -1,0 +1,15 @@
+{
+  "type": "isekai_life:runesmith",
+  "ingredients": [
+    {
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "item": "minecraft:amethyst_shard"
+    }
+  ],
+  "result": {
+    "item": "isekai_life:aether_chisel",
+    "count": 12
+  }
+}

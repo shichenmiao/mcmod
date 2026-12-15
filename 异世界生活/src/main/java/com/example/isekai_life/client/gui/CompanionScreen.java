@@ -39,8 +39,9 @@ public class CompanionScreen extends AbstractContainerScreen<CompanionMenu> {
         g.fillGradient(x+6,y+6,x+61,y+71,0xff263447,0xff426168);
         if(menu.companion!=null)InventoryScreen.renderEntityInInventoryFollowsMouse(g,x+33,y+67,29,x+33-mx,y+25-my,menu.companion);
         for(var slot:menu.slots)g.fill(x+slot.x-1,y+slot.y-1,x+slot.x+16,y+slot.y+16,slot.index<9?0xff705435:0xff344456);
-        g.fill(x+66,y+45,x+168,y+49,0xff394151);
-        g.fill(x+66,y+45,x+66+menu.stat(0),y+49,0xffea8081);
+        GuildRenderers.SegmentedBar.draw(g,x+66,y+45,102,menu.stat(0));
+        g.fill(x+66,y+44,x+68,y+51,0xfff17469);
+        g.fill(x+166,y+44,x+168,y+51,0xffffcd69);
     }
     @Override protected void renderLabels(GuiGraphics g,int mx,int my){
         g.drawString(font,font.plainSubstrByWidth(title.getString()+" · "+GuildLabels.label(menu.role),105),66,7,0xffffd386);
@@ -54,5 +55,7 @@ public class CompanionScreen extends AbstractContainerScreen<CompanionMenu> {
         order.setMessage(Component.literal(menu.stat(5)==0?"驻守":"同行"));
         super.render(g,x,y,partial);
         renderTooltip(g,x,y);
+        if(x>=leftPos+66&&x<=leftPos+168&&y>=topPos+43&&y<=topPos+51)
+            g.renderTooltip(font,Component.literal("好感 0 离队 · 100 可留守"),x,y);
     }
 }

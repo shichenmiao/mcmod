@@ -21,7 +21,7 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * 「异世界手账」——玩家在整合包里发现这套系统的唯一入口。
+ * 「冒险者凭证」——玩家在整合包里发现这套系统的唯一入口。
  *
  * <p>做成物品而不是只给命令，理由有三条，而且都不是「好看」：</p>
  * <ol>
@@ -51,11 +51,11 @@ public class ItemIsekaiLedger extends Item {
     }
 
     /**
-     * 对着方块右键也要能翻开手账。
+     * 对着方块右键也要能翻开冒险者凭证。
      *
      * <p>⚠ 坑（本轮真机实测踩到）：只覆盖 {@link #use} 的话，玩家对着方块右键走的是
      * {@code useOn}，而 {@code Item#useOn} 的默认实现<b>不会</b>回调 {@code use}。
-     * 表现是「手账在手上，对着地面右键毫无反应」，对着空气反而能开——
+     * 表现是「冒险者凭证在手上，对着地面右键毫无反应」，对着空气反而能开——
      * 而玩家九成会先对着方块右键。所以这条必须显式接上，不然界面等于打不开。</p>
      */
     @Override
@@ -77,6 +77,7 @@ public class ItemIsekaiLedger extends Item {
      */
     private static void openLedger(Level level, Player player) {
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
+            com.example.isekai_life.guild.currency.IsekaiCurrency.sync(serverPlayer,0);
             if (player.isShiftKeyDown()) {
                 // 顺手把副职业状态推一遍，保证翻到的页面是最新的（不依赖上一次登录时的同步）
                 ProfessionHandler.syncNow(serverPlayer);
@@ -89,6 +90,7 @@ public class ItemIsekaiLedger extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+        if(level!=null&&level.isClientSide)com.example.isekai_life.client.WalletView.tooltip(tooltip);
         tooltip.add(Component.translatable("isekai.item.ledger.tooltip.use")
                 .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("isekai.item.ledger.tooltip.profession")
@@ -99,6 +101,6 @@ public class ItemIsekaiLedger extends Item {
 
     @Override
     public boolean isFoil(ItemStack stack) {
-        return true;
+        return false;
     }
 }

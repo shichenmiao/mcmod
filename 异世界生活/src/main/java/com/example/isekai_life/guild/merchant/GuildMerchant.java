@@ -104,6 +104,12 @@ public class GuildMerchant {
                 reward=new ItemStack(p.getRandom().nextInt(8)<lv?Items.DIAMOND:Items.EMERALD);
             }
             case "arcane_library" -> {
+                if (hand.isEmpty()) {
+                    require(person(p).getLong("walletBalance") >= 60, "余额不足");
+                    IsekaiCurrency.change(p, -60);
+                    reward = new ItemStack(ModItems.AETHER_CHISEL.get(), 12);
+                    break;
+                }
                 require(hand.isEnchanted()&&hand.getCount()==1,"请手持单件附魔物品");
                 IsekaiCurrency.change(p,-150);
                 reward=new ItemStack(Items.ENCHANTED_BOOK);

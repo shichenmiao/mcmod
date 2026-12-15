@@ -48,8 +48,13 @@ public class GuildCornerstoneBlock extends Block {
     }
     @SubscribeEvent public static void reclaim(net.minecraftforge.event.entity.player.PlayerInteractEvent.LeftClickBlock e) {
         if(e.getEntity() instanceof ServerPlayer p && e.getAction()==net.minecraftforge.event.entity.player.PlayerInteractEvent.LeftClickBlock.Action.START && p.isShiftKeyDown() && p.getMainHandItem().isEmpty()
-            && e.getLevel().getBlockState(e.getPos()).is(ModBlocks.STONE_GUILD.get()) && owner(p,e.getPos())
-            && GuildHallSavedData.get(p).find(p.getUUID())==null) {
+            && e.getLevel().getBlockState(e.getPos()).is(ModBlocks.STONE_GUILD.get()) ) {
+            var hall=GuildHallSavedData.get(p).find(p.getUUID());
+            if(hall!=null){
+                if(hall.getLong("origin")==e.getPos().asLong()&&local(p,hall))try{GuildBuildScheduler.reclaim(p,hall);}catch(IllegalArgumentException ex){say(p,ex.getMessage());}
+                return;
+            }
+            if(!owner(p,e.getPos()))return;
             e.getLevel().removeBlock(e.getPos(),false);
             person(p).remove("stone");
             give(p,new ItemStack(ModItems.CORNERSTONE.get()));
@@ -88,11 +93,17 @@ public class GuildCornerstoneBlock extends Block {
                     keep=true;
                     say(p,"开始施工");
                 } else {
-                    for(int i:new int[]{0,5}) {
+                    var gold=new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(1,.69f,.08f),1.6f);
+                    var cyan=new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0,.95f,1),1.5f);
+                    for(int i=0;i<=5;i++) {
                         var c=center(h,i);
                         int r=radius(h,i);
                         for(int x=-r;x<=r;x++) for(int z=-r;z<=r;z++) if(Math.abs(x)==r||Math.abs(z)==r)
-                            l.sendParticles(p,net.minecraft.core.particles.ParticleTypes.END_ROD,true,c.getX()+x+.5,c.getY()+.5,c.getZ()+z+.5,1,0,0,0,0);
+                            if(i==0||i==5||(x+z)%2==0)l.sendParticles(p,i==0||i==5?gold:cyan,true,c.getX()+x+.5,c.getY()+.5,c.getZ()+z+.5,1,0,0,0,0);
+                    }
+                    for(int z=-3;z<=1;z++)for(int x=-2;x<=2;x++)if(x==0||z>=-1&&Math.abs(x)==1-z){
+                        var point=at(h,x,1,z);
+                        l.sendParticles(p,gold,true,point.getX()+.5,point.getY()+.1,point.getZ()+.5,1,0,0,0,0);
                     }
                     HallBuildTask.plan(l,h,j,true);
                     data.putLong("preview",l.getGameTime()+200);

@@ -14,10 +14,10 @@ import net.minecraft.util.FormattedCharSequence;
 import java.util.List;
 
 /**
- * 「异世界手账 · 副职业」页。首期只有一个条目：炼药师。
+ * 「冒险者凭证 · 副职业」页。首期只有一个条目：炼药师。
  *
  * <h2>为什么和职业页长得一模一样</h2>
- * 两页是同一本手账的两面，玩家不应该在翻页时重新学一遍布局。所以这里刻意复用了
+ * 两页是同一本冒险者凭证的两面，玩家不应该在翻页时重新学一遍布局。所以这里刻意复用了
  * {@link BloodOathScreen} 的全部尺寸与配色：
  * <pre>
  * y=8    标题（右上角是「职业」返回）
@@ -38,7 +38,7 @@ import java.util.List;
  * 「只有一个选项」是进度，不是设计。用卡片而不是一行文字，是为了以后加「厨师 / 铁匠」时
  * 只往 {@code Profession} 里追加一条，界面自己会多一张卡——不需要重写这个类。
  */
-public class ProfessionScreen extends Screen {
+public class ProfessionScreen extends AdventurerCredentialScreen {
 
     // ⚠ 面板尺寸与下半区坐标统一放在 PanelLayout：那里有自检断言「淬火按钮不得压住描述」，
     // 这里只做别名，避免两处各写一套数字（上一版就是因为 124 和 128 差 4px 压字）。
@@ -70,13 +70,13 @@ public class ProfessionScreen extends Screen {
     private Profession selected;
 
     public ProfessionScreen() {
-        super(Component.translatable("isekai.screen.profession.title"));
+        super(Component.translatable("isekai.screen.profession.title"),1);
     }
 
     @Override
     protected void init() {
         this.panelX = (this.width - PANEL_WIDTH) / 2;
-        this.panelY = (this.height - PANEL_HEIGHT) / 2;
+        this.panelY = height<264?height-PANEL_HEIGHT:(height-PANEL_HEIGHT+18)/2;
 
         Profession[] cards = Profession.catalog();
         int rowWidth = cards.length * CARD_WIDTH + Math.max(0, cards.length - 1) * CARD_GAP;
@@ -86,13 +86,7 @@ public class ProfessionScreen extends Screen {
         Profession current = ClientProfessionData.getProfession();
         this.selected = current.isReal() ? current : firstAvailable();
 
-        // 右上角：回到「职业」页。与职业页上的「副职业 ›」成对，翻页逻辑不依赖 Esc。
-        this.addRenderableWidget(Button.builder(
-                        Component.translatable("isekai.screen.profession.to_oath"),
-                        button -> this.minecraft.setScreen(new BloodOathScreen()))
-                .bounds(this.panelX + PANEL_WIDTH - 70, this.panelY + 4, 58, 16)
-                .build());
-
+        navigation(Math.max(0,panelY-18));
         // 三个按钮的宽度与职业页一致（96/96/72 + 间距 8），翻页时手感不会变
         int buttonY = this.panelY + PANEL_HEIGHT - 30;
         this.actionButton = this.addRenderableWidget(Button.builder(
@@ -243,7 +237,7 @@ public class ProfessionScreen extends Screen {
         graphics.fill(this.panelX, this.panelY,
                 this.panelX + PANEL_WIDTH, this.panelY + PANEL_HEIGHT, 0xF0181010);
 
-        graphics.drawCenteredString(this.font, this.title,
+        if(height>=264)graphics.drawCenteredString(this.font, this.title,
                 this.panelX + PANEL_WIDTH / 2, this.panelY + 8, 0xFFE0C0C0);
 
         Profession current = ClientProfessionData.getProfession();
@@ -251,7 +245,7 @@ public class ProfessionScreen extends Screen {
                 ? Component.translatable("isekai.screen.profession.current", current.displayName(),
                 ClientProfessionData.getLevel(), ClientProfessionData.getTalentPoints())
                 : Component.translatable("isekai.screen.profession.none");
-        graphics.drawString(this.font, statusLine, this.panelX + 12, this.panelY + 24, 0xFFC8A0A0, false);
+        graphics.drawString(this.font, statusLine, this.panelX + 12, Math.max(22,this.panelY + 24), 0xFFC8A0A0, false);
 
         this.renderCards(graphics, mouseX, mouseY);
         this.renderDetail(graphics);

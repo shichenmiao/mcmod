@@ -37,7 +37,7 @@ public final class NetworkHandler {
      * RequestBeastActionPacket + Boss 过场拉镜 BossCutsceneTransitionPacket；
      * 同一版本里 SyncSkillTreePacket 也追加了 {@code unlockedBossMarks} 字段）。</p>
      */
-    private static final String PROTOCOL = "22";
+    private static final String PROTOCOL = "24";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))
@@ -52,6 +52,8 @@ public final class NetworkHandler {
     /** 在 {@code FMLCommonSetupEvent#enqueueWork} 里调用。 */
     public static void register() {
         int id = 0;
+        register(RunicActionPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                RunicActionPacket::encode, RunicActionPacket::decode, RunicActionPacket::handle);
         register(SyncBerserkerPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
                 SyncBerserkerPacket::encode,
                 SyncBerserkerPacket::decode,
@@ -230,6 +232,8 @@ public final class NetworkHandler {
                 BossCutsceneTransitionPacket::encode,
                 BossCutsceneTransitionPacket::decode,
                 BossCutsceneTransitionPacket::handle);
+        register(SyncWalletPacket.class,id++,NetworkDirection.PLAY_TO_CLIENT,SyncWalletPacket::encode,SyncWalletPacket::decode,SyncWalletPacket::handle);
+        register(RemoteBankActionPacket.class,id++,NetworkDirection.PLAY_TO_SERVER,RemoteBankActionPacket::encode,RemoteBankActionPacket::decode,RemoteBankActionPacket::handle);
         register(DeskPacket.class,id++,NetworkDirection.PLAY_TO_CLIENT,DeskPacket::encode,DeskPacket::decode,DeskPacket::handle);
         register(DeskPacket.Action.class,id++,NetworkDirection.PLAY_TO_SERVER,DeskPacket.Action::encode,DeskPacket.Action::decode,DeskPacket.Action::handle);
     }

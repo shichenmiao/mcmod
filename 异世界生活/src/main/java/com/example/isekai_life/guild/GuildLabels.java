@@ -23,6 +23,7 @@ public final class GuildLabels {
             case "none" -> "冒险者";
             case "hunt_zombies" -> "讨伐僵尸";
             case "hunt_skeletons" -> "讨伐骷髅";
+            case "gather_diamond" -> "钻石采集";
             case "gather_raw_iron" -> "粗铁采集";
             case "ch1_01_guild_foundation" -> "协会奠基";
             case "ch1_02_diamond_awakening" -> "钻石觉醒";

@@ -21,7 +21,7 @@ public final class ProfessionRules {
     public static int maxLevel(Profession profession) {
         return switch (profession) {
             case ALCHEMIST -> AlchemistRules.maxLevel();
-            case FORGESMITH -> ForgesmithRules.maxLevel();
+            case FORGESMITH, RUNESMITH -> ForgesmithRules.maxLevel();
             case NONE -> 1;
         };
     }
@@ -29,7 +29,7 @@ public final class ProfessionRules {
     public static int levelForXp(Profession profession, int xp) {
         return switch (profession) {
             case ALCHEMIST -> AlchemistRules.levelForXp(xp);
-            case FORGESMITH -> ForgesmithRules.levelForXp(xp);
+            case FORGESMITH, RUNESMITH -> ForgesmithRules.levelForXp(xp);
             case NONE -> 1;
         };
     }
@@ -37,7 +37,7 @@ public final class ProfessionRules {
     public static int levelFloorXp(Profession profession, int level) {
         return switch (profession) {
             case ALCHEMIST -> AlchemistRules.levelFloorXp(level);
-            case FORGESMITH -> ForgesmithRules.levelFloorXp(level);
+            case FORGESMITH, RUNESMITH -> ForgesmithRules.levelFloorXp(level);
             case NONE -> 0;
         };
     }
@@ -45,7 +45,7 @@ public final class ProfessionRules {
     public static int levelCeilXp(Profession profession, int level) {
         return switch (profession) {
             case ALCHEMIST -> AlchemistRules.levelCeilXp(level);
-            case FORGESMITH -> ForgesmithRules.levelCeilXp(level);
+            case FORGESMITH, RUNESMITH -> ForgesmithRules.levelCeilXp(level);
             case NONE -> 0;
         };
     }
@@ -53,7 +53,7 @@ public final class ProfessionRules {
     public static int xpToNextLevel(Profession profession, int xp) {
         return switch (profession) {
             case ALCHEMIST -> AlchemistRules.xpToNextLevel(xp);
-            case FORGESMITH -> ForgesmithRules.xpToNextLevel(xp);
+            case FORGESMITH, RUNESMITH -> ForgesmithRules.xpToNextLevel(xp);
             case NONE -> 0;
         };
     }

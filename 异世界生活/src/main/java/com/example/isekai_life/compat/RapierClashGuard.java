@@ -210,6 +210,20 @@ public final class RapierClashGuard {
         }
     }
 
+    public static boolean isBatto(ServerPlayer p) {
+        ensureInit();
+        if (!available || !ModList.get().isLoaded("tachiaddon")) return false;
+        try {
+            Object patch = getServerPlayerPatch.invoke(null,p);
+            if (patch == null) return false;
+            Object track = getPlayerFor.invoke(getAnimator.invoke(patch), new Object[] { null });
+            Object batto = Class.forName("com.hm.tachiaddon.gameasset.AddonAnimations").getField("BATTOJUTSU").get(null);
+            return track != null && batto != null && batto.equals(getRealAnimation.invoke(track));
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return false;
+        }
+    }
+
     private static void ensureInit() {
         if (initialized) {
             return;

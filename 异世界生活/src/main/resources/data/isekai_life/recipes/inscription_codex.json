@@ -1,0 +1,18 @@
+{
+  "type": "isekai_life:runesmith",
+  "ingredients": [
+    {
+      "item": "minecraft:book"
+    },
+    {
+      "item": "minecraft:lapis_lazuli"
+    },
+    {
+      "item": "minecraft:gold_ingot"
+    }
+  ],
+  "result": {
+    "item": "isekai_life:inscription_codex",
+    "count": 1
+  }
+}

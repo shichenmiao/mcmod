@@ -1,0 +1,8 @@
+{
+  "rank": "E",
+  "guildLevel": 2,
+  "target": "minecraft:diamond",
+  "min": 1,
+  "max": 2,
+  "reward": 500
+}

@@ -115,7 +115,7 @@ public class CompanionEntity extends PathfinderMob {
     }
     long time(){return level().getGameTime();}
     public boolean resting(){return down()||profile.getLong("rest")>time();}
-    boolean down(){return profile.contains("down");}
+    public boolean down(){return profile.contains("down");}
     void rescue(){profile.remove("down");setHealth(getMaxHealth()*.4f);setPose(Pose.STANDING);}
     public boolean hurt(DamageSource source,float amount){
         if(profile.contains("visiting")||mystery()||down()||profile.getLong("rest")>time())return false;
@@ -153,7 +153,7 @@ public class CompanionEntity extends PathfinderMob {
                 else say(p,profile.getString("role")+" · "+profile.getString("trait")+" · 潜行右键招募");
             }
         } else if(owned(p)){
-            CompanionMenu.open(p,this);
+            if(!com.example.isekai_life.guild.dispatch.DispatchService.away(p,id()))CompanionMenu.open(p,this);
         }
         return InteractionResult.CONSUME;
     }
@@ -175,6 +175,14 @@ public class CompanionEntity extends PathfinderMob {
         var p=l.getServer().getPlayerList().getPlayer(profile.getUUID("owner"));
         if(p==null)return;
         if(!CompanionManager.roster(p).contains(id()))return;
+        if(com.example.isekai_life.guild.dispatch.DispatchService.away(p,id())){
+            getNavigation().stop();setTarget(null);return;
+        }
+        if(getPersistentData().getBoolean("isekai:dispatched")){
+            setInvisible(false);
+            setInvulnerable(false);
+            getPersistentData().remove("isekai:dispatched");
+        }
         if(id().equals("qishuang")&&getMainHandItem().isEmpty()){
             var spear=new ItemStack(Items.TRIDENT);
             spear.setHoverName(Component.literal("寒冰长枪"));

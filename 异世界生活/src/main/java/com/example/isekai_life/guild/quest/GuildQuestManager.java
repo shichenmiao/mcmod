@@ -95,10 +95,16 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
             GuildHallSavedData.get(p).setDirty();
         }
         var orders=d.getCompound("orders");
-        for(String id:orders.getAllKeys()) {
+        for(String id:new HashSet<>(orders.getAllKeys())) {
             var card=orders.getCompound(id);
             if("ACTIVE".equals(card.getString("state"))&&target.equals(card.getString("target"))&&card.getInt("progress")<card.getInt("count"))
+            {
                 card.putInt("progress",card.getInt("progress")+1);
+                if(card.getInt("progress")==card.getInt("count")&&h.getInt("level")>=3&&d.getBoolean("autoDeposit")){
+                    try{complete(p,orders,id,card);}
+                    catch(ArithmeticException overflow){say(p,"余额已满，请取款后在前台交付");}
+                }
+            }
         }
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
@@ -120,7 +126,21 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
         }
     }
     public static String describe(CompoundTag card) {
-        return GuildLabels.label(card.getString("id"))+"  "+card.getInt("progress")+"/"+card.getInt("count")+"  奖励 "+card.getInt("reward")+" 铜";
+        return GuildLabels.label(card.getString("id"))+"  "+card.getInt("progress")+"/"+card.getInt("count")+"  奖励 "+card.getInt("reward")+" 铜"+(card.getInt("chisels")>0?" + 刻凿×"+card.getInt("chisels"):"");
+    }
+    private static void complete(ServerPlayer p,CompoundTag orders,String id,CompoundTag card){
+        var d=person(p);
+        IsekaiCurrency.reward(p,card.getInt("reward"));
+        if (card.getInt("chisels") > 0) {
+            p.getInventory().placeItemBackInInventory(new net.minecraft.world.item.ItemStack(
+                com.example.isekai_life.registry.ModItems.AETHER_CHISEL.get(), card.getInt("chisels")));
+            if (p.getRandom().nextInt(8) == 0) p.getInventory().placeItemBackInInventory(
+                new net.minecraft.world.item.ItemStack(com.example.isekai_life.registry.ModItems.INSCRIPTION_TOME.get()));
+        }
+        orders.remove(id);
+        d.putInt("completed",d.getInt("completed")+1);
+        d.putInt("reputation",d.getInt("reputation")+10);
+        progress(p,"complete","F");
     }
     public static void action(ServerPlayer p,CompoundTag h,String[] a) {
         var d=person(p);
@@ -141,6 +161,8 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
             int i=1;
             while(orders.contains(""+i))i++;
             orders.put(""+i,card);
+            h.remove("reclaimPlan");
+            GuildHallSavedData.get(p).setDirty();
             say(p,"前台登记 /isekai_guild stamp "+i);
             return;
         }
@@ -154,11 +176,7 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
                 card.putString("state","ACTIVE");
                 changed++;
             } else if(a[0].equals("finish")&&card.getString("state").equals("ACTIVE")&&card.getInt("progress")>=card.getInt("count")) {
-                IsekaiCurrency.change(p,card.getInt("reward"));
-                orders.remove(id);
-                d.putInt("completed",d.getInt("completed")+1);
-                d.putInt("reputation",d.getInt("reputation")+10);
-                progress(p,"complete","F");
+                complete(p,orders,id,card);
                 changed++;
             }
         }

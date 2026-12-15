@@ -38,7 +38,8 @@ public enum Profession {
      * <p>追加在末尾，不复用 {@code ALCHEMIST} 的序号——网络包按 ordinal 传值。
      * 配方与机制全部依赖匠魂，所以这里挂 {@code tconstruct}。</p>
      */
-    FORGESMITH("forgesmith", true, "tconstruct", "isekai.profession.forgesmith");
+    FORGESMITH("forgesmith", true, "tconstruct", "isekai.profession.forgesmith"),
+    RUNESMITH("runesmith", true, null, "isekai.profession.runesmith");
 
     private final String id;
     private final boolean available;

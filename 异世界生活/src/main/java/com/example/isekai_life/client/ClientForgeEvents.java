@@ -631,13 +631,13 @@ public final class ClientForgeEvents {
     /**
      * 右键：极少数场景下在客户端直接接管 / 取消。
      *
-     * <h2>异世界手账</h2>
+     * <h2>冒险者凭证</h2>
      * 装了 Epic Fight 之后，{@code Item#use} 可能根本不被调用：EF 在
      * {@code PlayerInteractEvent.RightClickItem} 上会取消物品使用（源码
      * {@code PlayerEvents#rightClickItemServerEvent}：动作中 {@code !canUseItem()} 直接取消，
      * 或者它自己的 {@code SERVER_ITEM_USE_EVENT} 被监听者取消）。一旦取消，服务端不会执行
-     * {@code use}，也就不会发 {@code OpenOathScreenPacket}——表现就是「手账拿在手上，右键毫无反应」。
-     * 手账只是打开一个纯客户端界面、不参与战斗，所以这里在按键阶段直接接管。
+     * {@code use}，也就不会发 {@code OpenOathScreenPacket}——表现就是「冒险者凭证拿在手上，右键毫无反应」。
+     * 冒险者凭证只是打开一个纯客户端界面、不参与战斗，所以这里在按键阶段直接接管。
      *
      * <h2>战斗技的右键取消</h2>
      * <ul>
@@ -696,9 +696,10 @@ public final class ClientForgeEvents {
         if (!holdingLedger) {
             return;
         }
-        minecraft.setScreen(new BloodOathScreen());
+        AdventurerCredentialScreen.open(minecraft.player.isShiftKeyDown()?1:0);
         event.setSwingHand(true);
         event.setCanceled(true);
-        LOGGER.debug("[client] 手账：客户端直接打开血誓界面");
     }
+    @SubscribeEvent public static void walletInventory(net.minecraftforge.client.event.ScreenEvent.Render.Post e){WalletView.inventory(e);}
+    @SubscribeEvent public static void walletHud(net.minecraftforge.client.event.RenderGuiEvent.Post e){WalletView.hud(e);}
 }

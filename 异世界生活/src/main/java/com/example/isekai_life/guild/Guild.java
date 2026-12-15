@@ -58,6 +58,7 @@ public class Guild {
         try {
             switch(a[0]) {
                 case "mail" -> {
+                    IsekaiCurrency.collect(p);
                     var box=child(person(p),"mail");
                     for(String id:new HashSet<>(box.getAllKeys())) {
                         if(p.getInventory().getFreeSlot()<0) break;
@@ -67,21 +68,16 @@ public class Guild {
                     }
                     say(p,"待领取 "+box.size());
                 }
-                case "depositAll" -> say(p,"已存入 "+IsekaiCurrency.depositAll(p)+" 铜");
-                case "deposit" -> {
-                    var item=ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("isekai_life",a[1]+"_coin"));
-                    require(item instanceof IsekaiCurrency,"无效币种");
-                    int count=p.getInventory().countItem(item);
-                    IsekaiCurrency.change(p,(long)count*((IsekaiCurrency)item).value);
-                    for(int i=0;i<p.getInventory().getContainerSize();i++)
-                        if(p.getInventory().getItem(i).is(item))p.getInventory().removeItemNoUpdate(i);
-                    p.getInventory().setChanged();
+                case "depositAll","deposit","convert","withdraw" -> {
+                    boolean desk=h!=null&&local(p,h)&&!h.contains("construction")&&p.blockPosition().closerThan(
+                        com.example.isekai_life.guild.builder.GuildBlueprintManager.at(h,0,1,7),9);
+                    require(desk||IsekaiCurrency.remoteAllowed(p),"请在前台办理，或三级大厅后手持冒险者凭证");
+                    IsekaiCurrency.bank(p,a);
                 }
                 case "money" -> {
                     require(p.hasPermissions(2),"仅管理员");
                     say(p,"余额 "+IsekaiCurrency.change(p,Long.parseLong(a[1])));
                 }
-                case "withdraw" -> IsekaiCurrency.withdraw(p,ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("isekai_life",a[1]+"_coin")),Integer.parseInt(a[2]));
                 case "create" -> {
                     require(p.hasPermissions(2),"仅管理员");
                     var pos=p.blockPosition();

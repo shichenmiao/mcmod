@@ -33,9 +33,23 @@ public record HallBuildTask(List<Step> steps, int clearing) {
         var add=new ArrayList<Step>();
         var positions=new LinkedHashSet<>(next.keySet());
         positions.addAll(old.keySet());
+        var stone=BlockPos.of(h.getLong("origin"));
+        var footings=new ArrayList<Step>();
+        var bases=new ArrayList<Long>();
         for(var pos:positions) {
+            if(pos.equals(stone)||pos.equals(stone.above()))continue;
             var before=old.getOrDefault(pos,Blocks.AIR.defaultBlockState());
             var after=next.getOrDefault(pos,Blocks.AIR.defaultBlockState());
+            if(check&&job.getInt("revision")>=3&&pos.getY()==stone.getY()&&after.isSolid()){
+                for(int depth=1;depth<=6;depth++){
+                    var below=pos.below(depth);
+                    if(l.isOutsideBuildHeight(below))break;
+                    require(l.isLoaded(below),"地基区块未加载");
+                    var ground=l.getBlockState(below);
+                    if(!(ground.isAir()||ground.is(Blocks.WATER)||ground.canBeReplaced()&&ground.getFluidState().isEmpty())||ground.hasBlockEntity())break;
+                    bases.add(below.asLong());
+                }
+            }
             if(check) {
                 require(l.isLoaded(pos)&&!l.isOutsideBuildHeight(pos)&&l.getWorldBorder().isWithinBounds(pos),"超出施工范围或区块未加载");
                 var live=l.getBlockState(pos);
@@ -58,6 +72,13 @@ public record HallBuildTask(List<Step> steps, int clearing) {
                 step.state.getValue(net.minecraft.world.level.block.LanternBlock.HANGING)?1:0));
         }
         int count=clear.size();
+        if(check)job.putLongArray("footings",bases);
+        for(long packed:job.getLongArray("footings")){
+            var pos=BlockPos.of(packed);
+            footings.add(new Step(pos,Blocks.COBBLESTONE.defaultBlockState(),Blocks.AIR.defaultBlockState()));
+        }
+        Collections.reverse(footings);
+        clear.addAll(footings);
         clear.addAll(add);
         return new HallBuildTask(clear,count);
     }

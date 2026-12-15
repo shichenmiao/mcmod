@@ -76,9 +76,10 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
             }
             case 2 -> {
                 row(rows,actions,"考核进度 · "+GuildQuestManager.journal(p).replace("ch1_01_guild_foundation","协会奠基").replace("ch1_02_diamond_awakening","钻石觉醒").replace("rank_f_to_e","晋升考核"),"journal");
-                row(rows,actions,"钱包 "+d.getLong("walletBalance")+" 铜 · 存入全部硬币","depositAll");
-                row(rows,actions,"申请晋升 · 声望 "+d.getInt("reputation"),"advance");
-                row(rows,actions,"取款","bank");
+                int rank=Math.max(0,"FEDCBAS".indexOf(d.getString("rank")));
+                int missing=rank*5-d.getInt("completed");
+                row(rows,actions,rank==0?"-请先完成 E 级考核":rank==6?"-已达到最高评级":missing>0?"-还需完成 "+missing+" 单":"+符合晋升条件","advance");
+                com.example.isekai_life.guild.currency.IsekaiCurrency.sync(p,0);
             }
             case 3 -> {
                 row(rows,actions,"聊聊近况 · 好感 "+d.getInt("friendship")+"/100","chat");
@@ -101,6 +102,7 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
                     String status=c.getString("job").isEmpty()?"同行":c.getString("job").equals("guard")?"驻守":"居家 · "+c.getString("job");
                     var body=c.hasUUID("entity")?p.serverLevel().getEntity(c.getUUID("entity")):null;
                     if(body instanceof com.example.isekai_life.guild.companion.CompanionEntity companion&&companion.resting())status="休养";
+                    if(DispatchService.away(p,id))status="外派中";
                     row(rows,actions,id+" · 好感 "+c.getInt("bond")+"/100 "+status,"roster");
                     row(rows,actions,"紧急集结 · "+id,"recall "+id);
 
@@ -120,7 +122,7 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
                         row(rows,actions,"远征进度 "+Math.max(0,Math.min(100,100-(j.getLong("end")-p.server.overworld().getGameTime())*100/duration))+"%","");
                     }
                 }
-                row(rows,actions,"发布粗铁悬赏 · 100%","post iron 100");
+                row(rows,actions,"发布委托 · 配置小队与赏金","publish");
             }
         }
         NetworkHandler.sendToPlayer(p,new DeskPacket(npc.getId(),page,npc.outfit(),greeting,rows,actions));
@@ -141,19 +143,40 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
             for(String id:pool.getAllKeys())if(pool.contains(id,10))
                 row(rows,actions,"摘取 "+pool.getCompound(id).getString("rank")+" · "+GuildQuestManager.describe(pool.getCompound(id)),"take "+id);
         } else {
-            var targets=new ArrayList<>(List.of("iron","diamond","clear"));
-            targets.addAll(person(p).getCompound("defeated").getAllKeys());
-            for(String target:targets)for(int rate=100;rate<=250;rate+=25)
-                row(rows,actions,target+" · "+rate+"% · 托管 "+(rate*(target.contains(":")?10:2))+" 铜","post "+target+" "+rate);
+            publishList(p,-1);
+            return;
         }
-        NetworkHandler.sendToPlayer(p,new DeskPacket(-1,page,1,page==0?"摘取后请到前台登记，盖章后开始计数。":"选择目标与赏金，点击即托管。",rows,actions));
+        NetworkHandler.sendToPlayer(p,new DeskPacket(-1,page,1,"摘取后请到前台登记，盖章后开始计数。",rows,actions));
+    }
+    static void publishList(ServerPlayer p,int entity){
+        var h=GuildHallSavedData.get(p).find(p.getUUID());
+        if(h==null)return;
+        var rows=new ArrayList<String>();
+        var actions=new ArrayList<String>();
+        for(var o:com.example.isekai_life.guild.quest.CommissionTemplateManager.offers(p,h))
+            row(rows,actions,(o.hunt()?"讨伐":"采集")+"|"+o.target()+"|"+o.rank()+"|"+o.base()+"|"+o.seconds(),o.id());
+        var crew=String.join(",",DispatchService.available(p));
+        int fee=com.example.isekai_life.guild.slot.HallSlotManager.level(h,"appraisal")>0?70:100;
+        NetworkHandler.sendToPlayer(p,new DeskPacket(entity,entity==-1?1:5,fee,crew,rows,actions));
     }
     public record Action(int entity,int page,String action) {
-        public void encode(FriendlyByteBuf b){b.writeInt(entity).writeInt(page);b.writeUtf(action,80);}
-        public static Action decode(FriendlyByteBuf b){return new Action(b.readInt(),b.readInt(),b.readUtf(80));}
+        public void encode(FriendlyByteBuf b){b.writeInt(entity).writeInt(page);b.writeUtf(action,512);}
+        public static Action decode(FriendlyByteBuf b){return new Action(b.readInt(),b.readInt(),b.readUtf(512));}
         public void handle(Supplier<NetworkEvent.Context> ctx) {
             ctx.get().setPacketHandled(true);
             var p=ctx.get().getSender();
+            if(p!=null&&(entity==-1&&page==1&&nearBoard(p)||page==5&&p.level().getEntity(entity) instanceof GuildReceptionistEntity desk&&permitted(p,desk)!=null)){
+                if(action.startsWith("publish ")){
+                    try{
+                        DispatchService.publish(p,GuildHallSavedData.get(p).find(p.getUUID()),action);
+                        if(entity==-1)board(p,0);
+                        else open(p,(GuildReceptionistEntity)p.level().getEntity(entity),4);
+                        return;
+                    }catch(IllegalArgumentException|ArithmeticException ex){say(p,ex.getMessage());}
+                }
+                publishList(p,entity);
+                return;
+            }
             if(entity==-2&&p!=null){Management.open(p,page,action);return;}
             if(entity==-1&&p!=null&&page>=0&&page<=1&&nearBoard(p)){
                 if(action.startsWith("take ")||action.startsWith("post "))Guild.run(p,action);
@@ -181,7 +204,7 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
                 }
                 say(p,"今天也要平安回来。");
             } else if(!action.isEmpty()) {
-                if(!Set.of("depositAll","rumor","gift","tea","roster","advance","recruit","sidequest","board","journal","status","stamp","finish","withdraw","mail","post","teams","supply","insure","depart").contains(action.split(" ",2)[0]))return;
+                if(!Set.of("convert","deposit","depositAll","rumor","gift","tea","roster","advance","recruit","sidequest","board","journal","status","stamp","finish","withdraw","mail","post","teams","supply","insure","depart").contains(action.split(" ",2)[0]))return;
                 if(Guild.run(p,action)==1&&action.startsWith("stamp ")) {
                     var l=p.serverLevel();
                     l.broadcastEntityEvent(npc,(byte)61);

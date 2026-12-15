@@ -66,7 +66,7 @@ public class Management {
             for(int k=0;k<5;k++){
                 String type=HallSlotManager.TYPES.get(k);
                 if(HallSlotManager.level(h,type)==0)continue;
-                String detail=List.of("精修 / 买锻钢 100 铜 · 潜行淬火 200","收购素材 / 灵药 60 铜","宴会 80 铜","鉴定 40 铜 · 副手凭证抵扣","剥离附魔 150 铜").get(k);
+                String detail=List.of("精修 / 买锻钢 100 铜 · 潜行淬火 200","收购素材 / 灵药 60 铜","宴会 80 铜","鉴定 40 铜 · 副手凭证抵扣","空手购刻凿×12 60 铜 / 剥离附魔 150 铜").get(k);
                 row(rows,actions,NAMES.get(k)+" · "+detail,"shop "+type);
                 var jobs=person(p).getCompound("dispatch");
                 for(String id:jobs.getAllKeys())if("READY".equals(jobs.getCompound(id).getString("state")))
@@ -113,6 +113,20 @@ public class Management {
                 for(String job:List.of("farm","repair","assist","patrol"))row(rows,actions,GuildLabels.label(id)+" · "+GuildLabels.label(job),"home "+id+" "+job);
                 row(rows,actions,id+" · 恢复同行","follow "+id);
                 row(rows,actions,id+" · 解散并寄回装备","dismiss "+id);
+            }
+        }
+        if(!h.contains("construction")&&(page==0||page==1)){
+            int stock=steel+Facilities.stores(p,h).stream().mapToInt(c->c.countItem(ModItems.FORGE_STEEL_INGOT.get())).sum();
+            for(int i=0;i<actions.size();i++){
+                var cmd=actions.get(i);
+                if(!(cmd.equals("hall")||cmd.equals("dorm")||cmd.startsWith("slot ")))continue;
+                String label=rows.get(i);
+                int cost=Integer.parseInt(label.substring(label.lastIndexOf(' ')+1));
+                String requirements=(manager(p,h)?"+":"-")+"会长或管理权限|"+
+                    (stock>=cost?"+锻钢充足":"-缺锻钢 "+(cost-stock));
+                if(cmd.equals("hall"))requirements+="|"+(h.getInt("milestone")>=lv+1?"+里程碑已达成":"-需里程碑 "+(lv+1));
+                if(cmd.equals("dorm"))requirements+="|"+(lv>h.getInt("dorm")?"+大厅等级满足":"-需大厅 Lv."+(h.getInt("dorm")+1));
+                rows.set(i,label+"|"+requirements);
             }
         }
         if(!input.isEmpty()&&actions.contains(input)){

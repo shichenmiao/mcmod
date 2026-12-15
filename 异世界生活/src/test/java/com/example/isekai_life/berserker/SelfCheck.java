@@ -56,6 +56,7 @@ public final class SelfCheck {
         failures += BrewingRulesChecks.run();
         failures += AlchemistTalentChecks.run();
         failures += ForgesmithChecks.run();
+        com.example.isekai_life.enchanting.RunicChecks.run();
         failures += GlyphChecks.run();
         failures += P0FoundationChecks.run();
         // P1 两组：刺客连击流（影点 / 影舞 / 影步处决）与狂战士 P1（承伤流后端 + 通用树）。

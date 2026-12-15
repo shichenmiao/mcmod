@@ -19,11 +19,14 @@ public class GuildPreview {
         tick++;
         switch(tick){
             case 15 -> ReceptionistScreen.show(new DeskPacket(1,0,3,"日安，剑士。今天的委托已经整理好了。",List.of("盖章承接 · 讨伐僵尸  0/12   奖励 300 铜","交付结算 · 粗铁采集  8/8   奖励 300 铜","批量登记","批量交付"),List.of("stamp 1","finish 2","stamp all","finish all")));
-            case 45,75,105,135,165,195 -> Screenshot.grab(mc.gameDirectory,"guild-"+tick+".png",mc.getMainRenderTarget(),s->{});
+            case 45,75,105,135,165,195,225,255,285,315,345 -> Screenshot.grab(mc.gameDirectory,"guild-"+tick+".png",mc.getMainRenderTarget(),s->{});
             case 50 -> ReceptionistScreen.show(new DeskPacket(-1,0,1,"每日委托",List.of("F · 僵尸 12","F · 骷髅 9","F · 粗铁 14","F · 骷髅 11"),List.of("take 1","take 2","take 3","take 4")));
             case 80 -> ReceptionistScreen.show(new DeskPacket(-2,1,75,"大厅 Lv.3   宿舍 Lv.2   锻钢 12",List.of("槽 1 · 锻钢铁匠铺 Lv.1   锻钢 4","槽 1 · 冒险者酒馆 Lv.1   锻钢 4","槽 1 · 魔导书库 Lv.1   锻钢 4"),List.of("slot 1 blacksmith","slot 1 tavern","slot 1 arcane_library")));
             case 110 -> ReceptionistScreen.show(new DeskPacket(-2,3,75,"仓库",List.of("minecraft:diamond 48","minecraft:oak_log 23","橡木木板"),List.of("","","craft minecraft:oak_planks")));
-            case 140 -> ReceptionistScreen.show(new DeskPacket(1,2,3,"日安，剑士。",List.of("考核进度 · 评级 F 声望 20 | 钻石觉醒 0/1","钱包 600 铜 · 存入全部硬币","申请晋升 · 声望 20","取款"),List.of("journal","depositAll","advance","bank")));
+            case 140 -> {
+                com.example.isekai_life.client.WalletView.receive(new com.example.isekai_life.network.SyncWalletPacket(246810,0,3,true,"D"));
+                ReceptionistScreen.show(new DeskPacket(1,2,3,"日安，剑士。",List.of("考核进度 · 评级 D 声望 90","-还需完成 1 单"),List.of("journal","advance")));
+            }
             case 170 -> mc.setScreen(new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.literal("协会基石和委托板")){
                 @Override public void render(net.minecraft.client.gui.GuiGraphics g,int x,int y,float partial){
                     g.fill(0,0,width,height,0xff172536);
@@ -33,9 +36,24 @@ public class GuildPreview {
                     g.renderItem(new net.minecraft.world.item.ItemStack(com.example.isekai_life.registry.ModItems.CORNERSTONE.get()),0,0);
                     g.renderItem(new net.minecraft.world.item.ItemStack(com.example.isekai_life.registry.ModItems.GUILD_BOARD.get()),22,0);
                     g.pose().popPose();
+                    g.pose().pushPose();
+                    g.pose().translate(width/2f-24,height/2f+66,0);
+                    g.pose().scale(3,3,1);
+                    g.renderItem(new net.minecraft.world.item.ItemStack(com.example.isekai_life.registry.ModItems.ISEKAI_LEDGER.get()),0,0);
+                    g.pose().popPose();
                 }
             });
-            case 210 -> mc.stop();
+            case 200 -> ReceptionistScreen.show(new DeskPacket(-1,1,100,"qishuang,noah",
+                List.of("采集|minecraft:raw_iron|F|300|120","采集|minecraft:diamond|E|500|120","讨伐|minecraft:zombie|F|300|120","讨伐|minecraft:skeleton|F|300|120","讨伐|minecraft:wither|A|1000|120"),
+                List.of("gather_raw_iron","gather_diamond","hunt_zombies","hunt_skeletons","minecraft:wither")));
+            case 230 -> com.example.isekai_life.client.AdventurerCredentialScreen.open(2);
+            case 260 -> com.example.isekai_life.client.AdventurerCredentialScreen.open(0);
+            case 290 -> com.example.isekai_life.client.AdventurerCredentialScreen.open(1);
+            case 320 -> {
+                com.example.isekai_life.client.WalletView.receive(new com.example.isekai_life.network.SyncWalletPacket(0,0,1,false,"F"));
+                com.example.isekai_life.client.AdventurerCredentialScreen.open(2);
+            }
+            case 360 -> mc.stop();
         }
     }
 }

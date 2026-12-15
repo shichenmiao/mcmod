@@ -76,6 +76,8 @@ public class IsekaiLife {
         com.example.isekai_life.guild.facility.TrainingDojo.registerFeedback();
         com.example.isekai_life.guild.companion.CompanionMenu.MENUS.register(modBus);
         ModItems.register(modBus);
+        com.example.isekai_life.enchanting.RunicEnchantMenu.MENUS.register(modBus);
+        com.example.isekai_life.enchanting.RunicRecipe.RECIPES.register(modBus);
         ModBlocks.register(modBus);
         // 熔融异界精钢：用 Forge 原生流体注册，缺匠魂时也只是没人用（见 ModFluids）
         com.example.isekai_life.registry.ModFluids.register(modBus);

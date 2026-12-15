@@ -14,7 +14,7 @@ import net.minecraft.util.FormattedCharSequence;
 import java.util.List;
 
 /**
- * 「异世界手账」的职业选择界面：六张职业卡（图标 + 名称 + 状态），点卡看详情，底部刻印/取消。
+ * 「冒险者凭证」的职业选择界面：六张职业卡（图标 + 名称 + 状态），点卡看详情，底部刻印/取消。
  *
  * <h2>为什么还是 Screen 而不是容器菜单</h2>
  * 这里没有任何物品槽位要同步。容器菜单会强迫我们写 MenuType + Container + MenuScreen 三件套，
@@ -42,7 +42,7 @@ import java.util.List;
  * y=4    右上角 [副职业 ›]（翻到副职业页）
  * </pre>
  */
-public class BloodOathScreen extends Screen {
+public class BloodOathScreen extends AdventurerCredentialScreen {
 
     private static final int PANEL_WIDTH = 340;
     private static final int PANEL_HEIGHT = 224;
@@ -76,13 +76,13 @@ public class BloodOathScreen extends Screen {
     private BloodOath selected;
 
     public BloodOathScreen() {
-        super(Component.translatable("isekai.screen.ledger.title"));
+        super(Component.translatable("isekai.screen.ledger.title"),0);
     }
 
     @Override
     protected void init() {
         this.panelX = (this.width - PANEL_WIDTH) / 2;
-        this.panelY = (this.height - PANEL_HEIGHT) / 2;
+        this.panelY = Math.max(18,(this.height - PANEL_HEIGHT + 18) / 2);
 
         BloodOath[] cards = BloodOath.catalog();
         int rowWidth = cards.length * CARD_WIDTH + Math.max(0, cards.length - 1) * CARD_GAP;
@@ -113,14 +113,7 @@ public class BloodOathScreen extends Screen {
                 .bounds(this.panelX + 220, buttonY, 72, 20)
                 .build());
 
-        // 右上角：翻到「副职业」页。和副职业页右上角的「职业」按钮成对，
-        // 两页互为入口，玩家不必记「Esc 再右键一次」这种绕路。
-        this.addRenderableWidget(Button.builder(
-                        Component.translatable("isekai.screen.ledger.profession"),
-                        button -> this.minecraft.setScreen(new ProfessionScreen()))
-                .bounds(this.panelX + PANEL_WIDTH - 70, this.panelY + 4, 58, 16)
-                .build());
-
+        navigation(panelY-18);
         this.refreshActionButton();
     }
 

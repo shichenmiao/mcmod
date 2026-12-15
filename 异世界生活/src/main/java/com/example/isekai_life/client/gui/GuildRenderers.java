@@ -2,6 +2,13 @@ package com.example.isekai_life.client.gui;
 import com.example.isekai_life.guild.npc.GuildReceptionistEntity;
 import com.example.isekai_life.guild.companion.CompanionEntity;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import com.example.isekai_life.client.WalletView;
+import static com.example.isekai_life.guild.currency.IsekaiCurrency.*;
+import java.util.function.Consumer;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.resources.ResourceLocation;
@@ -12,6 +19,118 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid="isekai_life",value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
 public class GuildRenderers {
+    public static final class ScrollCardList {
+        final int x,y,w,h,row;
+        public int selected,scroll;
+        public ScrollCardList(int x,int y,int w,int h,int row){this.x=x;this.y=y;this.w=w;this.h=h;this.row=row;}
+        public boolean contains(double mx,double my){return mx>=x&&mx<x+w&&my>=y&&my<y+h;}
+        public boolean wheel(double mx,double my,double delta,int count){
+            if(!contains(mx,my))return false;
+            scroll=Math.max(0,Math.min(count*row-h,scroll-(int)Math.signum(delta)*row));
+            return true;
+        }
+        public boolean click(double mx,double my,int count){
+            if(!contains(mx,my))return false;
+            int index=((int)my-y+scroll)/row;
+            if(index>=count)return false;
+            selected=index;
+            return true;
+        }
+        public void draw(GuiGraphics g,int count,java.util.function.BiConsumer<Integer,Integer> card){
+            g.enableScissor(x,y,x+w,y+h);
+            try{
+                for(int i=scroll/row;i<count;i++){
+                    int top=y+i*row-scroll;
+                    if(top>=y+h)break;
+                    g.fill(x,top,x+w,top+row-2,i==selected?0xff406066:0xff28394c);
+                    if(i==selected)g.fill(x,top,x+2,top+row-2,0xffffd681);
+                    card.accept(i,top);
+                }
+            }finally{g.disableScissor();}
+        }
+    }
+    public static final class SegmentedBar {
+        public static void draw(GuiGraphics g,int x,int y,int w,int value){
+            int v=Math.min(100,Math.max(0,value));
+            int color=0xff000044|Math.min(245,450-v*4)<<16|Math.min(220,55+v*3)<<8;
+            g.fill(x,y,x+w,y+5,0xff0c1623);
+            g.fill(x,y,x+w*v/100,y+5,color);
+            for(int i=1;i<10;i++)g.fill(x+w*i/10,y,x+w*i/10+1,y+5,0xff142335);
+        }
+    }
+    public static final class RankBadge {
+        public static void draw(GuiGraphics g,int x,int y,String rank){
+            int c=switch(rank){case "S","A"->0xffedb855;case "B","C"->0xff8adacf;default->0xffb6bed0;};
+            g.fill(x,y,x+14,y+14,c);g.fill(x+1,y+2,x+13,y+13,0xff243040);
+            g.drawCenteredString(Minecraft.getInstance().font,rank,x+7,y+3,c);
+        }
+    }
+    public record RequirementChecklist(String[] lines){
+        public void bind(Button b){
+            for(String line:lines)if(line.startsWith("-")){
+                b.active=false;
+                b.setTooltip(Tooltip.create(Component.literal(line.substring(1))));
+                break;
+            }
+        }
+        public void draw(GuiGraphics g,int x,int y){
+            for(String line:lines){
+                boolean ok=line.startsWith("+");
+                g.drawString(Minecraft.getInstance().font,(ok?"✔ ":"✘ ")+line.substring(1),x,y,ok?0x83e8af:0xff8974);
+                y+=12;
+            }
+        }
+    }
+    public static final class CoinAmountInput {
+        final int x,y,w;
+        final EditBox box;
+        final Button deposit,withdraw,currency;
+        int type;
+        final Consumer<AbstractWidget> add;
+        final Consumer<String> send;
+        public CoinAmountInput(int x,int y,int w,Consumer<String> send,Consumer<AbstractWidget> add){
+            this.x=x;this.y=y;this.w=w;this.send=send;this.add=add;
+            currency=button(0,37,54,"铜币 ▸",()->type=(type+1)%4);
+            button(56,37,19,"-",()->set(amount()-1));
+            box=new EditBox(Minecraft.getInstance().font,x+79,y+38,w-149,16,Component.literal("硬币数量"));
+            box.setMaxLength(10);
+            box.setFilter(s->s.matches("[0-9]{0,10}")&&(s.isEmpty()||Long.parseLong(s)<=Integer.MAX_VALUE));
+            box.setValue("1");
+            add.accept(box);
+            button(w-66,37,19,"+",()->set(amount()+1));
+            button(w-45,37,45,"MAX",()->set(WalletView.count(type)));
+            int q=w/4;
+            button(0,78,q-1,"全部存入",()->send.accept("depositAll"));
+            button(q,78,q-1,"取出一半",()->set(max()/2));
+            button(2*q,78,q-1,"最大可取",()->set(max()));
+            button(3*q,78,w-3*q,"零钱整兑",()->send.accept("convert"));
+            deposit=button(0,100,w/2-1,"确认存入",()->run("deposit"));
+            withdraw=button(w/2+1,100,w/2-1,"确认取出",()->run("withdraw"));
+        }
+        private Button button(int dx,int dy,int width,String label,Runnable click){
+            var b=Button.builder(Component.literal(label),unused->click.run()).bounds(x+dx,y+dy,width,18).build();
+            add.accept(b);return b;
+        }
+        private void run(String cmd){send.accept(cmd+" "+IDS.get(type)+" "+amount());}
+        private long max(){return WalletView.state.balance()/unit(type);}
+        private long amount(){return box.getValue().isEmpty()?0:Long.parseLong(box.getValue());}
+        private void set(long amount){box.setValue(""+Math.max(0,Math.min(Integer.MAX_VALUE,amount)));}
+        public void draw(GuiGraphics g,int mx,int my){
+            var f=Minecraft.getInstance().font;
+            long balance=WalletView.state.balance();
+            currency.setMessage(Component.literal(new String[]{"铜","银","金","白金"}[type]+"币 ▸"));
+            deposit.active=amount()>0&&amount()<=WalletView.count(type);
+            withdraw.active=amount()>0&&amount()<=max();
+            g.fill(x,y,x+w/2-1,y+31,0xff303c51);
+            g.fill(x+w/2+1,y,x+w,y+31,0xff234346);
+            g.drawString(f,"公会账户存款",x+5,y+4,0xffcf72);
+            g.drawString(f,f.plainSubstrByWidth(format(balance),w/2-8),x+5,y+17,0xffffff);
+            g.drawString(f,"实体硬币",x+w/2+5,y+4,0x8be3cb);
+            g.drawString(f,f.plainSubstrByWidth(WalletView.breakdown(),w/2-8),x+w/2+5,y+17,0xffffff);
+            g.drawCenteredString(f,"= "+format(amount()*unit(type))+"   ·   持有 "+WalletView.count(type)+" 枚",x+w/2,y+61,0xabe5d8);
+            if(my>=y&&my<y+31&&mx>=x&&mx<x+w)g.renderTooltip(f,Component.literal(mx<x+w/2?balance+" 铜":WalletView.breakdown()),mx,my);
+        }
+    }
     public static ResourceLocation companion(String id,int fallback){
         var texture=ResourceLocation.fromNamespaceAndPath("isekai_life","textures/entity/companions/"+id+".png");
         return net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(texture).isPresent()?texture:ReceptionistScreen.art("outfit_lv"+fallback);

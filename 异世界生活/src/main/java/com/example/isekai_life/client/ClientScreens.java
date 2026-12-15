@@ -19,15 +19,15 @@ public final class ClientScreens {
         if (minecraft.player == null) {
             return;
         }
-        minecraft.setScreen(new BloodOathScreen());
+        AdventurerCredentialScreen.open(0);
     }
 
-    /** 「异世界手账」的副职业页（Shift + 右键手账，或职业页右上角的切换按钮）。 */
+    /** 「冒险者凭证」的副职业页（Shift + 右键冒险者凭证，或职业页右上角的切换按钮）。 */
     public static void openProfessionScreen() {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) {
             return;
         }
-        minecraft.setScreen(new ProfessionScreen());
+        AdventurerCredentialScreen.open(1);
     }
 }

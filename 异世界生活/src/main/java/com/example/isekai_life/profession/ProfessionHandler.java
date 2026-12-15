@@ -71,11 +71,13 @@ public final class ProfessionHandler {
         // 换职业 = 熟练度与天赋一起归零。天赋不清的话，「练满炼药师→转别的职业」会白拿永久加成。
         ProfessionTalentData.clear(player);
         ProfessionData.setProfession(player, target);
+        if (target == Profession.RUNESMITH) com.example.isekai_life.enchanting.RunicRecipe.unlock(player,true);
         player.displayClientMessage(Component.translatable("isekai.message.profession_signed",
                 target.displayName()), true);
         // 提示文案按职业分：炼药师是「加水点火投料」，锻造师是「去铸造台」。
         // 共用一个键会让另一个职业的玩家照着错的步骤做。
-        player.displayClientMessage(Component.translatable(target == Profession.FORGESMITH
+        player.displayClientMessage(Component.translatable(target == Profession.RUNESMITH
+                ? "isekai.profession.runesmith.desc" : target == Profession.FORGESMITH
                 ? "isekai.message.forgesmith.signed_hint"
                 : "isekai.message.profession_signed_hint"), true);
         return true;
@@ -89,6 +91,7 @@ public final class ProfessionHandler {
         }
         ProfessionTalentData.clear(player);
         ProfessionData.setProfession(player, Profession.NONE);
+        if (current == Profession.RUNESMITH) com.example.isekai_life.enchanting.RunicRecipe.unlock(player,false);
         player.displayClientMessage(Component.translatable("isekai.message.profession_cleared",
                 current.displayName()), true);
         return true;

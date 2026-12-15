@@ -21,7 +21,11 @@ public class ReceptionistScreen extends Screen {
     }
     public static void show(DeskPacket packet){
         var mc=Minecraft.getInstance();
-        if(mc.screen instanceof ReceptionistScreen s&&s.data.entity()==packet.entity()){
+        if(packet.entity()==-1||packet.page()==5){
+            mc.setScreen(new GuildBoardScreen(packet));
+            return;
+        }
+        if(mc.screen instanceof ReceptionistScreen s&&!(s instanceof GuildBoardScreen)&&s.data.entity()==packet.entity()){
             if(s.data.page()!=packet.page())s.offset=0;
             s.pending="";
             s.dragged=-1;
@@ -41,9 +45,33 @@ public class ReceptionistScreen extends Screen {
         extra=data.entity()>0&&height>=280&&width>=340?62:0;
         capacity=Math.max(1,Math.min(6,(height-126-extra)/20));
         top=(height-120-extra-capacity*20)/2;
+        bank=null;
+        checklist=null;
+        if(data.entity()>0&&data.page()==2){
+            top=(height-214)/2;
+            int col=(w-12)/5;
+            for(int i=0;i<5;i++){
+                int page=i;
+                button(left+6+i*col,top+5,col-1,(i==2?"§6":"")+TABS[i],()->send(page,""));
+            }
+            bank=new GuildRenderers.CoinAmountInput(left+7,top+29,w-14,cmd->send(2,cmd),b->addRenderableWidget(b));
+            int advance=data.actions().indexOf("advance");
+            if(advance>=0){
+                checklist=new GuildRenderers.RequirementChecklist(new String[]{data.rows().get(advance)});
+                checklist.bind(addRenderableWidget(Button.builder(Component.literal("申请晋升"),b->send(2,"advance")).bounds(left+8,top+190,88,18).build()));
+            }
+            button(left+w-69,top+190,60,"离开",this::onClose);
+            return;
+        }
         if(!pending.isEmpty()){
             button(left+12,top+extra+96,90,"返回",()->{pending="";rebuildWidgets();});
-            if(!pending.startsWith("supply "))button(left+w-102,top+extra+96,90,"确认",()->{
+            String[] details=data.rows().get(data.actions().indexOf(pending)).split("[|]");
+            if(details.length>1){
+                checklist=new GuildRenderers.RequirementChecklist(java.util.Arrays.copyOfRange(details,1,details.length));
+                checklist.bind(addRenderableWidget(Button.builder(Component.literal("确认施工"),b->{
+                    var cmd=pending;pending="";send(data.page(),cmd);
+                }).bounds(left+w-102,top+extra+96,90,18).build()));
+            }else if(!pending.startsWith("supply "))button(left+w-102,top+extra+96,90,"确认",()->{
                 String cmd=pending;pending="";send(data.page(),cmd);
             });
             return;
@@ -62,9 +90,8 @@ public class ReceptionistScreen extends Screen {
         for(int i=0;i<capacity&&i+offset<data.rows().size();i++){
             int row=i+offset;
             String cmd=data.actions().get(row);
-            if(cmd.equals("bank")){bank(top+extra+96+i*20);continue;}
             int pad=cmd.startsWith("slot ")||cmd.equals("roster")?20:0;
-            String label=data.rows().get(row);
+            String label=data.rows().get(row).split("[|]")[0];
             if(cmd.equals("roster")){
                 String id=label.split(" ")[0];
                 label=com.example.isekai_life.guild.GuildLabels.label(id)+label.substring(id.length());
@@ -76,17 +103,8 @@ public class ReceptionistScreen extends Screen {
         if(offset+capacity<data.rows().size())button(left+w-62,y,55,"下一页",()->{offset+=capacity;rebuildWidgets();});
         button(width/2-28,y,56,"离开",this::onClose);
     }
-    private int denomination;
-    private void bank(int y){
-        String[] names={"铜币","银币","金币","白金币"};
-        String[] ids={"copper","silver","gold","platinum"};
-        int size=(w-22)/4;
-        button(left+7,y,size,"◀ "+names[denomination]+" ▶",()->{denomination=(denomination+1)%4;rebuildWidgets();});
-        int i=1;
-        for(int count:new int[]{1,10,64}){
-            button(left+7+(size+2)*i++,y,size,"取出 "+count+" 枚",()->send(2,"withdraw "+ids[denomination]+" "+count));
-        }
-    }
+    private GuildRenderers.CoinAmountInput bank;
+    private GuildRenderers.RequirementChecklist checklist;
     private String pending="";
     private int dragged=-1;
     private int extra;
@@ -95,8 +113,9 @@ public class ReceptionistScreen extends Screen {
         return ResourceLocation.fromNamespaceAndPath("isekai_life","textures/gui/portraits/receptionist/outfit_lv"+lv+"/"+mood+".png");
     }
     void select(String cmd){
+        if(cmd.equals("publish")){send(5,"");return;}
         if(cmd.equals("quests")){send(1,"");return;}
-        if(cmd.equals("respec")||cmd.equals("cancel")||cmd.equals("clear")||cmd.startsWith("sidequest ")||cmd.startsWith("slot ")||cmd.startsWith("dismiss ")||cmd.startsWith("supply ")){
+        if(cmd.equals("hall")||cmd.equals("dorm")||cmd.equals("respec")||cmd.equals("cancel")||cmd.equals("clear")||cmd.startsWith("sidequest ")||cmd.startsWith("slot ")||cmd.startsWith("dismiss ")||cmd.startsWith("supply ")){
             pending=cmd;
             rebuildWidgets();
         }else send(data.page(),cmd);
@@ -127,7 +146,14 @@ public class ReceptionistScreen extends Screen {
     }
     public void render(GuiGraphics g,int mx,int my,float partial){
         renderBackground(g);
-        panel(g);
+        if(bank!=null){
+            g.fill(left,top,left+w,top+214,0xffc79d65);
+            g.fill(left+1,top+1,left+w-1,top+213,0xff192334);
+            bank.draw(g,mx,my);
+            GuildRenderers.RankBadge.draw(g,left+8,top+151,com.example.isekai_life.client.WalletView.state.rank());
+            g.drawString(font,font.plainSubstrByWidth(data.rows().get(0),w-38),left+28,top+154,0xffda8d);
+            if(checklist!=null)checklist.draw(g,left+9,top+173);
+        }else panel(g);
         super.render(g,mx,my,partial);
         if(dragged>=0)g.renderItem(minecraft.player.getInventory().getItem(dragged),mx-8,my-8);
     }
@@ -145,6 +171,11 @@ public class ReceptionistScreen extends Screen {
         if(!pending.isEmpty()){
             int index=data.actions().indexOf(pending);
             if(index<0)return;
+            if(checklist!=null){
+                g.drawString(font,data.rows().get(index).split("[|]")[0],left+14,top+11,0xffd681);
+                checklist.draw(g,left+14,top+27);
+                return;
+            }
             g.drawWordWrap(font,Component.literal(data.rows().get(index)+(pending.startsWith("sidequest ")?" · 完成交付后可选择邀请其加入队伍。":" · 确认执行此操作？")),left+14,top+20,w-30,0xffffff);
             return;
         }
