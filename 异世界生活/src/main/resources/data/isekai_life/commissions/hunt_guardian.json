@@ -1,0 +1,8 @@
+{
+  "rank": "B",
+  "guildLevel": 4,
+  "target": "minecraft:guardian",
+  "min": 4,
+  "max": 7,
+  "reward": 1350
+}

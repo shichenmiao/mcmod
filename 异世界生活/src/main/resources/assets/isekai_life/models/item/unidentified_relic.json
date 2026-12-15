@@ -1,1 +1,6 @@
-{"parent":"minecraft:block/barrel"}
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "isekai_life:item/unidentified_relic"
+  }
+}

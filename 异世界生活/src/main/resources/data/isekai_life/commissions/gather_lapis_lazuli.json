@@ -1,0 +1,8 @@
+{
+  "rank": "E",
+  "guildLevel": 2,
+  "target": "minecraft:lapis_lazuli",
+  "min": 2,
+  "max": 4,
+  "reward": 300
+}

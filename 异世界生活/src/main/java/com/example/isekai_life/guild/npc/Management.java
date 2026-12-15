@@ -37,7 +37,7 @@ public class Management {
             if(j.getBoolean("rollback"))title="正在撤销 · 剩余 "+j.getInt("cursor");
             else row(rows,actions,"撤销施工 · 退回 "+j.getInt("paid")+" 锻钢","cancel");
         }else if(page==0){
-            row(rows,actions,"从背包捐赠全部锻钢 ×"+p.getInventory().countItem(ModItems.FORGE_STEEL_INGOT.get()),"bag");
+            row(rows,actions,"捐赠锻钢（2铁+1钻 / 铁匠铺购买）×"+p.getInventory().countItem(ModItems.FORGE_STEEL_INGOT.get()),"bag");
             row(rows,actions,"从仓库转入筹备池","warehouse");
             if(person(p).contains("bed"))row(rows,actions,"释放个人床位","release");
             if(lv<5)row(rows,actions,"扩建主厅 → Lv."+(lv+1)+"   锻钢 "+4*(lv+1),"hall");

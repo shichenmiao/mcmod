@@ -7,7 +7,7 @@ import net.minecraftforge.network.NetworkEvent;
 
 /** Origin -1 selects the weapon, otherwise it is a player inventory index. */
 public record RunicActionPacket(int container, Action action, int index, int origin, int part) {
-    public enum Action { HIT, RESET, EXTRACT, SOCKET, REMOVE }
+    public enum Action { HIT, RESET, EXTRACT, SOCKET, REMOVE, GEM_SOCKET, GEM_REMOVE }
 
     public void encode(FriendlyByteBuf buf) {
         buf.writeVarInt(container).writeEnum(action).writeByte(index).writeByte(origin).writeByte(part);

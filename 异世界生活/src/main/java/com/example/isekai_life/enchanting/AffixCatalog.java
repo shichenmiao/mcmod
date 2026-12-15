@@ -22,6 +22,18 @@ public enum AffixCatalog {
         this.parts = Set.of(parts);
     }
 
+    public String descKey() { return "isekai.affix." + id + ".desc"; }
+
+    public int effectValue(int level) {
+        return Math.max(0, Math.min(max,level)) * switch (this) {
+            case EDGE, WARD -> 1;
+            case DRAIN -> 3;
+            case DRAW -> 10;
+            case TEMPO, TEMPER -> 5;
+            case REBOUND -> 2;
+        };
+    }
+
     public AffixInstance at(int level, double progress) {
         level = Math.max(1, Math.min(max, level));
         return new AffixInstance(id, level, parts, TetrominoShape.values()[ordinal()],

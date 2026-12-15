@@ -7,6 +7,23 @@ public final class RunicChecks {
         if (!condition) throw new AssertionError(label);
     }
     public static void run() {
+        var old=new net.minecraft.nbt.CompoundTag();
+        old.putInt("hits",5);
+        var legacy=ExcavationBoard.load(old);
+        check(legacy.stage(0)==3 && legacy.stage(1)==0 && legacy.stage(2)==3,"legacy");
+        for (int i=0;i<30;i++) {
+            var b=new ExcavationBoard(42,false,0);
+            for (int j=1;j<=3;j++) {
+                b=ExcavationBoard.load(b.hit(i).save());
+                check(b.stage(i)==j && b.hits()==(j==3?1<<i:0),"cracks");
+            }
+            check(b.hit(i)==b,"finished cell");
+        }
+        for (var type:AffixCatalog.values()) {
+            check(!type.descKey().isEmpty(),"description");
+            for (int lv=1;lv<=type.max;lv++) check(type.effectValue(lv)>type.effectValue(lv-1),"scaling");
+            check(type.effectValue(100)==type.effectValue(type.max),"cap");
+        }
         boolean temper = false;
         for (int n=0; n<10000; n++) {
             var b = new ExcavationBoard(n, n%2==0, 0);

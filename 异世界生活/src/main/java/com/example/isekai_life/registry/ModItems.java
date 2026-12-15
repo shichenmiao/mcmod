@@ -24,11 +24,11 @@ public final class ModItems {
     public static final RegistryObject<Item> AETHER_CHISEL = ITEMS.register("aether_chisel",
             () -> new com.example.isekai_life.item.ItemAetherChisel());
     public static final RegistryObject<Item> INSCRIPTION_TOME = ITEMS.register("inscription_tome",
-            () -> new com.example.isekai_life.item.ItemInscriptionTome(2));
+            () -> new com.example.isekai_life.item.ItemInscriptionTome(6, false));
     public static final RegistryObject<Item> INSCRIPTION_CODEX = ITEMS.register("inscription_codex",
-            () -> new com.example.isekai_life.item.ItemInscriptionTome(4));
+            () -> new com.example.isekai_life.item.ItemInscriptionTome(4, true));
     public static final RegistryObject<Item> INSCRIPTION_GRIMOIRE = ITEMS.register("inscription_grimoire",
-            () -> new com.example.isekai_life.item.ItemInscriptionTome(8));
+            () -> new com.example.isekai_life.item.ItemInscriptionTome(8, true));
     public static final RegistryObject<Item> RUNE_GEM = ITEMS.register("rune_gem",
             () -> new com.example.isekai_life.item.ItemRuneGem());
     public static final RegistryObject<Item> ISEKAI_LEDGER = ITEMS.register("isekai_ledger",
@@ -104,8 +104,8 @@ public final class ModItems {
     public static final RegistryObject<Item> STARTER = ITEMS.register("starter", () -> new com.example.isekai_life.guild.currency.IsekaiCurrency(500));
     public static final RegistryObject<Item> UNIDENTIFIED_RELIC = ITEMS.register("unidentified_relic", () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> APPRAISAL_VOUCHER = ITEMS.register("appraisal_voucher", () -> new Item(new Item.Properties()));
-    public static final RegistryObject<Item> GUILD_CHARM = ITEMS.register("guild_charm", () -> new Item(new Item.Properties()));
-    public static final RegistryObject<Item> GUILD_BLADE = ITEMS.register("guild_blade", () -> new net.minecraft.world.item.SwordItem(net.minecraft.world.item.Tiers.DIAMOND,3,-2.4f,new Item.Properties()));
+    public static final RegistryObject<Item> GUILD_CHARM = ITEMS.register("guild_charm", com.example.isekai_life.item.ItemGuildCharm::new);
+    public static final RegistryObject<Item> GUILD_BLADE = ITEMS.register("guild_blade", () -> new com.example.isekai_life.item.ItemGuildBlade());
     public static final RegistryObject<Item> MONSTER_CORE = ITEMS.register("monster_core", () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> RARE_CATALYST = ITEMS.register("rare_catalyst", () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> GUILD_SCROLL = ITEMS.register("guild_scroll",com.example.isekai_life.guild.dormitory.DormitoryService.Scroll::new);

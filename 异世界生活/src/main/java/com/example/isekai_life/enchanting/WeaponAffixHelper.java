@@ -27,7 +27,7 @@ public final class WeaponAffixHelper {
     }
 
     public static int capacity(ItemStack s) {
-        if (s.getItem() instanceof ItemInscriptionTome t) return t.capacity;
+        if (s.getItem() instanceof ItemInscriptionTome t) return ItemInscriptionTome.capacityOf(s);
         if (s.getItem() instanceof ItemRuneGem) return 1;
         return parts(s).isEmpty() ? 0 : 3;
     }
@@ -62,14 +62,33 @@ public final class WeaponAffixHelper {
         return slots == null ? new CompoundTag() : slots.getCompound(Integer.toString(index));
     }
 
+    public static final String GEMS = "RunicGems";
+
+    public static int gemSlots(ItemStack s) {
+        if (parts(s).isEmpty()) return 0;
+        int n = toolParts(s).size();
+        return n>0 ? Math.min(3,Math.max(1,n-1)) : s.getItem() instanceof AxeItem ? 1 : 2;
+    }
+
+    public static CompoundTag gem(ItemStack s,int i) {
+        var holes = s.getTagElement(GEMS);
+        return holes==null ? new CompoundTag() : holes.getCompound(Integer.toString(i));
+    }
+
     public static int level(ItemStack s, AffixCatalog type) {
-        if (s.getTagElement(SLOTS) == null) return 0;
+        if (s.getTagElement(SLOTS)==null && s.getTagElement(GEMS)==null) return 0;
+        if (type==AffixCatalog.TEMPER && toolParts(s).isEmpty()) return 0;
         var parts = parts(s);
         int level = 0;
         for (int i = 0; i < parts.size(); i++) {
             var entry = read(socket(s,i));
             if (entry != null && type.id.equals(entry.affixId()) && type.parts.contains(parts.get(i)))
                 level = Math.max(level, entry.level());
+        }
+        int holes=s.getTagElement(GEMS)==null?0:gemSlots(s);
+        for (int i=0;i<holes;i++) {
+            var entry=read(gem(s,i));
+            if (entry!=null && type.id.equals(entry.affixId())) level=Math.max(level,entry.level());
         }
         return level;
     }

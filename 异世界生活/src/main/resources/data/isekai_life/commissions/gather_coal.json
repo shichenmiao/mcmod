@@ -1,0 +1,8 @@
+{
+  "rank": "F",
+  "guildLevel": 1,
+  "target": "minecraft:coal",
+  "min": 5,
+  "max": 10,
+  "reward": 120
+}

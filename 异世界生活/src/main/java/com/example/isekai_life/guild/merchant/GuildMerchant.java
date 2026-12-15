@@ -94,6 +94,13 @@ public class GuildMerchant {
                     if(p.getOffhandItem().is(ModItems.APPRAISAL_VOUCHER.get()))p.getOffhandItem().shrink(1);
                     else IsekaiCurrency.change(p,-40);
                     hand.shrink(1);
+                    if (p.getOffhandItem().is(ModItems.RARE_CATALYST.get())) {
+                        p.getOffhandItem().shrink(1);
+                        reward=net.minecraft.world.item.enchantment.EnchantmentHelper.enchantItem(p.getRandom(),
+                                new ItemStack(ModItems.GUILD_BLADE.get()),30,true);
+                        give(p,new ItemStack(ModItems.FORGE_STEEL_INGOT.get(),2));
+                        break;
+                    }
                     reward=p.getRandom().nextBoolean()?new ItemStack(ModItems.GUILD_CHARM.get()):
                         net.minecraft.world.item.enchantment.EnchantmentHelper.enchantItem(p.getRandom(),new ItemStack(ModItems.GUILD_BLADE.get()),10*lv,false);
                     break;

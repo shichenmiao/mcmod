@@ -122,7 +122,20 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
             net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(
                 net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH,p.getMainHandItem())==0) {
             if(e.getState().is(net.minecraft.tags.BlockTags.DIAMOND_ORES)&&e.getPos().getY()<p.level().getSeaLevel()) progress(p,"mine","minecraft:diamond");
-            if(e.getState().is(net.minecraft.tags.BlockTags.IRON_ORES)) progress(p,"mine","minecraft:raw_iron");
+            var state=e.getState();
+            var block=state.getBlock();
+            String target=null;
+            if (state.is(net.minecraft.tags.BlockTags.IRON_ORES)) target="raw_iron";
+            else if (state.is(net.minecraft.tags.BlockTags.COPPER_ORES)) target="raw_copper";
+            else if (state.is(net.minecraft.tags.BlockTags.COAL_ORES)) target="coal";
+            else if (state.is(net.minecraft.tags.BlockTags.LAPIS_ORES)) target="lapis_lazuli";
+            else if (state.is(net.minecraft.tags.BlockTags.REDSTONE_ORES)) target="redstone";
+            else if (state.is(net.minecraft.world.level.block.Blocks.GOLD_ORE) || state.is(net.minecraft.world.level.block.Blocks.DEEPSLATE_GOLD_ORE)) target="raw_gold";
+            else if (state.is(net.minecraft.world.level.block.Blocks.NETHER_QUARTZ_ORE)) target="quartz";
+            else if (state.is(net.minecraft.world.level.block.Blocks.ANCIENT_DEBRIS)) target="ancient_debris";
+            else if (state.is(net.minecraft.world.level.block.Blocks.AMETHYST_CLUSTER)) target="amethyst_shard";
+            else if (state.is(net.minecraft.world.level.block.Blocks.WHEAT) && block instanceof net.minecraft.world.level.block.CropBlock crop && crop.isMaxAge(state)) target="wheat";
+            if (target!=null) progress(p,"mine","minecraft:"+target);
         }
     }
     public static String describe(CompoundTag card) {

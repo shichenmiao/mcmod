@@ -1,0 +1,8 @@
+{
+  "rank": "D",
+  "guildLevel": 2,
+  "target": "minecraft:quartz",
+  "min": 4,
+  "max": 8,
+  "reward": 500
+}

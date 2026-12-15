@@ -78,6 +78,7 @@ public class ItemIsekaiLedger extends Item {
     private static void openLedger(Level level, Player player) {
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
             com.example.isekai_life.guild.currency.IsekaiCurrency.sync(serverPlayer,0);
+            com.example.isekai_life.network.SyncProfilePacket.send(serverPlayer);
             if (player.isShiftKeyDown()) {
                 // 顺手把副职业状态推一遍，保证翻到的页面是最新的（不依赖上一次登录时的同步）
                 ProfessionHandler.syncNow(serverPlayer);

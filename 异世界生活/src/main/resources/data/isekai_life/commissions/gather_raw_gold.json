@@ -1,0 +1,8 @@
+{
+  "rank": "E",
+  "guildLevel": 2,
+  "target": "minecraft:raw_gold",
+  "min": 3,
+  "max": 5,
+  "reward": 330
+}

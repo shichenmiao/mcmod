@@ -1,0 +1,8 @@
+{
+  "rank": "F",
+  "guildLevel": 1,
+  "target": "minecraft:creeper",
+  "min": 1,
+  "max": 2,
+  "reward": 190
+}

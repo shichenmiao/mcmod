@@ -27,7 +27,7 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
     private int focus=-1, scroll, chip=-1;
     private long strike, last;
     private float zoom, pan, slide, rise;
-    private Component tip;
+    private Component tip, effect;
     private record Source(int origin,int index,AffixInstance entry,String kind) {}
     private Source drag;
 
@@ -61,13 +61,15 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
     @Override public void render(GuiGraphics g,int mx,int my,float dt) {
         renderBackground(g);
         tip=null;
+        effect=null;
         super.render(g,mx,my,dt);
         if (drag!=null) {
             g.pose().pushPose();
             g.pose().translate(0,0,400);
             g.drawString(font,drag.entry.label(),mx+5,my-10,TEAL);
             g.pose().popPose();
-        } else if (tip!=null) g.renderTooltip(font,tip,mx,my);
+        } else if (tip!=null && effect!=null) g.renderComponentTooltip(font,List.of(tip,effect),mx,my);
+        else if (tip!=null) g.renderTooltip(font,tip,mx,my);
         else renderTooltip(g,mx,my);
     }
 
@@ -88,13 +90,13 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
         if (!workshop) board(g,x,y);
         else bench(g,x,y);
         center(g,workshop?"拖至部位":"每格",33,158,GOLD);
-        center(g,workshop?"覆盖销毁":"消耗 1 凿",33,172,PALE);
-        center(g,workshop?"原镶嵌":"重置",33,186,PALE);
-        center(g,workshop?"右键剥离":"消耗 4 凿",33,200,PALE);
+        center(g,workshop?"覆盖销毁":"敲击 3 次",33,172,PALE);
+        center(g,workshop?"旧铭刻":"扣 1 凿",33,186,PALE);
+        center(g,workshop?"右键剥离":"重置 4 凿",33,200,PALE);
         center(g,workshop?"原生词条":"手札研究",260,158,GOLD);
         center(g,workshop?"拖至背包":"手持手札",260,172,PALE);
         center(g,workshop?"内的手札":"点击讲台",260,186,PALE);
-        center(g,workshop?"即可提取":"潜行切换",260,200,PALE);
+        center(g,workshop?"即可提取":"选择词条",260,200,PALE);
         g.pose().popPose();
     }
 
@@ -123,17 +125,32 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
         for (int i=0;i<30;i++) {
             int a=154+i%6*21,b=28+i/6*21,code=h.get(i),kind=code%10;
             boolean hover=inside(x,y,a,b,20,20),open=kind>0 && kind<5;
+            int stage=h.get(35+i);
+            if (chip==i && time-strike<80) a+=((time-strike)/20)%2==0?1:-1;
             int c=kind<2?0x756e64:COLORS[(kind-2)%3];
             int edge=hover?0xffffffff:code>=10?((int)(193+60*Math.sin(time*.005))<<24)|c:0xff000000|c;
-            box(g,a,b,20,20,edge,open?0xff171d27:0xff414958);
+            box(g,a,b,20,20,edge,open?0xff171d27:stage==2?0xff303643:0xff414958);
             if (!open) {
                 g.fill(a+2,b+2,a+18,b+3,0xff646b76);
                 center(g,"◇",a+10,b+6,code>=10?0xff000000|c:0xff747b86);
             } else if (kind>=2) center(g,"✦",a+10,b+6,0xff000000|c);
-            if (hover && code>=10) tip=AffixCatalog.values()[code/10%10-1].at(code/100,0).label();
+            if (stage==1 || stage==2) {
+                int count=stage==1?3:7;
+                for (int ray=0;ray<count;ray++) for (int step=0;step<9;step++) {
+                    double angle=ray*2.4+(step/3%2)*.28;
+                    int u=a+10+(int)(Math.cos(angle)*step),v=b+10+(int)(Math.sin(angle)*step);
+                    g.fill(u,v,u+1,v+1,stage==1?0xff9aa1a7:0xff101523);
+                }
+            }
+            if (hover && code>=10) {
+                var shown=AffixCatalog.values()[code/10%10-1].at(code/100,0);
+                tip=shown.label();
+                effect=shown.details();
+            }
             if (chip==i && time-strike<340) {
                 float t=(time-strike)/340f;
-                for (int n=0;n<8;n++) {
+                if (stage==3) g.fill(a,b,a+20,b+20,((int)(110*(1-t))<<24)|0xffe8a0);
+                for (int n=0;n<(stage==3?13:3);n++) {
                     int u=a+10+(int)(Math.cos(n*2.4)*18*t),v=b+10+(int)((Math.sin(n*2.4)-1)*16*t+21*t*t);
                     g.fill(u,v,u+2,v+2,0xffd7c7a6);
                 }
@@ -143,10 +160,11 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
 
     private List<Source> sources() {
         var list=new ArrayList<Source>();
+        boolean gems=focus>=parts(menu.target()).size();
         for (int i=-1;i<36;i++) {
             var s=i<0?menu.target():inventory.getItem(i);
             String kind=i<0?"原":s.getItem() instanceof ItemRuneGem?"石":s.getItem() instanceof ItemInscriptionTome?"书":null;
-            if (kind==null) continue;
+            if (kind==null || gems!=kind.equals("石")) continue;
             var entries=free(s);
             for (int j=0;j<entries.size();j++) list.add(new Source(i,j,entries.get(j),kind));
         }
@@ -168,12 +186,14 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
             center(g,"请放入单件近战武器",151,75,GOLD);
             return;
         }
-        if (focus>=n) focus=-1;
+        int holes=gemSlots(s);
+        if (focus>=n+holes) focus=-1;
+        boolean jewel=focus>=n;
         long now=Util.getMillis();
         float t=1-(float)Math.exp(-Math.min(80,now-last)*.015);
         last=now;
         zoom=Mth.lerp(t,zoom,focus<0?0:1);
-        pan=Mth.lerp(t,pan,focus<0?0:110-anchor(focus,n));
+        pan=Mth.lerp(t,pan,focus<0 || jewel?0:110-anchor(focus,n));
         rise=Mth.lerp(t,rise,expanded?1:0);
         slide=Mth.lerp(t,slide,focus<0?0:1);
         int cy=79+(int)(Math.sin(now*.003)*3-rise*9);
@@ -192,7 +212,7 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
         g.pose().pushPose();
         g.pose().translate(0,0,180);
         for (int i=0;i<n;i++) {
-            int a=anchor(i,n),b=i%2==0?32:104;
+            int a=anchor(i,n),b=i%2==0?32:94;
             int node=Mth.clamp(cx+Math.round((a-110)*(1+zoom*.6f)),38,181);
             int end=b<70?b+17:b;
             int color=focus==i?TEAL:GOLD;
@@ -202,26 +222,40 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
             var entry=read(stored);
             box(g,a-16,b,32,17,color,entry==null?0xff2c3541:0xff36504c);
             center(g,Component.translatable("isekai.part."+parts.get(i)).getString(),a,b+4,color);
-            if (inside(x,y,a-16,b,32,17))
-                tip=entry==null?Component.literal("空槽 · 点击聚焦"):entry.label().copy().append(stored.getBoolean("gem")?" · 宝石":" · 铭刻");
+            if (inside(x,y,a-16,b,32,17)) {
+                if (entry!=null) effect=entry.details();
+                tip=entry==null?Component.literal("空槽 · 点击聚焦"):entry.label().copy().append(stored.getBoolean("gem")?" · 旧宝石":" · 铭刻");
+            }
+        }
+        text(g,"宝石孔",43,119,GOLD);
+        for (int i=0;i<holes;i++) {
+            int a=84+i*29;
+            var value=read(gem(s,i));
+            box(g,a,115,24,17,focus==n+i?TEAL:GOLD,0xff1d2535);
+            center(g,value==null?"◇":"◆",a+12,119,value==null?PALE:0xffe2a5ff);
+            if (inside(x,y,a,115,24,17)) {
+                tip=value==null?Component.literal("空孔 · 点击选择宝石"):value.label().copy().append(" · 右键剥离");
+                if (value!=null) effect=value.description();
+            }
         }
         g.pose().popPose();
-        if (focus<0) { center(g,"选择部位",235,74,GOLD); return; }
+        if (focus<0) { center(g,"选择部位或宝石孔",235,74,GOLD); return; }
         int left=186+Math.round(100*(1-slide));
         var list=sources();
         scroll=Mth.clamp(scroll,0,Math.max(0,list.size()-6));
         g.enableScissor(leftPos+185,topPos+25,leftPos+289,topPos+136);
-        text(g,"可用铭文 "+(list.isEmpty()?0:scroll+1)+"/"+list.size(),left,28,GOLD);
+        text(g,(jewel?"符文宝石 ":"可用铭文 ")+(list.isEmpty()?0:scroll+1)+"/"+list.size(),left,28,GOLD);
         for (int i=0;i<6 && scroll+i<list.size();i++) {
             var row=list.get(scroll+i);
             int b=41+i*15;
             boolean hover=inside(x,y,left,b,100,14);
             box(g,left,b,100,14,hover?GOLD:0xff434956,0xff19232e);
-            text(g,row.kind+" · "+row.entry.label().getString(),left+4,b+3,row.entry.parts().contains(parts.get(focus))?TEAL:0xff998c80);
+            text(g,row.kind+" · "+row.entry.label().getString(),left+4,b+3,jewel || row.entry.parts().contains(parts.get(focus))?TEAL:0xff998c80);
             if (hover) {
+                effect=row.entry.description();
                 String allowed=Arrays.stream(PartType.values()).filter(row.entry.parts()::contains)
                         .map(p->Component.translatable("isekai.part."+p).getString()).collect(java.util.stream.Collectors.joining("/"));
-                tip=Component.literal(row.origin<0?"武器原生":"背包格 "+(row.origin+1)).append(" · "+allowed)
+                tip=Component.literal(row.origin<0?"武器原生":"背包格 "+(row.origin+1)).append(" · "+(jewel?"通用孔":allowed))
                         .append(row.entry.affixId().equals("temper")?" · 仅匠魂":"");
             }
         }
@@ -230,7 +264,8 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
 
     private int partAt(double x,double y) {
         int n=parts(menu.target()).size();
-        for (int i=0;i<n;i++) if (inside(x,y,anchor(i,n)-16,i%2==0?32:104,32,17)) return i;
+        for (int i=0;i<n;i++) if (inside(x,y,anchor(i,n)-16,i%2==0?32:94,32,17)) return i;
+        for (int i=0;i<gemSlots(menu.target());i++) if (inside(x,y,84+i*29,115,24,17)) return n+i;
         return -1;
     }
 
@@ -258,8 +293,10 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
         if (workshop && !parts(menu.target()).isEmpty()) {
             int part=partAt(x,y);
             if (expanded && part>=0) {
-                if (button==1) send(REMOVE,0,-1,part);
-                else focus=part;
+                int count=parts(menu.target()).size();
+                if (button==1 && part>=count) send(GEM_REMOVE,0,-1,part-count);
+                else if (button==1) send(REMOVE,0,-1,part);
+                else { focus=part; scroll=0; }
                 return true;
             }
             if (inside(x,y,36,26,148,107)) {
@@ -280,7 +317,9 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
     @Override public boolean mouseReleased(double mx,double my,int button) {
         if (drag==null) return super.mouseReleased(mx,my,button);
         int part=partAt(mx-leftPos,my-topPos);
-        if (part>=0) send(SOCKET,drag.index,drag.origin,part);
+        int count=parts(menu.target()).size();
+        if (part>=count) send(GEM_SOCKET,drag.index,drag.origin,part-count);
+        else if (part>=0) send(SOCKET,drag.index,drag.origin,part);
         else if (drag.origin==-1) for (var slot:menu.slots) {
             if (slot.container==inventory && slot.getItem().getItem() instanceof ItemInscriptionTome
                     && isHovering(slot.x,slot.y,16,16,mx,my)) send(EXTRACT,drag.index,slot.getContainerSlot(),0);

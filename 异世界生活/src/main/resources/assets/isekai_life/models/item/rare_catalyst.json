@@ -1,1 +1,6 @@
-{"parent":"minecraft:item/generated","textures":{"layer0":"minecraft:item/dragon_breath"}}
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "isekai_life:item/rare_catalyst"
+  }
+}

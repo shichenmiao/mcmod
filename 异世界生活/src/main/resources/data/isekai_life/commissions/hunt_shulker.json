@@ -1,0 +1,8 @@
+{
+  "rank": "A",
+  "guildLevel": 4,
+  "target": "minecraft:shulker",
+  "min": 2,
+  "max": 5,
+  "reward": 1800
+}

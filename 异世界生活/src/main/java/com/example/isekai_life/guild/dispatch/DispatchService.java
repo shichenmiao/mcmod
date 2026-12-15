@@ -46,22 +46,67 @@ public class DispatchService {
         var offer=com.example.isekai_life.guild.quest.CommissionTemplateManager.offers(p,h).stream()
             .filter(o->o.id().equals(args[1])).findFirst().orElseThrow(()->new IllegalArgumentException("委托已变更"));
         int rate=Integer.parseInt(args[2]),slot=Integer.parseInt(args[3]);
-        boolean insured=args[4].equals("1");
+        require(rate>=100 && rate<=250,"倍率无效");
+        start(p,h,offer,rate,offer.base()*rate/100,slot,args[4],args[5]);
+    }
+
+    public static void publishCustom(ServerPlayer p,CompoundTag h,String request) {
+        var a=request.split(" ",-1);
+        require(a.length==8 && a[0].equals("publish_custom") && h!=null && local(p,h) && !h.contains("construction"),"发布信息无效");
+        boolean hunt=a[1].equals("hunt");
+        require(hunt || a[1].equals("gather"),"委托类别无效");
+        var id=net.minecraft.resources.ResourceLocation.tryParse(a[2]);
+        require(BountyRules.allowed(id,hunt) && id.toString().equals(a[2]),"不可委托的目标");
+        int amount,price,slot;
+        try {
+            amount=Integer.parseInt(a[3]);
+            price=Integer.parseInt(a[4]);
+            slot=Integer.parseInt(a[5]);
+        } catch (NumberFormatException invalid) { throw new IllegalArgumentException("委托数量或赏金格式错误"); }
+        require(amount>=1 && amount<=BountyRules.limit(id,hunt),"委托数量无效");
+        int floor=BountyRules.minimum(id,hunt,amount);
+        require(price>=floor && price<=1_000_000,"赏金需在 "+floor+" 至 1000000 铜之间");
+        int rate=BountyRules.rate(price,floor);
+        Item loot;
+        int count=amount;
+        if (hunt) {
+            var entity=net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getValue(id);
+            require(entity.create(p.serverLevel()) instanceof net.minecraft.world.entity.LivingEntity,"讨伐目标不是生物");
+            loot=bossLoot(a[2]);
+            if (loot!=null) {
+                require(person(p).getCompound("defeated").getBoolean(a[2]),"请先亲自击败该首领");
+                count=1;
+            } else {
+                loot=price>=1000?ModItems.MONSTER_CORE.get():Items.EMERALD;
+                count=Math.min(loot.getMaxStackSize(),Math.max(1,amount*rate/200));
+            }
+        } else loot=net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id);
+        var offer=new com.example.isekai_life.guild.quest.CommissionTemplateManager.Offer(a[2],a[2],"自定×"+amount,
+                hunt,floor,BountyRules.seconds(floor,amount,rate,level(h,"war_room")>0),loot,count);
+        start(p,h,offer,rate,price,slot,a[6],a[7]);
+    }
+
+    private static void start(ServerPlayer p,CompoundTag h,
+            com.example.isekai_life.guild.quest.CommissionTemplateManager.Offer offer,
+            int rate,int price,int slot,String insurance,String party) {
+        require(insurance.equals("0") || insurance.equals("1"),"保险选项无效");
+        boolean insured=insurance.equals("1");
         var crew=new CompoundTag();
         var pool=available(p);
-        if(!args[5].equals("-"))for(String id:args[5].split(",")){
+        if(!party.equals("-"))for(String id:party.split(",",-1)){
             require(pool.contains(id)&&!crew.contains(id)&&crew.size()<3,"同伴已不可用");
             crew.putBoolean(id,true);
         }
         var jobs=jobs(p);
-        require(rate>=100&&rate<=250&&jobs.size()<(level(h,"war_room")>0?3:2),"倍率无效或外派已满");
+        require(jobs.size()<(level(h,"war_room")>0?3:2),"倍率无效或外派已满");
         require(slot>=-1&&slot<36,"背包位置无效");
         var gear=slot<0?ItemStack.EMPTY:p.getInventory().getItem(slot);
         require(slot<0||!gear.isEmpty()&&estimate(100,0,gear)>40,"请选择装备、食物或药水");
-        int price=offer.base()*rate/100;
+
         int premium=insured?(level(h,"appraisal")>0?70:100):0;
         var j=new CompoundTag();
         j.putString("target",offer.id());
+        if (offer.hunt()) j.putString("huntTarget",offer.target());
         j.putString("rank",offer.rank());
         j.putString("state","AWAY");
         j.putInt("price",price);
@@ -107,7 +152,7 @@ public class DispatchService {
         boolean war=level(h,"war_room")>0;
         if(a[0].equals("post")) {
             int rate=Integer.parseInt(a[2]);
-            require(rate>=100&&rate<=250&&jobs.size()<(war?3:2),"倍率 100~250 或发布数已满");
+            require(jobs.size()<(war?3:2),"倍率 100~250 或发布数已满");
             require(rewards.containsKey(a[1])&&(!a[1].contains(":")||person(p).getCompound("defeated").getBoolean(a[1])),"未击败目标或目标无效");
             int price=rate*(a[1].contains(":")?10:2);
             IsekaiCurrency.change(p,-price);

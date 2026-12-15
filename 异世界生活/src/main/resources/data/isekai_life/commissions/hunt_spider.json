@@ -1,0 +1,8 @@
+{
+  "rank": "F",
+  "guildLevel": 1,
+  "target": "minecraft:spider",
+  "min": 2,
+  "max": 4,
+  "reward": 160
+}

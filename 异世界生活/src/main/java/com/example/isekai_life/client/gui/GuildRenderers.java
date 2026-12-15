@@ -133,7 +133,10 @@ public class GuildRenderers {
     }
     public static ResourceLocation companion(String id,int fallback){
         var texture=ResourceLocation.fromNamespaceAndPath("isekai_life","textures/entity/companions/"+id+".png");
-        return net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(texture).isPresent()?texture:ReceptionistScreen.art("outfit_lv"+fallback);
+        var resources=net.minecraft.client.Minecraft.getInstance().getResourceManager();
+        if (resources.getResource(texture).isPresent()) return texture;
+        var generic=ResourceLocation.fromNamespaceAndPath("isekai_life","textures/entity/companions/generic_"+Math.floorMod(id.hashCode(),4)+".png");
+        return resources.getResource(generic).isPresent()?generic:ReceptionistScreen.art("outfit_lv"+fallback);
     }
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers e){
         e.registerEntityRenderer(CompanionEntity.TYPE.get(),ctx->new HumanoidMobRenderer<CompanionEntity,HumanoidModel<CompanionEntity>>(

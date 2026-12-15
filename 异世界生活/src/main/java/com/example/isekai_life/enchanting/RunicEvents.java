@@ -28,7 +28,12 @@ public final class RunicEvents {
         e.setCanceled(true);
         e.setCancellationResult(InteractionResult.sidedSuccess(e.getLevel().isClientSide));
         if (e.getHand()!=InteractionHand.MAIN_HAND || !(e.getEntity() instanceof ServerPlayer p) || p.isSpectator()) return;
-        if (!table) RunicResearch.use(p);
+        if (!table) {
+            NetworkHooks.openScreen(p,new SimpleMenuProvider((id,inv,user) ->
+                    new RunicResearchMenu(id,inv,e.getPos()),Component.literal("铭文研究台")),e.getPos());
+            if (p.containerMenu instanceof RunicResearchMenu m && RunicResearchMenu.modern(p.getMainHandItem()))
+                m.getSlot(0).set(p.getInventory().removeItemNoUpdate(p.getInventory().selected));
+        }
         else NetworkHooks.openScreen(p, new SimpleMenuProvider(
                 (id,inv,user) -> new RunicEnchantMenu(id,inv,e.getPos()), Component.literal("灵质铭刻")), e.getPos());
     }
@@ -36,14 +41,25 @@ public final class RunicEvents {
     @SubscribeEvent public static void tooltip(ItemTooltipEvent e) {
         var s = e.getItemStack();
         var lines = e.getToolTip();
+        String hint=s.getItem() instanceof ItemGuildBlade?"blade":s.getItem() instanceof ItemGuildCharm?"charm":
+                s.is(com.example.isekai_life.registry.ModItems.RARE_CATALYST.get())?"catalyst":null;
+        if (hint!=null) lines.add(Component.translatable("isekai.guild."+hint+".desc").copy().withStyle(net.minecraft.ChatFormatting.AQUA));
         boolean tome = s.getItem() instanceof ItemInscriptionTome;
         var pool = free(s);
         if (tome) {
-            lines.add(Component.literal("§6铭文 "+pool.size()+"/"+capacity(s)+" · 讲台研究首条，潜行切换"));
+            if (((ItemInscriptionTome)s.getItem()).legacy) lines.add(Component.literal("§e旧版手札 · 空中右键无损转换"));
+            lines.add(Component.literal("§6铭文 "+pool.size()+"/"+capacity(s)+" · 手持右击讲台研究"));
         } else if (s.getItem() instanceof ItemRuneGem && pool.isEmpty()) lines.add(Component.literal("§7空白 · 在附魔台挖掘"));
         for (var a : pool) {
             String progress = a.level() == find(a.affixId()).max ? "已满级" : Math.round(a.researchProgress())+"%";
             lines.add(Component.literal("§b◇ ").append(a.label()).append(tome ? " · "+progress : ""));
+            lines.add(a.details().copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
+        int holes=gemSlots(s);
+        for (int i=0;i<holes;i++) {
+            var a=read(gem(s,i));
+            lines.add(a==null ? Component.literal("§7◇ 空宝石孔 "+(i+1)) : Component.literal("§d◆ ").append(a.label()));
+            if (a!=null) lines.add(a.description().copy().withStyle(net.minecraft.ChatFormatting.GRAY));
         }
         if (s.getTagElement(SLOTS)==null) return;
         var parts = parts(s);
@@ -52,6 +68,7 @@ public final class RunicEvents {
             var a = read(slot);
             if (a!=null) lines.add(Component.literal(slot.getBoolean("gem") ? "§d◆ " : "§a✦ ")
                     .append(Component.translatable("isekai.part."+parts.get(i))).append(" · ").append(a.label()));
+            if (a!=null) lines.add(a.details().copy().withStyle(net.minecraft.ChatFormatting.GRAY));
         }
     }
 

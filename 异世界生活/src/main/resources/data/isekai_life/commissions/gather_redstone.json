@@ -1,0 +1,8 @@
+{
+  "rank": "E",
+  "guildLevel": 2,
+  "target": "minecraft:redstone",
+  "min": 3,
+  "max": 6,
+  "reward": 310
+}

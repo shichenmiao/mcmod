@@ -1,0 +1,8 @@
+{
+  "rank": "C",
+  "guildLevel": 3,
+  "target": "minecraft:ancient_debris",
+  "min": 1,
+  "max": 2,
+  "reward": 1050
+}

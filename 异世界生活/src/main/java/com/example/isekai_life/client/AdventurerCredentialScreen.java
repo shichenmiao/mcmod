@@ -19,6 +19,7 @@ public abstract class AdventurerCredentialScreen extends Screen {
         register(new Tab("⚔ 血誓与技能",BloodOathScreen::new));
         register(new Tab("✦ 副职业与天赋",ProfessionScreen::new));
         register(new Tab("◆ 远程金库",Vault::new));
+        register(new Tab("◆ 冒险者档案",PlayerProfileScreen::new));
     }
     public static void register(ICredentialTab tab){tabs.add(Objects.requireNonNull(tab));}
     public static void open(int index){

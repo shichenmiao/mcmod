@@ -29,8 +29,6 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.ISEKAI_LEDGER.get());
                         output.accept(ModItems.AETHER_CHISEL.get());
                         output.accept(ModItems.INSCRIPTION_TOME.get());
-                        output.accept(ModItems.INSCRIPTION_CODEX.get());
-                        output.accept(ModItems.INSCRIPTION_GRIMOIRE.get());
                         output.accept(ModItems.RUNE_GEM.get());
                         output.accept(ModItems.SKILL_POINT_SCROLL.get());
                         // 炼药一套：锅 + 勺 + 一瓶示例。示例药水给的是「夜视 3 分钟」，
@@ -42,6 +40,21 @@ public final class ModCreativeTabs {
                         // P3-2：职业秘典。示例给一本「万能秘典」（未写 isekai:codex_id 时的默认值），
                         // 创造栏里拿到的任何一本都应当即能用——与 /give 的口径一致。
                         output.accept(ModItems.MASTERY_CODEX.get());
+                        output.accept(ModItems.FORGE_STEEL_INGOT.get());
+                        output.accept(ModItems.MONSTER_CORE.get());
+                        output.accept(ModItems.RARE_CATALYST.get());
+                        output.accept(ModItems.COPPER_COIN.get());
+                        output.accept(ModItems.SILVER_COIN.get());
+                        output.accept(ModItems.GOLD_COIN.get());
+                        output.accept(ModItems.PLATINUM_COIN.get());
+                        output.accept(ModItems.STARTER.get());
+                        output.accept(ModItems.CORNERSTONE.get());
+                        output.accept(ModItems.GUILD_BOARD.get());
+                        output.accept(ModItems.GUILD_SCROLL.get());
+                        output.accept(ModItems.GUILD_BLADE.get());
+                        output.accept(ModItems.GUILD_CHARM.get());
+                        output.accept(ModItems.UNIDENTIFIED_RELIC.get());
+                        output.accept(ModItems.APPRAISAL_VOUCHER.get());
                         output.accept(com.example.isekai_life.brewing.ItemBrewedPotion.create(
                                 java.util.List.of(new MobEffectInstance(MobEffects.NIGHT_VISION, 3600, 0)), null));
                         // 喷溅/滞留的示例：同一条夜视配方，只是容器不同——

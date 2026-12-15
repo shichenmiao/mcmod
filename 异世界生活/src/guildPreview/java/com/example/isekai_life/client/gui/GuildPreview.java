@@ -53,7 +53,16 @@ public class GuildPreview {
                 com.example.isekai_life.client.WalletView.receive(new com.example.isekai_life.network.SyncWalletPacket(0,0,1,false,"F"));
                 com.example.isekai_life.client.AdventurerCredentialScreen.open(2);
             }
-            case 360 -> mc.stop();
+            case 360 -> ReceptionistScreen.show(new DeskPacket(-1,1,100,"qishuang,noah",
+                    List.of("采集|minecraft:raw_iron|F|300|120"),List.of("gather_raw_iron")));
+            case 365 -> {
+                var board=(GuildBoardScreen)mc.screen;
+                int split=Math.min(board.w*42/100,board.w-183);
+                board.mouseClicked(board.left+split-16,board.top+35,0);
+            }
+            case 385,415,445,475 -> Screenshot.grab(mc.gameDirectory,"revision-"+tick+".png",mc.getMainRenderTarget(),s->{});
+            case 390,420,450 -> mc.setScreen(new WorkshopPreview(tick));
+            case 490 -> mc.stop();
         }
     }
 }

@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "minecraft:block/cartography_table"
+      "model": "isekai_life:block/receptionist_anchor"
     }
   }
 }

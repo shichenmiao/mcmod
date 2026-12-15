@@ -303,6 +303,33 @@ public class GuildChecks {
             j.putLong("end",0);
             com.example.isekai_life.guild.dispatch.DispatchService.settleReady(p);
             test.assertTrue(d.getLong("walletBalance")==wallet+60,"20 percent loss and insurance");
+            var profile=com.example.isekai_life.network.SyncProfilePacket.snapshot(p);
+            test.assertTrue(profile.joined() && profile.balance()==wallet+60 && profile.role().equals("LEADER"),"profile");
+            for (String target:new String[]{"gather minecraft:bedrock 1 100","gather minecraft:command_block 1 100",
+                    "gather minecraft:coal -2 100","gather minecraft:coal 64 100","hunt minecraft:player 1 150",
+                    "hunt minecraft:zombie 33 2000","gather minecraft:diamond_sword 2 100",
+                    "hunt unknown:not_real 1 500","gather minecraft:zombie_spawn_egg 1 200","gather minecraft:coal 1 1000001"}) {
+                try {
+                    com.example.isekai_life.guild.dispatch.DispatchService.publishCustom(p,hall,"publish_custom "+target+" -1 0 -");
+                    test.fail("invalid custom accepted "+target);
+                } catch(IllegalArgumentException expected) {}
+            }
+            test.assertTrue(d.getLong("walletBalance")==wallet+60 && d.getCompound("dispatch").isEmpty(),"no invalid debit");
+            com.example.isekai_life.guild.dispatch.DispatchService.publishCustom(p,hall,"publish_custom gather minecraft:oak_log 4 100 -1 0 -");
+            var customDispatch=d.getCompound("dispatch").getCompound("1");
+            var output=ItemStack.of(customDispatch.getCompound("loot"));
+            test.assertTrue(output.is(Items.OAK_LOG) && output.getCount()==4 && d.getLong("walletBalance")==wallet-40,"custom gathering");
+            customDispatch.putString("result","大成功");
+            customDispatch.putLong("end",0);
+            com.example.isekai_life.guild.dispatch.DispatchService.settleReady(p);
+            test.assertTrue(d.getCompound("dispatch").isEmpty(),"custom settlement");
+            com.example.isekai_life.guild.dispatch.DispatchService.publishCustom(p,hall,"publish_custom hunt minecraft:creeper 3 200 -1 0 -");
+            var hunt=d.getCompound("dispatch").getCompound("1");
+            test.assertTrue(hunt.getString("huntTarget").equals("minecraft:creeper")
+                    && ItemStack.of(hunt.getCompound("loot")).is(Items.EMERALD),"custom hunt");
+            hunt.putString("result","大成功");
+            hunt.putLong("end",0);
+            com.example.isekai_life.guild.dispatch.DispatchService.settleReady(p);
             db.halls.remove(hall.getString("id"));
             // Rebuild on an empty footprint to exercise the actual timed undo path.
             for(int x=-8;x<=8;x++)for(int z=1;z<=32;z++)for(int y=18;y>=0;y--){

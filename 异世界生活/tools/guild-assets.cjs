@@ -20,6 +20,7 @@ Object.entries(names).forEach(([id,name],i)=>{
   const block=i>=5&&i<=8
   if(i===5||i===8)return // custom geometry in guild-models.cjs
   lang[(block?'block':'item')+'.isekai_life.'+id]=name
+  if(fs.existsSync(root+"textures/item/"+id+".png"))return
   if(block) write('blockstates/'+id+'.json',{variants:{'':{model:'minecraft:block/'+(i===7?'cartography_table':models[i])}}})
   write('models/item/'+id+'.json',block?{parent:'minecraft:block/'+models[i]}:{parent:'minecraft:item/generated',textures:{layer0:'minecraft:item/'+models[i]}})
 })

@@ -21,11 +21,13 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(ForgeRegistries.MENU_TYPES, "isekai_life");
     public static final RegistryObject<MenuType<RunicEnchantMenu>> TYPE = MENUS.register("runic",
             () -> IForgeMenuType.create((id,inv,buf) -> new RunicEnchantMenu(id,inv,buf.readBlockPos())));
+    public static final RegistryObject<MenuType<RunicResearchMenu>> RESEARCH = MENUS.register("research",
+            () -> IForgeMenuType.create((id,inv,buf) -> new RunicResearchMenu(id,inv,buf.readBlockPos())));
     private final SimpleContainer input = new SimpleContainer(2);
     private final Player owner;
     private final BlockPos table;
     // 0..29 cells, 30..32 metaphors, 33 silhouette, 34 shelf count
-    public final ContainerData hints = new SimpleContainerData(35);
+    public final ContainerData hints = new SimpleContainerData(65);
     private BookshelfResonanceScanner shelves;
     private long nextScan;
     private ExcavationBoard previous;
@@ -89,6 +91,7 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
 
     @Override public void broadcastChanges() {
         if (owner instanceof ServerPlayer p) {
+            ItemInscriptionTome.attune(target(),p);
             var tag = target().getTagElement(BOARD);
             var board = target().isEmpty() ? null : tag != null ? ExcavationBoard.load(tag) : full(target()) ? null : create(p);
             if (board != null && (shelves == null || p.level().getGameTime() >= nextScan)) scan(p);
@@ -103,6 +106,7 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
 
     private void describe(ServerPlayer p, ExcavationBoard board) {
         hints.set(34,shelves.count());
+        for (int i=0;i<30;i++) hints.set(35+i,board.stage(i));
         for (int i=0; i<30; i++) if ((board.hits() & (1<<i)) != 0) hints.set(i,1);
         int group = 0;
         for (var d : board.deposits(p.serverLevel().getSeed())) {
@@ -136,7 +140,7 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
             case RESET -> {
                 if (!full(s) && pay(4)) create(p);
             }
-            case SOCKET, EXTRACT, REMOVE -> transfer(p,s,a);
+            case SOCKET, EXTRACT, REMOVE, GEM_SOCKET, GEM_REMOVE -> transfer(p,s,a);
         }
         broadcastChanges();
     }
@@ -145,8 +149,15 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
         var tag = s.getTagElement(BOARD);
         if (tag == null || full(s)) return;
         var board = ExcavationBoard.load(tag);
-        var next = board.reveal(index);
-        if (next == board || !pay(1)) return;
+        var next = board.hit(index);
+        if (next==board || !input.getItem(1).is(ModItems.AETHER_CHISEL.get())) return;
+        if (next.stage(index)<3) {
+            s.getOrCreateTag().put(BOARD,next.save());
+            p.serverLevel().playSound(null,table,net.minecraft.sounds.SoundEvents.STONE_HIT,
+                    net.minecraft.sounds.SoundSource.BLOCKS,.6f,next.stage(index)==1?.9f:1.2f);
+            return;
+        }
+        if (!pay(1)) return;
         s.getOrCreateTag().put(BOARD,next.save());
         p.serverLevel().playSound(null,table,net.minecraft.sounds.SoundEvents.STONE_BREAK,
                 net.minecraft.sounds.SoundSource.BLOCKS,.55f,1.35f);
@@ -160,6 +171,8 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
             write(s,list);
             if (!parts(s).isEmpty()) s.getOrCreateTag().putInt(USED, s.getTag().getInt(USED)+1);
             if (s.getItem() instanceof ItemRuneGem) s.removeTagKey(BOARD);
+            p.serverLevel().playSound(null,table,net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                    net.minecraft.sounds.SoundSource.BLOCKS,1f,1.2f);
             xp(p,30);
             p.displayClientMessage(reward.label(),true);
         }
@@ -181,25 +194,29 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
             write(external,book);
             return;
         }
-        if (part < 0 || part >= parts.size()) return;
+        boolean hole = a.action()==RunicActionPacket.Action.GEM_SOCKET || a.action()==RunicActionPacket.Action.GEM_REMOVE;
+        if (part < 0 || part >= (hole ? gemSlots(weapon) : parts.size())) return;
+        String storage = hole ? GEMS : SLOTS;
         String key = Integer.toString(part);
-        if (a.action() == RunicActionPacket.Action.REMOVE) {
-            var old = socket(weapon,part);
+        if (a.action()==RunicActionPacket.Action.REMOVE || a.action()==RunicActionPacket.Action.GEM_REMOVE) {
+            var old = hole ? gem(weapon,part) : socket(weapon,part);
             if (!talent(p,RunesmithTalent.REMOVE) || !old.getBoolean("gem") || read(old)==null) return;
             var restored = ItemStack.of(old.getCompound("stone"));
             if (!restored.is(ModItems.RUNE_GEM.get())) {
                 restored = new ItemStack(ModItems.RUNE_GEM.get());
                 write(restored,List.of(read(old)));
             }
-            weapon.getTagElement(SLOTS).remove(key);
+            weapon.getTagElement(storage).remove(key);
             p.getInventory().placeItemBackInInventory(restored);
             return;
         }
-        if (external != weapon && !tome && !gem) return;
+        if (gem!=hole || (external!=weapon && !tome && !gem)) return;
+        if (hole && read(gem(weapon,part))!=null) { message(p,"请先剥离旧宝石"); return; }
+        if (!hole && socket(weapon,part).getBoolean("gem")) { message(p,"此处有旧版宝石，请先剥离"); return; }
         var pool = free(external);
         if (i<0 || i>=pool.size()) return;
         var entry = pool.get(i);
-        if (!entry.parts().contains(parts.get(part)) ||
+        if ((!hole && !entry.parts().contains(parts.get(part))) ||
                 (entry.affixId().equals("temper") && toolParts(weapon).isEmpty())) {
             message(p,"铭文与部位不匹配"); return;
         }
@@ -214,7 +231,7 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
             pool.remove(i);
             write(external,pool);
         }
-        weapon.getOrCreateTagElement(SLOTS).put(key,stored);
+        weapon.getOrCreateTagElement(storage).put(key,stored);
         if (gem && !stored.getCompound("stone").getCompound("tag").getBoolean("RunicTrained")) {
             stored.getCompound("stone").getCompound("tag").putBoolean("RunicTrained",true);
             xp(p,20);

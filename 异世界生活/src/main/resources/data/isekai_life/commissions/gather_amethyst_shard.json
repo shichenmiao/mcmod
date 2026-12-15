@@ -1,0 +1,8 @@
+{
+  "rank": "E",
+  "guildLevel": 2,
+  "target": "minecraft:amethyst_shard",
+  "min": 2,
+  "max": 4,
+  "reward": 360
+}

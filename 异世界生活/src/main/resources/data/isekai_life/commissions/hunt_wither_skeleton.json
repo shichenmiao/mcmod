@@ -1,0 +1,8 @@
+{
+  "rank": "C",
+  "guildLevel": 3,
+  "target": "minecraft:wither_skeleton",
+  "min": 2,
+  "max": 4,
+  "reward": 980
+}

@@ -37,7 +37,7 @@ public final class NetworkHandler {
      * RequestBeastActionPacket + Boss 过场拉镜 BossCutsceneTransitionPacket；
      * 同一版本里 SyncSkillTreePacket 也追加了 {@code unlockedBossMarks} 字段）。</p>
      */
-    private static final String PROTOCOL = "24";
+    private static final String PROTOCOL = "27";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))
@@ -52,6 +52,12 @@ public final class NetworkHandler {
     /** 在 {@code FMLCommonSetupEvent#enqueueWork} 里调用。 */
     public static void register() {
         int id = 0;
+        register(RequestProfilePacket.class,id++,NetworkDirection.PLAY_TO_SERVER,
+                RequestProfilePacket::encode,RequestProfilePacket::decode,RequestProfilePacket::handle);
+        register(SyncProfilePacket.class,id++,NetworkDirection.PLAY_TO_CLIENT,
+                SyncProfilePacket::encode,SyncProfilePacket::decode,SyncProfilePacket::handle);
+        register(RunicResearchPacket.class,id++,NetworkDirection.PLAY_TO_SERVER,
+                RunicResearchPacket::encode,RunicResearchPacket::decode,RunicResearchPacket::handle);
         register(RunicActionPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
                 RunicActionPacket::encode, RunicActionPacket::decode, RunicActionPacket::handle);
         register(SyncBerserkerPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,

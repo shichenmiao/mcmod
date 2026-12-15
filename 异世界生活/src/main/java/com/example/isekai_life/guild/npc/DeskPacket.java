@@ -166,9 +166,12 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
             ctx.get().setPacketHandled(true);
             var p=ctx.get().getSender();
             if(p!=null&&(entity==-1&&page==1&&nearBoard(p)||page==5&&p.level().getEntity(entity) instanceof GuildReceptionistEntity desk&&permitted(p,desk)!=null)){
-                if(action.startsWith("publish ")){
+                if(action.startsWith("publish ") || action.startsWith("publish_custom ")){
                     try{
-                        DispatchService.publish(p,GuildHallSavedData.get(p).find(p.getUUID()),action);
+                        var hall=GuildHallSavedData.get(p).find(p.getUUID());
+                        if (hall==null) return;
+                        if (action.startsWith("publish_custom ")) DispatchService.publishCustom(p,hall,action);
+                        else DispatchService.publish(p,hall,action);
                         if(entity==-1)board(p,0);
                         else open(p,(GuildReceptionistEntity)p.level().getEntity(entity),4);
                         return;

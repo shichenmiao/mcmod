@@ -365,8 +365,8 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
         } else if (current.isReal() && current != this.selected) {
             hint = Component.translatable("isekai.message.profession_slot_taken", current.displayName());
             color = 0xFFA05A5A;
-        } else if (!ClientProfessionData.has(this.selected)) {
-            hint = Component.translatable("isekai.screen.profession.hint");
+        } else {
+            hint = Component.translatable(this.selected == null ? "isekai.screen.profession.hint" : "isekai.screen.profession.hint." + this.selected.id());
             color = 0xFF9C9C9C;
         }
 
