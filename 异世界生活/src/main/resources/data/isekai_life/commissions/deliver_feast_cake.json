@@ -1,0 +1,8 @@
+{
+  "rank": "E",
+  "target": "minecraft:cake",
+  "min": 2,
+  "max": 4,
+  "reward": 180,
+  "guildLevel": 1
+}

@@ -73,9 +73,17 @@ public class GuildMerchant {
                 if(ProfessionData.has(p,Profession.FORGESMITH)) ProfessionData.addXp(p,ForgesmithRules.xpForRepair()*lv);
             }
             case "alchemist" -> {
-                if(hand.is(Items.ROTTEN_FLESH)||hand.is(Items.SPIDER_EYE)||hand.is(Items.BONE)) {
+                String goods=args.length>=3&&isAlchemistGood(args[2])?args[2]:null;
+                if(goods!=null) {
+                    IsekaiCurrency.change(p,-alchemistGoodPrice(goods));
+                    reward=new ItemStack(alchemistGoodItem(goods));
+                    if(ProfessionData.has(p,Profession.ALCHEMIST)) ProfessionData.addXp(p,AlchemistRules.xpForBrew(1,1));
+                } else if(hand.is(Items.ROTTEN_FLESH)||hand.is(Items.SPIDER_EYE)||hand.is(Items.BONE)) {
                     IsekaiCurrency.change(p,25L*lv*hand.getCount());
                     hand.setCount(0);
+                } else if(hand.isEmpty()||p.getOffhandItem().isEmpty()||p.isShiftKeyDown()) {
+                    say(p,"炼金货架：油膏罐 40 铜 / 炼金弹壳 50 铜 / 凝萃稳定剂 240 铜 / 星纹戒指底座 180 铜 / 魔纹医疗绷带包 90 铜（shop alchemist <oil_jar|flask|stabilizer|ring_base|bandage>）");
+                    return;
                 } else {
                     IsekaiCurrency.change(p,-60);
                     reward=net.minecraft.world.item.alchemy.PotionUtils.setPotion(new ItemStack(Items.POTION),net.minecraft.world.item.alchemy.Potions.STRONG_HEALING);
@@ -134,8 +142,35 @@ public class GuildMerchant {
     }
     private static CompoundTag deliveryTarget(ServerPlayer p,String[] args) {
         if(args.length<3) return null;
+        if(isAlchemistGood(args[2])) return null;
         var j=com.example.isekai_life.guild.dispatch.DispatchService.jobs(p).getCompound(args[2]);
         require(j.getString("state").equals("READY")&&j.getCompound("gear").size()<8,"无法空投");
         return j;
+    }
+    private static boolean isAlchemistGood(String key) {
+        return key != null && switch (key) {
+            case "oil_jar","flask","stabilizer","ring_base","bandage" -> true;
+            default -> false;
+        };
+    }
+    private static Item alchemistGoodItem(String key) {
+        return switch (key) {
+            case "oil_jar" -> ModItems.OIL_JAR.get();
+            case "flask" -> ModItems.ALCHEMY_FLASK.get();
+            case "stabilizer" -> ModItems.CONCENTRATED_STABILIZER.get();
+            case "ring_base" -> ModItems.RING_BASE.get();
+            case "bandage" -> ModItems.MEDICAL_BANDAGE_PACK.get();
+            default -> throw new IllegalArgumentException("炼金商品无效");
+        };
+    }
+    private static int alchemistGoodPrice(String key) {
+        return switch (key) {
+            case "oil_jar" -> 40;
+            case "flask" -> 50;
+            case "stabilizer" -> 240;
+            case "ring_base" -> 180;
+            case "bandage" -> 90;
+            default -> throw new IllegalArgumentException("炼金商品无效");
+        };
     }
 }

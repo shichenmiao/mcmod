@@ -233,6 +233,16 @@ public final class ModEffects {
     public static final RegistryObject<MobEffect> ARCANE_FLOW = EFFECTS.register("arcane_flow",
             () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0x40E0D0));
 
+    /**
+     * 盛宴（挂在自己身上）：厨师宴席带来的持续增益标记。
+     *
+     * <p>用 {@link MobEffectCategory#BENEFICIAL}：自己的增益不该被清负面擦掉。
+     * 数值逻辑（回血、饱食消耗、减益缩短、耐力恢复）全部在 {@code cooking.FeastEffectHandler}，
+     * 这里只做状态显示与时长载体。</p>
+     */
+    public static final RegistryObject<MobEffect> FEAST = EFFECTS.register("feast",
+            () -> new MarkerEffect(MobEffectCategory.BENEFICIAL, 0xE6A23C));
+
     private ModEffects() {
     }
 

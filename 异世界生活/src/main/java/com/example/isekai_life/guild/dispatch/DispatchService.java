@@ -15,6 +15,10 @@ import static com.example.isekai_life.guild.Guild.*;
 
 import com.example.isekai_life.guild.facility.Facilities;
 import com.example.isekai_life.guild.currency.IsekaiCurrency;
+import com.example.isekai_life.profession.ChefTalent;
+import com.example.isekai_life.profession.Profession;
+import com.example.isekai_life.profession.ProfessionData;
+import com.example.isekai_life.profession.ProfessionTalentData;
 import net.minecraftforge.event.TickEvent;
 import static com.example.isekai_life.guild.slot.HallSlotManager.level;
 
@@ -37,8 +41,12 @@ public class DispatchService {
         }).sorted().toList();
     }
     public static int estimate(int rate,int size,ItemStack gear){
-        int bonus=gear.getItem() instanceof PotionItem||gear.getItem() instanceof ArmorItem||gear.getItem() instanceof TieredItem?7:gear.isEdible()?3:0;
+        int bonus=gearBonus(gear);
         return Math.min(95,40+(rate-100)/5+size*8+bonus);
+    }
+    private static int gearBonus(ItemStack gear) {
+        if(gear.is(ModItems.FIELD_FEAST_CRATE.get())) return 10;
+        return gear.getItem() instanceof PotionItem||gear.getItem() instanceof ArmorItem||gear.getItem() instanceof TieredItem?7:gear.isEdible()?3:0;
     }
     public static void publish(ServerPlayer p,CompoundTag h,String request){
         String[] args=request.split(" ");
@@ -151,8 +159,11 @@ public class DispatchService {
         var jobs=jobs(p);
         boolean war=level(h,"war_room")>0;
         if(a[0].equals("post")) {
-            int rate=Integer.parseInt(a[2]);
-            require(jobs.size()<(war?3:2),"倍率 100~250 或发布数已满");
+            require(a.length>=3,"用法：post <目标> <倍率 100~250>");
+            int rate;
+            try { rate=Integer.parseInt(a[2]); }
+            catch(NumberFormatException ex) { throw new IllegalArgumentException("倍率必须是整数 100~250"); }
+            require(rate>=100&&rate<=250&&jobs.size()<(war?3:2),"倍率 100~250 或发布数已满");
             require(rewards.containsKey(a[1])&&(!a[1].contains(":")||person(p).getCompound("defeated").getBoolean(a[1])),"未击败目标或目标无效");
             int price=rate*(a[1].contains(":")?10:2);
             IsekaiCurrency.change(p,-price);
@@ -228,10 +239,12 @@ public class DispatchService {
             int total=0;
             for(int member=0;member<3;member++)total+=Arrays.stream(j.getIntArray("stats"+member)).sum();
             int bonus=0;
+            boolean hasFeastCrate=false,hasBandagePack=false;
             for(String k:gear.getAllKeys()){
                 var stack=ItemStack.of(gear.getCompound(k));
-                bonus+=stack.getItem() instanceof PotionItem||stack.getItem() instanceof ArmorItem||stack.getItem() instanceof TieredItem?7:
-                    stack.isEdible()?3:0;
+                bonus+=gearBonus(stack);
+                if(stack.is(ModItems.FIELD_FEAST_CRATE.get()))hasFeastCrate=true;
+                if(stack.is(ModItems.MEDICAL_BANDAGE_PACK.get()))hasBandagePack=true;
             }
             int chance=j.contains("chance")?j.getInt("chance"):Math.min(95,20+total/5+bonus);
             String outcome=j.getString("result");
@@ -241,11 +254,22 @@ public class DispatchService {
             }
             boolean success=outcome.equals("大成功"),lost=outcome.equals("全军覆没");
             int fee=success?j.getInt("price"):j.getInt("price")/(lost?5:10);
+            if(!success) {
+                if(hasFeastCrate)fee/=2;
+                if(hasBandagePack)fee=fee*9/10;
+            }
             try { IsekaiCurrency.change(p,j.getInt("price")-fee); }
             catch(ArithmeticException ex){say(p,"请先取出部分余额再结算");continue;}
             jobs.remove(id);
             if(!lost||j.getBoolean("insured"))for(String k:gear.getAllKeys())
                 mail(p,ItemStack.of(gear.getCompound(k)));
+            else if(hasFeastCrate&&ProfessionData.has(p,Profession.CHEF)
+                    &&ProfessionTalentData.has(p,ChefTalent.FIELD_CATERING)&&r.nextFloat()<0.5f) {
+                for(String k:gear.getAllKeys()){
+                    var stack=ItemStack.of(gear.getCompound(k));
+                    if(stack.is(ModItems.FIELD_FEAST_CRATE.get()))mail(p,stack);
+                }
+            }
             String target=j.getString("target");
             if(success) {
                 Item item=rewards.get(target);

@@ -152,18 +152,18 @@ public final class AlchemistTalentChecks {
         check("Lv2 学根节点：可学",
                 AlchemistTalentRules.canLearn(AlchemistTalent.ROOT, 2, empty).learnable(), "");
         check("没学前置就想学子节点：锁住",
-                AlchemistTalentRules.canLearn(AlchemistTalent.SLOW_SIMMER, 9, empty).state()
+                AlchemistTalentRules.canLearn(AlchemistTalent.SWIFT_BREW, 9, empty).state()
                         == AlchemistTalentRules.State.LOCKED,
-                AlchemistTalentRules.canLearn(AlchemistTalent.SLOW_SIMMER, 9, empty).state().name());
+                AlchemistTalentRules.canLearn(AlchemistTalent.SWIFT_BREW, 9, empty).state().name());
 
         Set<String> rootOnly = new LinkedHashSet<>();
         rootOnly.add(AlchemistTalent.ROOT.id());
         check("学了根节点后子节点可学（点数够）",
-                AlchemistTalentRules.canLearn(AlchemistTalent.SLOW_SIMMER, 3, rootOnly).learnable(), "");
+                AlchemistTalentRules.canLearn(AlchemistTalent.SWIFT_BREW, 3, rootOnly).learnable(), "");
         check("点数不够时子节点不可学",
-                AlchemistTalentRules.canLearn(AlchemistTalent.SLOW_SIMMER, 2, rootOnly).state()
+                AlchemistTalentRules.canLearn(AlchemistTalent.SWIFT_BREW, 2, rootOnly).state()
                         == AlchemistTalentRules.State.NO_POINTS,
-                AlchemistTalentRules.canLearn(AlchemistTalent.SLOW_SIMMER, 2, rootOnly).state().name());
+                AlchemistTalentRules.canLearn(AlchemistTalent.SWIFT_BREW, 2, rootOnly).state().name());
         check("已学过 → 已学",
                 AlchemistTalentRules.canLearn(AlchemistTalent.ROOT, 9, rootOnly).state()
                         == AlchemistTalentRules.State.LEARNED, "");
@@ -177,20 +177,20 @@ public final class AlchemistTalentChecks {
     private static void checkForgetCascade() {
         Set<String> learned = new LinkedHashSet<>();
         learned.add(AlchemistTalent.ROOT.id());
-        learned.add(AlchemistTalent.SLOW_SIMMER.id());
-        learned.add(AlchemistTalent.MASTERY.id());
-        learned.add(AlchemistTalent.PRECISION.id());
+        learned.add(AlchemistTalent.SWIFT_BREW.id());
+        learned.add(AlchemistTalent.PHARMA_ASCENSION.id());
+        learned.add(AlchemistTalent.BLADE_COATING.id());
 
         List<AlchemistTalent> plan = AlchemistTalentRules.forgetPlan(AlchemistTalent.ROOT, learned);
         check("遗忘根节点连带 4 个节点（自己 + 两条支线）", plan.size() == 4, String.valueOf(plan.size()));
         check("退款 = 1+1+2+1 = 5", AlchemistTalentRules.refund(plan) == 5,
                 String.valueOf(AlchemistTalentRules.refund(plan)));
 
-        List<AlchemistTalent> leafPlan = AlchemistTalentRules.forgetPlan(AlchemistTalent.PRECISION, learned);
+        List<AlchemistTalent> leafPlan = AlchemistTalentRules.forgetPlan(AlchemistTalent.BLADE_COATING, learned);
         check("遗忘叶子只退自己（+1）", leafPlan.size() == 1 && AlchemistTalentRules.refund(leafPlan) == 1,
                 leafPlan.size() + " / " + AlchemistTalentRules.refund(leafPlan));
 
-        List<AlchemistTalent> none = AlchemistTalentRules.forgetPlan(AlchemistTalent.DOUBLE_BATCH, learned);
+        List<AlchemistTalent> none = AlchemistTalentRules.forgetPlan(AlchemistTalent.VENOM_TEMPER, learned);
         check("没学过的节点遗忘计划为空", none.isEmpty(), String.valueOf(none.size()));
 
         // 级联之后的集合必须满足「后继 ⇒ 前置」
@@ -208,37 +208,69 @@ public final class AlchemistTalentChecks {
     private static void checkBonuses() {
         Set<String> empty = new LinkedHashSet<>();
         check("没学天赋时没有容量加成", AlchemistTalentRules.capacityBonus(empty) == 0, "");
-        check("没学天赋时时长倍率是 1.0", AlchemistTalentRules.durationMultiplier(empty) == 1.0D, "");
-        check("没学天赋时经验倍率是 1.0", AlchemistTalentRules.xpMultiplier(empty) == 1.0D, "");
+        check("向后兼容：没学天赋时时长倍率是 1.0", AlchemistTalentRules.durationMultiplier(empty) == 1.0D, "");
+        check("向后兼容：没学天赋时经验倍率是 1.0", AlchemistTalentRules.xpMultiplier(empty) == 1.0D, "");
         check("没学天赋时没有产量加成", AlchemistTalentRules.yieldBonus(empty) == 0, "");
+        check("没学天赋时没有药效上限加成", AlchemistTalentRules.effectLimitBonus(empty) == 0, "");
+        check("没学天赋时饮速加成为 0", AlchemistTalentRules.drinkSpeedBonus(empty) == 0.0D, "");
+        check("没学天赋时刃油倍率是 1.0", AlchemistTalentRules.oilChargesMultiplier(empty) == 1.0D, "");
+        check("没学天赋时刃油层数是 1", AlchemistTalentRules.maxOilLayers(empty) == 1, "");
+        check("没学天赋时不解锁稳定剂与刃油",
+                !AlchemistTalentRules.unlocksStabilizerAndOil(empty), "");
 
         Set<String> rootOnly = new LinkedHashSet<>();
         rootOnly.add(AlchemistTalent.ROOT.id());
         check("本草初识：容量 +2", AlchemistTalentRules.capacityBonus(rootOnly) == 2,
                 String.valueOf(AlchemistTalentRules.capacityBonus(rootOnly)));
+        check("本草初识：解锁稳定剂与刃油配方",
+                AlchemistTalentRules.unlocksStabilizerAndOil(rootOnly), "");
+        check("本草初识：尚未解锁秘药水晶瓶",
+                !AlchemistTalentRules.unlocksElixirVial(rootOnly), "");
 
         Set<String> upper = new LinkedHashSet<>();
         upper.add(AlchemistTalent.ROOT.id());
-        upper.add(AlchemistTalent.SLOW_SIMMER.id());
-        upper.add(AlchemistTalent.MASTERY.id());
-        check("文火慢熬 + 炉火纯青：时长 ×1.4",
-                Math.abs(AlchemistTalentRules.durationMultiplier(upper) - 1.4D) < 1e-9,
+        upper.add(AlchemistTalent.SWIFT_BREW.id());
+        upper.add(AlchemistTalent.PHARMA_ASCENSION.id());
+        check("疾饮调配：饮速 +25%",
+                Math.abs(AlchemistTalentRules.drinkSpeedBonus(upper) - 0.25D) < 1e-9,
+                String.valueOf(AlchemistTalentRules.drinkSpeedBonus(upper)));
+        check("疾饮调配：解锁秘药水晶瓶",
+                AlchemistTalentRules.unlocksElixirVial(upper), "");
+        check("药理升华：正面效果等级 +1",
+                AlchemistTalentRules.positiveAmplifierBonus(upper) == 1,
+                String.valueOf(AlchemistTalentRules.positiveAmplifierBonus(upper)));
+        check("药理升华：稀释惩罚减半",
+                AlchemistTalentRules.dilutionHalved(upper), "");
+        check("向后兼容：新树无时长节点，时长倍率仍为 1.0",
+                Math.abs(AlchemistTalentRules.durationMultiplier(upper) - 1.0D) < 1e-9,
                 String.valueOf(AlchemistTalentRules.durationMultiplier(upper)));
-        check("炉火纯青：经验 ×1.25",
-                Math.abs(AlchemistTalentRules.xpMultiplier(upper) - 1.25D) < 1e-9,
+        check("向后兼容：新树无经验节点，经验倍率仍为 1.0",
+                Math.abs(AlchemistTalentRules.xpMultiplier(upper) - 1.0D) < 1e-9,
                 String.valueOf(AlchemistTalentRules.xpMultiplier(upper)));
 
         Set<String> lower = new LinkedHashSet<>();
-        lower.add(AlchemistTalent.PRECISION.id());
-        lower.add(AlchemistTalent.DOUBLE_BATCH.id());
-        check("精准配比：药效上限 +1", AlchemistTalentRules.effectLimitBonus(lower) == 1,
-                String.valueOf(AlchemistTalentRules.effectLimitBonus(lower)));
-        check("一锅双成：产量 +1", AlchemistTalentRules.yieldBonus(lower) == 1,
-                String.valueOf(AlchemistTalentRules.yieldBonus(lower)));
+        lower.add(AlchemistTalent.ROOT.id());
+        lower.add(AlchemistTalent.BLADE_COATING.id());
+        check("锋镝浸油：刃油次数 ×1.4",
+                Math.abs(AlchemistTalentRules.oilChargesMultiplier(lower) - 1.4D) < 1e-9,
+                String.valueOf(AlchemistTalentRules.oilChargesMultiplier(lower)));
+        check("锋镝浸油：允许注入负面/转化效果",
+                AlchemistTalentRules.allowNegativeOil(lower), "");
+        check("锋镝浸油：刃油层数仍为 1",
+                AlchemistTalentRules.maxOilLayers(lower) == 1,
+                String.valueOf(AlchemistTalentRules.maxOilLayers(lower)));
+        check("锋镝浸油：尚未免疫稀释",
+                !AlchemistTalentRules.oilImmuneDilution(lower), "");
 
-        // 两个 20% 节点是「相加」不是「相乘」：1.2×1.2=1.44 会让 tooltip 与实际不符
-        check("时长加成按加法汇总（不是叠乘）",
-                Math.abs(AlchemistTalentRules.durationMultiplier(upper) - 1.44D) > 1e-6, "");
+        Set<String> venom = new LinkedHashSet<>(lower);
+        venom.add(AlchemistTalent.VENOM_TEMPER.id());
+        check("百炼毒淬：熬制刃油免疫稀释",
+                AlchemistTalentRules.oilImmuneDilution(venom), "");
+        check("百炼毒淬：可同时涂 2 层不同刃油",
+                AlchemistTalentRules.maxOilLayers(venom) == 2,
+                String.valueOf(AlchemistTalentRules.maxOilLayers(venom)));
+        check("百炼毒淬：完美格挡/重击双倍油效",
+                AlchemistTalentRules.doubleOilOnParryOrCrit(venom), "");
     }
 
     // ------------------------------------------------------------------

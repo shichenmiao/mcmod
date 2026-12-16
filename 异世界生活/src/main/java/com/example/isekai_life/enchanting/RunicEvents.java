@@ -29,6 +29,10 @@ public final class RunicEvents {
         e.setCancellationResult(InteractionResult.sidedSuccess(e.getLevel().isClientSide));
         if (e.getHand()!=InteractionHand.MAIN_HAND || !(e.getEntity() instanceof ServerPlayer p) || p.isSpectator()) return;
         if (!table) {
+            if (((ItemInscriptionTome)e.getEntity().getMainHandItem().getItem()).legacy) {
+                p.displayClientMessage(Component.literal("旧版手札请先在空中右键无损转换"), true);
+                return;
+            }
             NetworkHooks.openScreen(p,new SimpleMenuProvider((id,inv,user) ->
                     new RunicResearchMenu(id,inv,e.getPos()),Component.literal("铭文研究台")),e.getPos());
             if (p.containerMenu instanceof RunicResearchMenu m && RunicResearchMenu.modern(p.getMainHandItem()))

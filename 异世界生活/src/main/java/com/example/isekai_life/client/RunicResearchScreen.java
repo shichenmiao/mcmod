@@ -100,7 +100,7 @@ public final class RunicResearchScreen extends AbstractContainerScreen<RunicRese
             line(g,i==0?"经验 · 1 级":base==80?"同名词条":"附魔书",x+6,99,65,GOLD);
         }
         g.fill(146,117,293,136,0xff60503a);
-        line(g,cap>=12?"容量已满":cap<8?"扩容至 8 · 金锭 ×2":"扩容至 12 · 钻石 ×1",153,122,137,GOLD);
+        line(g,menu.book().isEmpty()?"放入手札后可扩容":cap>=12?"容量已满":cap<8?"扩容至 8 · 金锭 ×2":"扩容至 12 · 钻石 ×1",153,122,137,GOLD);
         line(g,"滚轮浏览",9,160,56,GOLD);
         line(g,"重复词条",9,180,56,TEAL);
         line(g,"等级须不",9,193,56,TEAL);

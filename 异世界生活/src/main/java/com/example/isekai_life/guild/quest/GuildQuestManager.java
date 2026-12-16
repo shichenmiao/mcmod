@@ -23,6 +23,10 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 import com.example.isekai_life.guild.currency.IsekaiCurrency;
+import com.example.isekai_life.profession.MinerTalent;
+import com.example.isekai_life.profession.Profession;
+import com.example.isekai_life.profession.ProfessionData;
+import com.example.isekai_life.profession.ProfessionTalentData;
 import static com.example.isekai_life.guild.quest.CommissionTemplateManager.board;
 
 @Mod.EventBusSubscriber(modid="isekai_life")
@@ -143,7 +147,22 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
     }
     private static void complete(ServerPlayer p,CompoundTag orders,String id,CompoundTag card){
         var d=person(p);
-        IsekaiCurrency.reward(p,card.getInt("reward"));
+        String commissionId=card.getString("id");
+        int reward=card.getInt("reward");
+        if("deliver_miner_gem_blank".equals(commissionId)
+                &&ProfessionData.has(p,Profession.MINER)
+                &&ProfessionTalentData.has(p,MinerTalent.T4_VEIN_MERCHANT)) {
+            reward*=2;
+        }
+        IsekaiCurrency.reward(p,reward);
+        if(commissionId.startsWith("deliver_feast_")&&ProfessionData.has(p,Profession.CHEF)) {
+            ProfessionData.addXp(p,20);
+            say(p,"厨师委托额外经验 +20");
+        }
+        if("deliver_weaver_bandage".equals(commissionId)&&ProfessionData.has(p,Profession.WEAVER)) {
+            ProfessionData.addXp(p,20);
+            say(p,"编织工委托额外经验 +20");
+        }
         if (card.getInt("chisels") > 0) {
             p.getInventory().placeItemBackInInventory(new net.minecraft.world.item.ItemStack(
                 com.example.isekai_life.registry.ModItems.AETHER_CHISEL.get(), card.getInt("chisels")));

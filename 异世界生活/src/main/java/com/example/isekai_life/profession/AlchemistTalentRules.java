@@ -9,17 +9,18 @@ import java.util.Set;
 /**
  * 炼药师天赋的<b>纯规则</b>：点数、可否学习、遗忘级联、加成汇总。
  *
+ * <h2>向后兼容</h2>
+ * {@code BrewingService} 与 {@code IsekaiCommands} 仍在调用旧方法
+ * {@link #capacityBonus}, {@link #effectLimitBonus}, {@link #yieldBonus},
+ * {@link #durationMultiplier}, {@link #xpMultiplier}，因此这些签名全部保留；
+ * 新树没有对应加成的项返回 0 / 1.0，行为与「没学该天赋」一致。
+ *
  * <h2>为什么点数是推导值</h2>
  * 「这级有多少点」只由等级与已学节点决定：<b>累计点数 = 等级 - 1</b>，可用 = 累计 - 已花费。
  * 不存「剩余点数」这个字段——一旦存下来，调等级曲线或者发补偿点时就会出现
  * 「点数显示 2、实际花掉 3」这种自相矛盾的状态。存「学了哪些」就够了，其余现算。
  *
- * <h2>为什么遗忘要级联</h2>
- * 与主职业技能树同一条纪律：前置没学，后继就不能存在。所以遗忘一个节点时，
- * 它下面所有已学的后继一起退掉，退款按各自的 cost 累加。这样任何时刻的已学集合
- * 都满足「后继 ⇒ 前置」的闭包，验算只需要看这一个条件。
- *
- * 本类不碰 Minecraft（没有 Component / Player），所以能挂在 {@code gradlew selfCheck} 上跑。
+ * <p>本类不碰 Minecraft（没有 Component / Player），所以能挂在 {@code gradlew selfCheck} 上跑。</p>
  */
 public final class AlchemistTalentRules {
 
@@ -145,7 +146,7 @@ public final class AlchemistTalentRules {
     }
 
     // ------------------------------------------------------------------
-    // 加成汇总
+    // 加成汇总（旧签名保留）
     // ------------------------------------------------------------------
 
     public static int capacityBonus(Collection<String> learned) {
@@ -160,14 +161,76 @@ public final class AlchemistTalentRules {
         return sum(learned, AlchemistTalent::yieldBonus);
     }
 
-    /** 时长倍率：1.0 + Σ百分比/100（两个 20% 节点 = 1.4，而不是 1.2×1.2）。 */
+    /** 时长倍率：1.0 + Σ百分比/100（新树无时长节点，恒为 1.0）。 */
     public static double durationMultiplier(Collection<String> learned) {
         return 1.0D + sum(learned, AlchemistTalent::durationPct) / 100.0D;
     }
 
-    /** 炼制经验倍率：1.0 + Σ百分比/100。 */
+    /** 炼制经验倍率：1.0 + Σ百分比/100（新树无经验节点，恒为 1.0）。 */
     public static double xpMultiplier(Collection<String> learned) {
         return 1.0D + sum(learned, AlchemistTalent::xpPct) / 100.0D;
+    }
+
+    // ------------------------------------------------------------------
+    // 新分支加成
+    // ------------------------------------------------------------------
+
+    /** 饮药速度加成（0.25 = +25%）。 */
+    public static double drinkSpeedBonus(Collection<String> learned) {
+        return sum(learned, AlchemistTalent::drinkSpeedPct) / 100.0D;
+    }
+
+    /** 自身喝药正面效果等级加成（药理升华 +1）。 */
+    public static int positiveAmplifierBonus(Collection<String> learned) {
+        return sum(learned, AlchemistTalent::positiveAmplifierBonus);
+    }
+
+    /** 稀释惩罚是否减半（药理升华）。 */
+    public static boolean dilutionHalved(Collection<String> learned) {
+        return has(learned, AlchemistTalent.PHARMA_ASCENSION);
+    }
+
+    /** 刃油次数倍率：1.0 + Σ百分比/100（锋镝浸油 1.4）。 */
+    public static double oilChargesMultiplier(Collection<String> learned) {
+        return 1.0D + sum(learned, AlchemistTalent::oilChargesPct) / 100.0D;
+    }
+
+    /** 是否允许刃油注入负面/转化效果（锋镝浸油）。 */
+    public static boolean allowNegativeOil(Collection<String> learned) {
+        return has(learned, AlchemistTalent.BLADE_COATING);
+    }
+
+    /** 熬制刃油是否免疫稀释（百炼毒淬）。 */
+    public static boolean oilImmuneDilution(Collection<String> learned) {
+        return has(learned, AlchemistTalent.VENOM_TEMPER);
+    }
+
+    /** 武器最多可同时涂几层不同刃油（1 或 2）。 */
+    public static int maxOilLayers(Collection<String> learned) {
+        return 1 + sum(learned, AlchemistTalent::maxOilLayersBonus);
+    }
+
+    /** 完美格挡/重击是否触发双倍油效（百炼毒淬）。 */
+    public static boolean doubleOilOnParryOrCrit(Collection<String> learned) {
+        return has(learned, AlchemistTalent.VENOM_TEMPER);
+    }
+
+    /** 是否解锁稳定剂与刃油配方（本草初识）。 */
+    public static boolean unlocksStabilizerAndOil(Collection<String> learned) {
+        return has(learned, AlchemistTalent.ROOT);
+    }
+
+    /** 是否解锁秘药水晶瓶（疾饮调配）。 */
+    public static boolean unlocksElixirVial(Collection<String> learned) {
+        return has(learned, AlchemistTalent.SWIFT_BREW);
+    }
+
+    // ------------------------------------------------------------------
+    // 内部工具
+    // ------------------------------------------------------------------
+
+    private static boolean has(Collection<String> learned, AlchemistTalent target) {
+        return target != null && normalize(learned).contains(target.id());
     }
 
     private static int sum(Collection<String> learned, java.util.function.ToIntFunction<AlchemistTalent> getter) {

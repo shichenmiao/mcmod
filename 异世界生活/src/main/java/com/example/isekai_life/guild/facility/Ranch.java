@@ -30,6 +30,7 @@ public class Ranch {
         var output=child(h,"produce");
         if(h.getLong("culture")>0&&l.getGameTime()>=h.getLong("culture")){
             output.putInt("catalyst",output.getInt("catalyst")+1);
+            output.putInt("monster_gland",output.getInt("monster_gland")+1+l.random.nextInt(2));
             h.remove("culture");
         }
         for(var drop:l.getEntitiesOfClass(ItemEntity.class,area))if(drop.getItem().is(Items.EGG)){
@@ -59,8 +60,9 @@ public class Ranch {
             output.putInt("milk",output.getInt("milk")-1);
             give(p,new ItemStack(Items.MILK_BUCKET));
         }
-        for(var k:java.util.List.of("egg","wool","catalyst")){
-            var item=k.equals("egg")?Items.EGG:k.equals("wool")?Items.WHITE_WOOL:ModItems.RARE_CATALYST.get();
+        for(var k:java.util.List.of("egg","wool","catalyst","monster_gland")){
+            var item=k.equals("egg")?Items.EGG:k.equals("wool")?Items.WHITE_WOOL:
+                k.equals("catalyst")?ModItems.RARE_CATALYST.get():ModItems.MONSTER_GLAND.get();
             int n=Math.min(output.getInt(k),item.getMaxStackSize());
             if(n>0){output.putInt(k,output.getInt(k)-n);Facilities.store(p,h,new ItemStack(item,n));}
         }

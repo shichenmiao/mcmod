@@ -200,7 +200,8 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
         String key = Integer.toString(part);
         if (a.action()==RunicActionPacket.Action.REMOVE || a.action()==RunicActionPacket.Action.GEM_REMOVE) {
             var old = hole ? gem(weapon,part) : socket(weapon,part);
-            if (!talent(p,RunesmithTalent.REMOVE) || !old.getBoolean("gem") || read(old)==null) return;
+            if (!old.getBoolean("gem") || read(old)==null) return;
+            if (!talent(p,RunesmithTalent.REMOVE)) { message(p,"需要「无损剥离钳」天赋才可取回宝石"); return; }
             var restored = ItemStack.of(old.getCompound("stone"));
             if (!restored.is(ModItems.RUNE_GEM.get())) {
                 restored = new ItemStack(ModItems.RUNE_GEM.get());
@@ -211,7 +212,7 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
             return;
         }
         if (gem!=hole || (external!=weapon && !tome && !gem)) return;
-        if (hole && read(gem(weapon,part))!=null) { message(p,"请先剥离旧宝石"); return; }
+        boolean replaceGem = hole && read(gem(weapon,part))!=null;
         if (!hole && socket(weapon,part).getBoolean("gem")) { message(p,"此处有旧版宝石，请先剥离"); return; }
         var pool = free(external);
         if (i<0 || i>=pool.size()) return;
@@ -232,6 +233,7 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
             write(external,pool);
         }
         weapon.getOrCreateTagElement(storage).put(key,stored);
+        if (replaceGem) message(p,"已覆盖旧宝石（无损剥离需对应天赋）");
         if (gem && !stored.getCompound("stone").getCompound("tag").getBoolean("RunicTrained")) {
             stored.getCompound("stone").getCompound("tag").putBoolean("RunicTrained",true);
             xp(p,20);

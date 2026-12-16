@@ -65,6 +65,33 @@ public final class ModCreativeTabs {
                         output.accept(com.example.isekai_life.brewing.ItemBrewedPotion.create(
                                 com.example.isekai_life.brewing.BrewedPotionType.LINGERING,
                                 java.util.List.of(new MobEffectInstance(MobEffects.NIGHT_VISION, 3600, 0)), null));
+                        // G-05：厨师 / 炼药 / 编织工 / 矿工 / 七宗罪饰品
+                        output.accept(ModItems.FIELD_FEAST_CRATE.get());
+                        output.accept(ModItems.OIL_JAR.get());
+                        output.accept(ModItems.ALCHEMY_FLASK.get());
+                        output.accept(ModItems.ELIXIR_VIAL.get());
+                        output.accept(ModItems.MONSTER_GLAND.get());
+                        output.accept(ModItems.CONCENTRATED_STABILIZER.get());
+                        output.accept(ModItems.RING_BASE.get());
+                        output.accept(ModItems.ALCHEMY_RING.get());
+                        output.accept(ModItems.POTION_POUCH.get());
+                        output.accept(ModItems.MAGE_THREAD.get());
+                        output.accept(ModItems.ASTRAL_SILK.get());
+                        output.accept(ModItems.SHADOW_WEAVE.get());
+                        output.accept(ModItems.MEDICAL_BANDAGE_PACK.get());
+                        output.accept(ModItems.SHADOW_CLOAK.get());
+                        output.accept(ModItems.ASTRAL_CLOAK.get());
+                        output.accept(ModItems.HEAVY_BATTLE_CLOAK.get());
+                        output.accept(ModItems.GALE_QUIVER.get());
+                        output.accept(ModItems.PROSPECTING_HAMMER.get());
+                        output.accept(ModItems.DIRECTIONAL_DYNAMITE.get());
+                        output.accept(ModItems.UNCUT_GEM_BLANK.get());
+                        output.accept(ModItems.GROUND_MINERAL_POWDER.get());
+                        output.accept(ModItems.QUENCHING_ORE_MARROW.get());
+                        output.accept(ModItems.LEYLINE_MINERAL_SALT.get());
+                        output.accept(ModItems.ENDLESS_HUNGER.get());
+                        output.accept(ModItems.FURNACE_OF_WRATH.get());
+                        output.accept(ModItems.GAMBLER_ABYSS.get());
                     })
                     .build());
 

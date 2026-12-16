@@ -137,6 +137,131 @@ public final class ModItems {
                     .stacksTo(16)
                     .rarity(Rarity.EPIC)));
 
+    // ==================================================================
+    // G-05：全物品注册（厨师 / 炼药 / 编织工 / 矿工 / 七宗罪饰品）
+    // ==================================================================
+
+    /** 厨师：野战盛宴箱。 */
+    public static final RegistryObject<Item> FIELD_FEAST_CRATE = ITEMS.register("field_feast_crate",
+            () -> new com.example.isekai_life.cooking.ItemFieldFeastCrate(new Item.Properties()
+                    .stacksTo(4)
+                    .rarity(Rarity.UNCOMMON)));
+
+    /** 炼药：油膏罐（刃油容器，支持 CustomPotionEffects NBT）。 */
+    public static final RegistryObject<Item> OIL_JAR = ITEMS.register("oil_jar",
+            () -> new com.example.isekai_life.brewing.ItemOilJar(new Item.Properties().stacksTo(1)));
+
+    /** 炼药：炼金弹壳（右键投出的投弹容器）。 */
+    public static final RegistryObject<Item> ALCHEMY_FLASK = ITEMS.register("alchemy_flask",
+            () -> new com.example.isekai_life.brewing.ItemAlchemyFlask(new Item.Properties().stacksTo(16)));
+
+    /** 炼药：秘药水晶瓶（继承 ItemBrewedPotion，饮用更快、堆叠 1）。 */
+    public static final RegistryObject<Item> ELIXIR_VIAL = ITEMS.register("elixir_vial",
+            () -> new com.example.isekai_life.brewing.ItemElixirVial(new Item.Properties().stacksTo(1)));
+
+    /** 炼药：魔物灵腺（稀有材料）。 */
+    public static final RegistryObject<Item> MONSTER_GLAND = ITEMS.register("monster_gland",
+            () -> new com.example.isekai_life.brewing.ItemMonsterGland(new Item.Properties()
+                    .rarity(Rarity.RARE)));
+
+    /** 炼药：凝萃稳定剂（稀有材料）。 */
+    public static final RegistryObject<Item> CONCENTRATED_STABILIZER = ITEMS.register("concentrated_stabilizer",
+            () -> new com.example.isekai_life.brewing.ItemConcentratedStabilizer(new Item.Properties()
+                    .rarity(Rarity.RARE)));
+
+    /** 炼药：星纹戒指底座。 */
+    public static final RegistryObject<Item> RING_BASE = ITEMS.register("ring_base",
+            () -> new com.example.isekai_life.brewing.ItemRingBase(new Item.Properties()));
+
+    /** 炼药：永效炼金戒指（stacksTo 1、Rare，NBT 存 isekai:ring_effect）。 */
+    public static final RegistryObject<Item> ALCHEMY_RING = ITEMS.register("alchemy_ring",
+            () -> new com.example.isekai_life.brewing.ItemAlchemyRing(new Item.Properties()
+                    .stacksTo(1)
+                    .rarity(Rarity.RARE)));
+
+    /** 炼药：药水袋（预留简单物品，供配方引用）。 */
+    public static final RegistryObject<Item> POTION_POUCH = ITEMS.register("potion_pouch",
+            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
+
+    /** 编织工：法师之线。 */
+    public static final RegistryObject<Item> MAGE_THREAD = ITEMS.register("mage_thread",
+            () -> new Item(new Item.Properties()));
+
+    /** 编织工：星界丝。 */
+    public static final RegistryObject<Item> ASTRAL_SILK = ITEMS.register("astral_silk",
+            () -> new Item(new Item.Properties()));
+
+    /** 编织工：影织布。 */
+    public static final RegistryObject<Item> SHADOW_WEAVE = ITEMS.register("shadow_weave",
+            () -> new Item(new Item.Properties()));
+
+    /** 编织工：医疗绷带包。 */
+    public static final RegistryObject<Item> MEDICAL_BANDAGE_PACK = ITEMS.register("medical_bandage_pack",
+            () -> new Item(new Item.Properties()));
+
+    /** 编织工：暗影披风（Curios 饰品，stacksTo 1 / durability 384 / Rare）。 */
+    public static final RegistryObject<Item> SHADOW_CLOAK = ITEMS.register("shadow_cloak",
+            () -> new com.example.isekai_life.weaver.ItemWeaverCurio(
+                    com.example.isekai_life.weaver.ItemWeaverCurio.Kind.SHADOW_CLOAK,
+                    new Item.Properties().stacksTo(1).durability(384).rarity(Rarity.RARE)));
+
+    /** 编织工：星界披风（Curios 饰品）。 */
+    public static final RegistryObject<Item> ASTRAL_CLOAK = ITEMS.register("astral_cloak",
+            () -> new com.example.isekai_life.weaver.ItemWeaverCurio(
+                    com.example.isekai_life.weaver.ItemWeaverCurio.Kind.ASTRAL_CLOAK,
+                    new Item.Properties().stacksTo(1).durability(384).rarity(Rarity.RARE)));
+
+    /** 编织工：重装战披风（Curios 饰品）。 */
+    public static final RegistryObject<Item> HEAVY_BATTLE_CLOAK = ITEMS.register("heavy_battle_cloak",
+            () -> new com.example.isekai_life.weaver.ItemWeaverCurio(
+                    com.example.isekai_life.weaver.ItemWeaverCurio.Kind.HEAVY_BATTLE_CLOAK,
+                    new Item.Properties().stacksTo(1).durability(384).rarity(Rarity.RARE)));
+
+    /** 编织工：疾风箭袋（Curios 饰品）。 */
+    public static final RegistryObject<Item> GALE_QUIVER = ITEMS.register("gale_quiver",
+            () -> new com.example.isekai_life.weaver.ItemWeaverCurio(
+                    com.example.isekai_life.weaver.ItemWeaverCurio.Kind.GALE_QUIVER,
+                    new Item.Properties().stacksTo(1).durability(384).rarity(Rarity.RARE)));
+
+    /** 矿工：勘探锤（stacksTo 1、durability 250）。 */
+    public static final RegistryObject<Item> PROSPECTING_HAMMER = ITEMS.register("prospecting_hammer",
+            () -> new com.example.isekai_life.miner.ItemProspectingHammer(new Item.Properties()
+                    .stacksTo(1)
+                    .durability(250)));
+
+    /** 矿工：定向雷管（stacksTo 16）。 */
+    public static final RegistryObject<Item> DIRECTIONAL_DYNAMITE = ITEMS.register("directional_dynamite",
+            () -> new com.example.isekai_life.miner.ItemDirectionalDynamite(new Item.Properties()
+                    .stacksTo(16)));
+
+    /** 矿工：未雕琢的原石胚（NBT isekai:gem_quality / isekai:gem_affinity）。 */
+    public static final RegistryObject<Item> UNCUT_GEM_BLANK = ITEMS.register("uncut_gem_blank",
+            () -> new com.example.isekai_life.miner.ItemUncutGemBlank(new Item.Properties()));
+
+    /** 矿工：研磨矿粉。 */
+    public static final RegistryObject<Item> GROUND_MINERAL_POWDER = ITEMS.register("ground_mineral_powder",
+            () -> new Item(new Item.Properties()));
+
+    /** 矿工：淬火矿髓。 */
+    public static final RegistryObject<Item> QUENCHING_ORE_MARROW = ITEMS.register("quenching_ore_marrow",
+            () -> new Item(new Item.Properties()));
+
+    /** 矿工：地脉矿盐。 */
+    public static final RegistryObject<Item> LEYLINE_MINERAL_SALT = ITEMS.register("leyline_mineral_salt",
+            () -> new Item(new Item.Properties()));
+
+    /** 七宗罪饰品：无尽的饥饿（供阶段四 Handler 使用）。 */
+    public static final RegistryObject<Item> ENDLESS_HUNGER = ITEMS.register("endless_hunger",
+            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+
+    /** 七宗罪饰品：暴怒熔炉（供阶段四 Handler 使用）。 */
+    public static final RegistryObject<Item> FURNACE_OF_WRATH = ITEMS.register("furnace_of_wrath",
+            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+
+    /** 七宗罪饰品：赌徒深渊（供阶段四 Handler 使用）。 */
+    public static final RegistryObject<Item> GAMBLER_ABYSS = ITEMS.register("gambler_abyss",
+            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+
     private ModItems() {
     }
 

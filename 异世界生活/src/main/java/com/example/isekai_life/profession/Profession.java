@@ -39,7 +39,10 @@ public enum Profession {
      * 配方与机制全部依赖匠魂，所以这里挂 {@code tconstruct}。</p>
      */
     FORGESMITH("forgesmith", true, "tconstruct", "isekai.profession.forgesmith"),
-    RUNESMITH("runesmith", true, null, "isekai.profession.runesmith");
+    RUNESMITH("runesmith", true, null, "isekai.profession.runesmith"),
+    CHEF("chef", true, null, "isekai.profession.chef"),
+    WEAVER("weaver", true, null, "isekai.profession.weaver"),
+    MINER("miner", true, null, "isekai.profession.miner");
 
     private final String id;
     private final boolean available;

@@ -1,7 +1,10 @@
 package com.example.isekai_life.compat;
 
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
+import slimeknights.tconstruct.library.tools.SlotType;
 import slimeknights.tconstruct.library.tools.item.IModifiable;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 
@@ -84,6 +87,50 @@ public final class ForgesmithQuench {
         tool.addModifier(QUENCHED, markLevel);
         // 写回 NBT。返回值和入参是同一个栈（匠魂内部 refreshTag），忽略返回值是安全的。
         tool.updateStack(stack);
+        return true;
+    }
+
+    /**
+     * 带淬火矿髓的打印记：投入 {@code quenching_ore_marrow} 时允许印记等级在基础上限外再 +1。
+     *
+     * @param markLevel   调用方按基础上限钳制后的等级（>=1）
+     * @param hasOreMarrow 是否投入了淬火矿髓
+     */
+    public static boolean applyWithOreMarrow(ItemStack stack, int markLevel, boolean hasOreMarrow) {
+        if (markLevel <= 0) {
+            return false;
+        }
+        return apply(stack, markLevel + (hasOreMarrow ? 1 : 0));
+    }
+
+    /**
+     * 尝试为匠魂工具扩展一个强化槽（淬火矿髓的槽位扩展）。
+     *
+     * <p>用物品根 NBT {@code "isekai:marrow_expanded"} 与匠魂持久化数据双重防重复；
+     * 通过 {@code ToolDataNBT.addSlots(SlotType.UPGRADE, 1)} 扩展，再
+     * {@code rebuildStats()} / {@code updateStack()} 写回，避免直接改内部结构。</p>
+     */
+    public static boolean tryExpandUpgradeSlot(ItemStack stack) {
+        if (!isTinkerTool(stack)) {
+            return false;
+        }
+        CompoundTag root = stack.getTag();
+        if (root != null && root.getBoolean("isekai:marrow_expanded")) {
+            return false;
+        }
+        ToolStack tool = ToolStack.from(stack);
+        if (tool.isBroken()) {
+            return false;
+        }
+        ResourceLocation key = new ResourceLocation("isekai", "marrow_expanded");
+        if (tool.getPersistentData().contains(key)) {
+            return false;
+        }
+        tool.getPersistentData().addSlots(SlotType.UPGRADE, 1);
+        tool.getPersistentData().putBoolean(key, true);
+        tool.rebuildStats();
+        tool.updateStack(stack);
+        stack.getOrCreateTag().putBoolean("isekai:marrow_expanded", true);
         return true;
     }
 }

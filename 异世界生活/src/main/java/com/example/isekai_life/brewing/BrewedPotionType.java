@@ -8,7 +8,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.List;
 
 /**
- * 成装药水的三种容器形态：普通 / 喷溅 / 滞留。
+ * 成装药水的容器形态：普通 / 喷溅 / 滞留 / 油膏 / 弹壳 / 秘药。
  *
  * <h2>为什么容器不是「效果」</h2>
  * 火药与龙息不改变药水里有什么效果，只改变<b>这瓶药怎么用</b>（喝、砸、留云雾）。
@@ -28,7 +28,16 @@ public enum BrewedPotionType {
     SPLASH("isekai.potion_type.splash"),
 
     /** 砸出去并留下药水云的滞留药水。 */
-    LINGERING("isekai.potion_type.lingering");
+    LINGERING("isekai.potion_type.lingering"),
+
+    /** 油膏罐：涂抹武器用的刃油形态。 */
+    OIL("isekai.potion_type.oil"),
+
+    /** 炼金弹壳：右键投掷的投弹形态。 */
+    FLASK("isekai.potion_type.flask"),
+
+    /** 秘药水晶瓶：饮用更快、堆叠 1 的秘药形态。 */
+    ELIXIR("isekai.potion_type.elixir");
 
     private final String nameKey;
 
@@ -77,6 +86,9 @@ public enum BrewedPotionType {
             case NORMAL -> ModItems.BREWED_POTION.get();
             case SPLASH -> ModItems.BREWED_SPLASH_POTION.get();
             case LINGERING -> ModItems.BREWED_LINGERING_POTION.get();
+            case OIL -> ModItems.OIL_JAR.get();
+            case FLASK -> ModItems.ALCHEMY_FLASK.get();
+            case ELIXIR -> ModItems.ELIXIR_VIAL.get();
         };
     }
 

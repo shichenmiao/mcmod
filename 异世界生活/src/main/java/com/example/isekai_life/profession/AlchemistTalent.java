@@ -6,28 +6,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 炼药师副职业的天赋树。
+ * 炼药师副职业的天赋树（5 节点 / 7 点 / 3×3 网格）。
  *
- * <h2>为什么副职业也有一套树</h2>
- * 需求是「升级后获得与主职业一致的天赋点分配能力」。主职业的「一致」指的是<b>同一套交互</b>：
- * 升级攒点 → 在树上点节点 → 学会常驻生效 → 可以遗忘退点。所以这里没有另造一套成长系统，
- * 而是把主职业技能树那套「列 + 行 + 前置 + 费用」的数据结构照搬过来，只是树更小。
- *
- * <h2>为什么节点效果全是「炼药参数」</h2>
- * 副职业不能碰战斗数值（那是血誓的领域），所以每个节点只改四个数：容量、时长、经验、产量、
- * 药效条数上限。它们全部由 {@link AlchemistTalentRules} 汇总成一个「加成包」，
- * 炼药时由 {@code BrewingService} 取用——节点不需要各自写一段生效代码。
- *
+ * <h2>结构</h2>
  * <pre>
- *              [1,0] 文火慢熬 ── [2,0] 炉火纯青
+ *              [1,0] 疾饮调配 ── [2,0] 药理升华
  *   [0,1] 本草初识（根）
- *              [1,2] 精准配比 ── [2,2] 一锅双成
+ *              [1,2] 锋镝浸油 ── [2,2] 百炼毒淬
  * </pre>
  *
- * <p>根节点在中间一行，上下各一条支线：上面走「品质（时长/经验）」，下面走「产量（药效数/瓶数）」，
- * 玩家一眼能看出这是两条不同的路。总花费 1+1+2+1+2 = 7 点，Lv8 时刚好点满（每级 1 点）。</p>
+ * <p>上支线走「饮药体验」（饮速 → 药效强化与稀释减免），下支线走「刃油」（次数/负面注入 →
+ * 免疫稀释/双层油/双倍油效）。总花费 1+1+2+1+2 = 7 点，Lv8 点满。</p>
  *
- * <h2>约定（与 {@code SkillNode} 一致）</h2>
+ * <h2>约定</h2>
  * <ul>
  *   <li>{@code id} 同时是翻译键后缀（{@code isekai.talent.<id>}）与贴图文件名后缀
  *       （{@code textures/gui/talent_<id>.png}）；</li>
@@ -37,25 +28,45 @@ import java.util.List;
  */
 public enum AlchemistTalent implements ProfessionTalent {
 
-    /**
-     * 根节点：本草初识。容量 +2。
-     *
-     * <p>放在根上而不是末端，是因为「容量」是整棵树的地基：没有它，其他节点学得再早也做不出
-     * 双效果药水。默认每种药力剂 4 容量，加上它就是 6，刚好够「2 药效 + 2 增强 + 余量」。</p>
-     */
-    ROOT("root", 1, 0, 1, null, 2, 0, 0, 0, 0),
+    /** 根节点：本草初识。容量 +2，解锁稳定剂与刃油配方。 */
+    ROOT("root", 1, 0, 1, null,
+            2, 0, 0, 0, 0,
+            0, 0, false,
+            0, false, false,
+            0, false,
+            true, false),
 
-    /** 上支线一：文火慢熬。药水效果时长 +20%。 */
-    SLOW_SIMMER("slow_simmer", 1, 1, 0, "root", 0, 20, 0, 0, 0),
+    /** 上支线一：疾饮调配。饮用药水速度 +25%，解锁秘药水晶瓶。 */
+    SWIFT_BREW("swift_brew", 1, 1, 0, "root",
+            0, 0, 0, 0, 0,
+            25, 0, false,
+            0, false, false,
+            0, false,
+            false, true),
 
-    /** 上支线终端：炉火纯青。时长再 +20%（与上一级叠乘前的加法汇总），炼制经验 +25%。 */
-    MASTERY("mastery", 2, 2, 0, "slow_simmer", 0, 20, 25, 0, 0),
+    /** 上支线终端：药理升华。自身喝药的正面效果等级 +1，稀释惩罚减半。 */
+    PHARMA_ASCENSION("pharma_ascension", 2, 2, 0, "swift_brew",
+            0, 0, 0, 0, 0,
+            0, 1, true,
+            0, false, false,
+            0, false,
+            false, false),
 
-    /** 下支线一：精准配比。一锅可容纳的药效条数上限 +1（4 → 5）。 */
-    PRECISION("precision", 1, 1, 2, "root", 0, 0, 0, 0, 1),
+    /** 下支线一：锋镝浸油。刃油次数 +40%，允许注入负面/转化效果。 */
+    BLADE_COATING("blade_coating", 1, 1, 2, "root",
+            0, 0, 0, 0, 0,
+            0, 0, false,
+            40, true, false,
+            0, false,
+            false, false),
 
-    /** 下支线终端：一锅双成。起锅时额外产出 1 瓶（与等级产量叠加）。 */
-    DOUBLE_BATCH("double_batch", 2, 2, 2, "precision", 0, 0, 0, 1, 0);
+    /** 下支线终端：百炼毒淬。免疫熬制刃油稀释，可同时涂 2 层不同刃油，完美格挡/重击双倍油效。 */
+    VENOM_TEMPER("venom_temper", 2, 2, 2, "blade_coating",
+            0, 0, 0, 0, 0,
+            0, 0, false,
+            0, false, true,
+            1, true,
+            false, false);
 
     private final String id;
     private final int cost;
@@ -63,41 +74,71 @@ public enum AlchemistTalent implements ProfessionTalent {
     private final int row;
     private final String requiredId;
     private final int capacityBonus;
+    private final int effectLimitBonus;
+    private final int yieldBonus;
     private final int durationPct;
     private final int xpPct;
-    private final int yieldBonus;
-    private final int effectLimitBonus;
+    private final int drinkSpeedPct;
+    private final int positiveAmplifierBonus;
+    private final boolean dilutionHalved;
+    private final int oilChargesPct;
+    private final boolean allowNegativeOil;
+    private final boolean oilImmuneDilution;
+    private final int maxOilLayersBonus;
+    private final boolean doubleOilOnParryOrCrit;
+    private final boolean unlocksStabilizerAndOil;
+    private final boolean unlocksElixirVial;
 
     AlchemistTalent(String id, int cost, int column, int row, String requiredId,
-                    int capacityBonus, int durationPct, int xpPct, int yieldBonus, int effectLimitBonus) {
+                    int capacityBonus, int effectLimitBonus, int yieldBonus,
+                    int durationPct, int xpPct,
+                    int drinkSpeedPct, int positiveAmplifierBonus, boolean dilutionHalved,
+                    int oilChargesPct, boolean allowNegativeOil, boolean oilImmuneDilution,
+                    int maxOilLayersBonus, boolean doubleOilOnParryOrCrit,
+                    boolean unlocksStabilizerAndOil, boolean unlocksElixirVial) {
         this.id = id;
         this.cost = cost;
         this.column = column;
         this.row = row;
         this.requiredId = requiredId;
         this.capacityBonus = capacityBonus;
+        this.effectLimitBonus = effectLimitBonus;
+        this.yieldBonus = yieldBonus;
         this.durationPct = durationPct;
         this.xpPct = xpPct;
-        this.yieldBonus = yieldBonus;
-        this.effectLimitBonus = effectLimitBonus;
+        this.drinkSpeedPct = drinkSpeedPct;
+        this.positiveAmplifierBonus = positiveAmplifierBonus;
+        this.dilutionHalved = dilutionHalved;
+        this.oilChargesPct = oilChargesPct;
+        this.allowNegativeOil = allowNegativeOil;
+        this.oilImmuneDilution = oilImmuneDilution;
+        this.maxOilLayersBonus = maxOilLayersBonus;
+        this.doubleOilOnParryOrCrit = doubleOilOnParryOrCrit;
+        this.unlocksStabilizerAndOil = unlocksStabilizerAndOil;
+        this.unlocksElixirVial = unlocksElixirVial;
     }
 
+    @Override
     public String id() {
         return this.id;
     }
 
+    @Override
     public int cost() {
         return this.cost;
     }
 
+    @Override
     public int column() {
         return this.column;
     }
 
+    @Override
     public int row() {
         return this.row;
     }
 
+    @Override
     public String requiredId() {
         return this.requiredId;
     }
@@ -107,8 +148,18 @@ public enum AlchemistTalent implements ProfessionTalent {
         return this.requiredId == null ? null : byId(this.requiredId);
     }
 
+    // ---- 旧字段（保持向后兼容，当前树中仅 ROOT 有 capacityBonus） ----
+
     public int capacityBonus() {
         return this.capacityBonus;
+    }
+
+    public int effectLimitBonus() {
+        return this.effectLimitBonus;
+    }
+
+    public int yieldBonus() {
+        return this.yieldBonus;
     }
 
     public int durationPct() {
@@ -119,23 +170,60 @@ public enum AlchemistTalent implements ProfessionTalent {
         return this.xpPct;
     }
 
-    public int yieldBonus() {
-        return this.yieldBonus;
+    // ---- 新分支字段 ----
+
+    public int drinkSpeedPct() {
+        return this.drinkSpeedPct;
     }
 
-    public int effectLimitBonus() {
-        return this.effectLimitBonus;
+    public int positiveAmplifierBonus() {
+        return this.positiveAmplifierBonus;
     }
 
+    public boolean dilutionHalved() {
+        return this.dilutionHalved;
+    }
+
+    public int oilChargesPct() {
+        return this.oilChargesPct;
+    }
+
+    public boolean allowNegativeOil() {
+        return this.allowNegativeOil;
+    }
+
+    public boolean oilImmuneDilution() {
+        return this.oilImmuneDilution;
+    }
+
+    public int maxOilLayersBonus() {
+        return this.maxOilLayersBonus;
+    }
+
+    public boolean doubleOilOnParryOrCrit() {
+        return this.doubleOilOnParryOrCrit;
+    }
+
+    public boolean unlocksStabilizerAndOil() {
+        return this.unlocksStabilizerAndOil;
+    }
+
+    public boolean unlocksElixirVial() {
+        return this.unlocksElixirVial;
+    }
+
+    @Override
     public String nameKey() {
         return "isekai.talent." + this.id;
     }
 
+    @Override
     public String descKey() {
         return "isekai.talent." + this.id + ".desc";
     }
 
     /** 图标路径（相对 {@code assets/isekai_life}），与自检读的是同一条。 */
+    @Override
     public String iconPath() {
         return "textures/gui/talent_" + this.id + ".png";
     }

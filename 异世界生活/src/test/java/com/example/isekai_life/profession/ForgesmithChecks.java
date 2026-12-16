@@ -68,7 +68,7 @@ public final class ForgesmithChecks {
         ProfessionModGate.reset();
         check("匠魂在装时副职业目录含锻造师",
                 contains(Profession.catalog(), Profession.FORGESMITH), ids(Profession.catalog()));
-        check("匠魂在装时目录包含铭文师且长度为 3", Profession.catalog().length == 3 && contains(Profession.catalog(), Profession.RUNESMITH),
+        check("匠魂在装时目录包含铭文师且长度为 6", Profession.catalog().length == 6 && contains(Profession.catalog(), Profession.RUNESMITH),
                 String.valueOf(Profession.catalog().length));
         check("锻造师可修习", Profession.FORGESMITH.isAvailable(),
                 String.valueOf(Profession.FORGESMITH.isAvailable()));

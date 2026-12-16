@@ -22,6 +22,9 @@ public final class ProfessionRules {
         return switch (profession) {
             case ALCHEMIST -> AlchemistRules.maxLevel();
             case FORGESMITH, RUNESMITH -> ForgesmithRules.maxLevel();
+            case CHEF -> ChefRules.maxLevel();
+            case WEAVER -> WeaverRules.maxLevel();
+            case MINER -> MinerTalentRules.maxLevel();
             case NONE -> 1;
         };
     }
@@ -30,6 +33,9 @@ public final class ProfessionRules {
         return switch (profession) {
             case ALCHEMIST -> AlchemistRules.levelForXp(xp);
             case FORGESMITH, RUNESMITH -> ForgesmithRules.levelForXp(xp);
+            case CHEF -> ChefRules.levelForXp(xp);
+            case WEAVER -> WeaverRules.levelForXp(xp);
+            case MINER -> MinerTalentRules.levelForXp(xp);
             case NONE -> 1;
         };
     }
@@ -38,6 +44,9 @@ public final class ProfessionRules {
         return switch (profession) {
             case ALCHEMIST -> AlchemistRules.levelFloorXp(level);
             case FORGESMITH, RUNESMITH -> ForgesmithRules.levelFloorXp(level);
+            case CHEF -> ChefRules.levelFloorXp(level);
+            case WEAVER -> WeaverRules.levelFloorXp(level);
+            case MINER -> MinerTalentRules.levelFloorXp(level);
             case NONE -> 0;
         };
     }
@@ -46,6 +55,9 @@ public final class ProfessionRules {
         return switch (profession) {
             case ALCHEMIST -> AlchemistRules.levelCeilXp(level);
             case FORGESMITH, RUNESMITH -> ForgesmithRules.levelCeilXp(level);
+            case CHEF -> ChefRules.levelCeilXp(level);
+            case WEAVER -> WeaverRules.levelCeilXp(level);
+            case MINER -> MinerTalentRules.levelCeilXp(level);
             case NONE -> 0;
         };
     }
@@ -54,6 +66,9 @@ public final class ProfessionRules {
         return switch (profession) {
             case ALCHEMIST -> AlchemistRules.xpToNextLevel(xp);
             case FORGESMITH, RUNESMITH -> ForgesmithRules.xpToNextLevel(xp);
+            case CHEF -> ChefRules.xpToNextLevel(xp);
+            case WEAVER -> WeaverRules.xpToNextLevel(xp);
+            case MINER -> MinerTalentRules.xpToNextLevel(xp);
             case NONE -> 0;
         };
     }

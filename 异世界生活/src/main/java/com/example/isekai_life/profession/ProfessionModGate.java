@@ -39,4 +39,24 @@ public final class ProfessionModGate {
         }
         return checker.test(modId);
     }
+
+    /** 森罗物语（Kaleidoscope Cookery）是否在装；厨师缺它时降级到原版料理。 */
+    public static boolean hasKaleidoscopeCookery() {
+        return isLoaded("kaleidoscope_cookery");
+    }
+
+    /** 新生魔艺（Ars Nouveau）是否在装；织者的魔源分支依赖它。 */
+    public static boolean hasArsNouveau() {
+        return isLoaded("ars_nouveau");
+    }
+
+    /** 匠魂（Tinkers' Construct）是否在装。 */
+    public static boolean hasTinkersConstruct() {
+        return isLoaded("tconstruct");
+    }
+
+    /** Curios 是否在装；饰品/香囊槽位读取前先过这一道。 */
+    public static boolean hasCurios() {
+        return isLoaded("curios");
+    }
 }

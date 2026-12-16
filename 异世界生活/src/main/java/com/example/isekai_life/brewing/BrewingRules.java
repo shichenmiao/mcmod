@@ -246,4 +246,43 @@ public final class BrewingRules {
         }
         return Math.max(1, base + Math.max(0, talentBonus));
     }
+
+    // ------------------------------------------------------------------
+    // 矿工跨职业催化剂（地脉矿盐，无机催化剂）
+    // ------------------------------------------------------------------
+
+    /** 地脉矿盐的物品 id：矿工跨职业投进炼药锅的无机催化剂。 */
+    public static final String LEYLINE_SALT_ID = "isekai_life:leyline_mineral_salt";
+
+    /** 每份矿盐提供的稳定度上限加成。 */
+    public static final int SALT_STABILITY_PER_ITEM = 15;
+
+    /** 矿盐提供的稳定度上限加成封顶。 */
+    public static final int SALT_STABILITY_CAP = 45;
+
+    /** 每份矿盐降低炸釜风险的比例。 */
+    public static final double SALT_RISK_REDUCTION_PER_ITEM = 0.25D;
+
+    /** 炸釜风险倍率下限（最多减到 25%）。 */
+    public static final double SALT_RISK_FLOOR = 0.25D;
+
+    /** 是否为可识别的无机催化剂（同时接受完整 id 与裸路径）。 */
+    public static boolean isInorganicCatalyst(String itemId) {
+        return itemId != null
+                && (LEYLINE_SALT_ID.equals(itemId) || "leyline_mineral_salt".equals(itemId));
+    }
+
+    /** 投入 {@code saltCount} 份矿盐后的稳定度上限加成：每份 +15，封顶 +45（负数按 0）。 */
+    public static int stabilityBonusForCatalyst(int saltCount) {
+        return Math.min(SALT_STABILITY_CAP, Math.max(0, saltCount) * SALT_STABILITY_PER_ITEM);
+    }
+
+    /**
+     * 投入 {@code saltCount} 份矿盐后的炸釜风险倍率：每份线性降低 25%，
+     * 最低 0.25（负数按 0 份处理）。
+     */
+    public static double explosionRiskMultiplier(int saltCount) {
+        double multiplier = 1.0D - SALT_RISK_REDUCTION_PER_ITEM * Math.max(0, saltCount);
+        return Math.max(SALT_RISK_FLOOR, multiplier);
+    }
 }

@@ -1,0 +1,8 @@
+{
+  "rank": "E",
+  "target": "isekai_life:medical_bandage_pack",
+  "min": 2,
+  "max": 4,
+  "reward": 220,
+  "guildLevel": 1
+}

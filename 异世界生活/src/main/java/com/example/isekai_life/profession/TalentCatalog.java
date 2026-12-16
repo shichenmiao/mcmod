@@ -28,6 +28,9 @@ public final class TalentCatalog {
             case ALCHEMIST -> List.of(AlchemistTalent.values());
             case FORGESMITH -> List.of(ForgesmithTalent.values());
             case RUNESMITH -> List.of(RunesmithTalent.values());
+            case CHEF -> List.of(ChefTalent.values());
+            case WEAVER -> List.of(WeaverTalent.values());
+            case MINER -> List.of(MinerTalent.values());
             case NONE -> List.of();
         };
     }

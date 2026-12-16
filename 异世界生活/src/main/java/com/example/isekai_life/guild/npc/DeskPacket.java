@@ -175,7 +175,10 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
                         if(entity==-1)board(p,0);
                         else open(p,(GuildReceptionistEntity)p.level().getEntity(entity),4);
                         return;
-                    }catch(IllegalArgumentException|ArithmeticException ex){say(p,ex.getMessage());}
+                    }catch(IllegalArgumentException|ArithmeticException ex){
+                        say(p,ex.getMessage());
+                        if(action.startsWith("publish_custom ")) return;
+                    }
                 }
                 publishList(p,entity);
                 return;
