@@ -1,0 +1,391 @@
+package com.example.isekai_life.entity.boss;
+
+import com.example.isekai_life.Config;
+import com.example.isekai_life.IsekaiLife;
+import com.example.isekai_life.compat.BossCombatModeBridge;
+import com.example.isekai_life.entity.boss.ai.BossActionStateMachine;
+import com.example.isekai_life.entity.boss.ai.BossCombatHookRegistry;
+import com.example.isekai_life.entity.boss.ai.BossPhaseController;
+import com.example.isekai_life.network.NetworkHandler;
+import com.example.isekai_life.network.boss.SyncBossStateMachinePacket;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * 大罪 Boss 服务端底座：血条、阶段控制、动作状态机、架势条、防秒杀伤害钳制与地形保护。
+ *
+ * <h2>架势条（Posture）</h2>
+ * {@link #DATA_POSTURE} 以 Float 同步到客户端，初始 {@link #MAX_POSTURE} (100)。{@link #damagePosture(float)}
+ * 归零后进入 {@link BossActionStateMachine.BossState#STAGGERED}，持续 {@link #STAGGER_TICKS} (90 tick)；
+ * 期间承伤 ×{@link #STAGGER_DAMAGE_MULTIPLIER}，结束后架势回满 100。
+ *
+ * <h2>防秒杀伤害钳制</h2>
+ * {@link #hurt(DamageSource, float)} 对单次超过最大生命 12% 的伤害按
+ * {@code cap + (amount - cap) * 0.25} 平滑衰减，避免高额单次爆发直接跳过阶段。
+ *
+ * <h2>子类扩展点</h2>
+ * <ul>
+ *   <li>构造时传入自定义阶段阈值：{@code super(type, level, new float[]{0.7f, 0.35f})}</li>
+ *   <li>{@link #onPhaseChanged(int, int)}：转阶段演出</li>
+ *   <li>{@link #onParriedByPlayer(ServerPlayer, BossCombatHookRegistry.ParryType)}：自定义招架反馈</li>
+ *   <li>{@link #getSpecialProgress()} / {@link #getVisualVariant()}：同步包里的扩展字段</li>
+ * </ul>
+ */
+public abstract class AbstractSinBossEntity extends Monster {
+
+    /** 架势条上限。 */
+    public static final float MAX_POSTURE = 100.0F;
+
+    /** 失衡硬直时长：4.5 秒。 */
+    public static final int STAGGER_TICKS = 90;
+
+    /** 失衡期间承伤倍率：+35%。 */
+    public static final float STAGGER_DAMAGE_MULTIPLIER = 1.35F;
+
+    /** 单次伤害上限占最大生命的比例。 */
+    public static final float SINGLE_HIT_DAMAGE_CAP_RATIO = 0.12F;
+
+    /** 超出上限部分的衰减系数。 */
+    public static final float SINGLE_HIT_OVERFLOW_DECAY = 0.25F;
+
+    /** 完美格挡默认削掉的架势比例。 */
+    public static final float PERFECT_PARRY_POSTURE_DAMAGE_RATIO = 0.12F;
+
+    /** 状态下发的距离半径（格）。 */
+    private static final double STATE_SYNC_RANGE = 128.0D;
+
+    /** 架势条：0.0F ~ 100.0F，初始 100。 */
+    public static final EntityDataAccessor<Float> DATA_POSTURE =
+            SynchedEntityData.defineId(AbstractSinBossEntity.class, EntityDataSerializers.FLOAT);
+
+    /** 不可破坏方块标签：#isekai_life:boss_indestructible。 */
+    public static final TagKey<Block> BOSS_INDESTRUCTIBLE =
+            TagKey.create(Registries.BLOCK, new ResourceLocation(IsekaiLife.MOD_ID, "boss_indestructible"));
+
+    protected final ServerBossEvent bossEvent;
+    protected final BossPhaseController phaseController;
+    protected final BossActionStateMachine stateMachine;
+
+    /** 开场运镜只触发一次。 */
+    private boolean introTriggered;
+
+    protected AbstractSinBossEntity(EntityType<? extends AbstractSinBossEntity> type, Level level) {
+        this(type, level, new float[]{0.5F});
+    }
+
+    /**
+     * @param phaseThresholds 自定义血量阈值（0.0~1.0），例如 {@code new float[]{0.7F, 0.35F}}
+     */
+    protected AbstractSinBossEntity(EntityType<? extends AbstractSinBossEntity> type, Level level,
+                                    float... phaseThresholds) {
+        super(type, level);
+        this.phaseController = new BossPhaseController(phaseThresholds);
+        this.stateMachine = new BossActionStateMachine();
+        this.bossEvent = new ServerBossEvent(this.getDisplayName(),
+                BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
+        this.bossEvent.setDarkenScreen(false);
+        this.bossEvent.setPlayBossMusic(false);
+        this.setPersistenceRequired();
+    }
+
+    @Override
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(DATA_POSTURE, MAX_POSTURE);
+    }
+
+    // ==================================================================
+    // 查询
+    // ==================================================================
+
+    public float getPosture() {
+        return this.entityData.get(DATA_POSTURE);
+    }
+
+    public int getPhase() {
+        return this.phaseController.getPhase();
+    }
+
+    public BossPhaseController.HyperArmorLevel getHyperArmorLevel() {
+        return this.phaseController.getHyperArmorLevel();
+    }
+
+    public BossPhaseController getPhaseController() {
+        return this.phaseController;
+    }
+
+    public BossActionStateMachine getStateMachine() {
+        return this.stateMachine;
+    }
+
+    public ServerBossEvent getBossEvent() {
+        return this.bossEvent;
+    }
+
+    /** 同步包里的扩展进度字段，子类按需覆写。 */
+    public float getSpecialProgress() {
+        return 0.0F;
+    }
+
+    /** 同步包里的视觉变体字段，子类按需覆写。 */
+    public int getVisualVariant() {
+        return 0;
+    }
+
+    // ==================================================================
+    // 架势条 / 失衡
+    // ==================================================================
+
+    /**
+     * 削减架势。归零后进入 90 tick 的失衡硬直。
+     *
+     * @return 本次削减是否导致进入失衡
+     */
+    public boolean damagePosture(float amount) {
+        if (this.level().isClientSide || amount <= 0.0F || this.isDeadOrDying()) {
+            return false;
+        }
+        if (this.stateMachine.is(BossActionStateMachine.BossState.STAGGERED)
+                || this.stateMachine.is(BossActionStateMachine.BossState.EXECUTION_LOCK)) {
+            return false;
+        }
+        float nextPosture = Math.max(0.0F, this.getPosture() - amount);
+        this.entityData.set(DATA_POSTURE, nextPosture);
+        if (nextPosture <= 0.0F) {
+            this.enterStagger();
+            return true;
+        }
+        this.syncStateToTracking();
+        return false;
+    }
+
+    protected void enterStagger() {
+        this.entityData.set(DATA_POSTURE, 0.0F);
+        this.stateMachine.forceInterrupt(
+                BossActionStateMachine.BossState.STAGGERED, "posture_break", STAGGER_TICKS);
+        this.getNavigation().stop();
+        this.setDeltaMovement(Vec3.ZERO);
+        this.syncStateToTracking();
+    }
+
+    // ==================================================================
+    // 受击：防秒杀钳制 / 转阶段无敌 / 失衡承伤
+    // ==================================================================
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (source == null || this.isDeadOrDying()) {
+            return false;
+        }
+        if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            if (this.phaseController.isTransitionInvulnerable()) {
+                return false;
+            }
+            amount = this.clampSingleHitDamage(amount);
+            if (this.stateMachine.is(BossActionStateMachine.BossState.STAGGERED)) {
+                amount *= STAGGER_DAMAGE_MULTIPLIER;
+            }
+        }
+        boolean result = super.hurt(source, amount);
+        if (result && !this.level().isClientSide) {
+            this.checkPhaseTransition();
+        }
+        return result;
+    }
+
+    /** 单次伤害超过最大生命 12% 的部分按 25% 计入。 */
+    protected float clampSingleHitDamage(float amount) {
+        if (amount <= 0.0F) {
+            return amount;
+        }
+        float cap = this.getMaxHealth() * SINGLE_HIT_DAMAGE_CAP_RATIO;
+        if (amount <= cap) {
+            return amount;
+        }
+        return cap + (amount - cap) * SINGLE_HIT_OVERFLOW_DECAY;
+    }
+
+    protected void checkPhaseTransition() {
+        if (this.level().isClientSide) {
+            return;
+        }
+        float maxHealth = this.getMaxHealth();
+        float ratio = maxHealth <= 0.0F ? 0.0F : this.getHealth() / maxHealth;
+        int previousPhase = this.phaseController.getPhase();
+        int newPhase = this.phaseController.update(ratio);
+        if (newPhase > previousPhase) {
+            this.onPhaseChanged(previousPhase, newPhase);
+            this.syncStateToTracking();
+        }
+    }
+
+    /** 子类覆写：转阶段时播放演出 / 切换技能池。 */
+    protected void onPhaseChanged(int previousPhase, int newPhase) {
+    }
+
+    // ==================================================================
+    // tick / 血条
+    // ==================================================================
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.level().isClientSide) {
+            return;
+        }
+        this.phaseController.tick();
+        this.bossEvent.setProgress(
+                Mth.clamp(this.getHealth() / Math.max(1.0F, this.getMaxHealth()), 0.0F, 1.0F));
+
+        boolean finished = this.stateMachine.tick();
+        if (finished && this.stateMachine.is(BossActionStateMachine.BossState.STAGGERED)) {
+            this.entityData.set(DATA_POSTURE, MAX_POSTURE);
+            this.stateMachine.transition(BossActionStateMachine.BossState.IDLE, "", 0);
+            this.syncStateToTracking();
+        }
+    }
+
+    @Override
+    public void startSeenByPlayer(ServerPlayer player) {
+        super.startSeenByPlayer(player);
+        this.bossEvent.addPlayer(player);
+    }
+
+    @Override
+    public void stopSeenByPlayer(ServerPlayer player) {
+        super.stopSeenByPlayer(player);
+        this.bossEvent.removePlayer(player);
+    }
+
+    // ==================================================================
+    // 目标锁定 → 开场运镜
+    // ==================================================================
+
+    @Override
+    public void setTarget(LivingEntity target) {
+        LivingEntity previous = this.getTarget();
+        super.setTarget(target);
+        if (target != null && target != previous && !this.introTriggered
+                && !this.level().isClientSide && target instanceof ServerPlayer player) {
+            this.introTriggered = true;
+            BossCombatModeBridge.triggerBossIntro(this, player);
+        }
+    }
+
+    // ==================================================================
+    // 格挡 / 招架回调
+    // ==================================================================
+
+    /**
+     * 玩家格挡 / 招架了 Boss。默认完美格挡削掉 12% 架势；子类可覆写扩展。
+     */
+    public void onParriedByPlayer(ServerPlayer player, BossCombatHookRegistry.ParryType type) {
+        if (player == null || type == null || this.level().isClientSide) {
+            return;
+        }
+        if (type == BossCombatHookRegistry.ParryType.PERFECT_PARRY) {
+            this.damagePosture(MAX_POSTURE * PERFECT_PARRY_POSTURE_DAMAGE_RATIO);
+        }
+    }
+
+    // ==================================================================
+    // 地形防破坏
+    // ==================================================================
+
+    /**
+     * Boss 能否破坏该位置的方块。总开关关闭时恒为 false；基岩、末地传送门框与
+     * {@code #isekai_life:boss_indestructible} 标签方块始终不可破坏。
+     */
+    protected boolean canBossBreakBlock(BlockPos pos) {
+        if (pos == null) {
+            return false;
+        }
+        if (!Config.SPEC.isLoaded() || !Config.ENABLE_BOSS_BLOCK_BREAKING.get()) {
+            return false;
+        }
+        BlockState state = this.level().getBlockState(pos);
+        if (state.isAir()) {
+            return false;
+        }
+        if (state.is(Blocks.BEDROCK) || state.is(Blocks.END_PORTAL_FRAME)) {
+            return false;
+        }
+        return !state.is(BOSS_INDESTRUCTIBLE);
+    }
+
+    // ==================================================================
+    // 网络同步
+    // ==================================================================
+
+    /** 向附近玩家发送当前阶段 / 状态机 / 架势条状态。 */
+    public void syncStateToTracking() {
+        if (!(this.level() instanceof ServerLevel level)) {
+            return;
+        }
+        SyncBossStateMachinePacket packet = new SyncBossStateMachinePacket(
+                this.getId(),
+                this.phaseController.getPhase(),
+                this.stateMachine.getState().name(),
+                this.stateMachine.getActionId(),
+                this.getPosture(),
+                this.getSpecialProgress(),
+                this.getVisualVariant());
+        double rangeSquared = STATE_SYNC_RANGE * STATE_SYNC_RANGE;
+        for (ServerPlayer player : level.players()) {
+            if (player.distanceToSqr(this) > rangeSquared) {
+                continue;
+            }
+            try {
+                NetworkHandler.sendToPlayer(player, packet);
+            } catch (Throwable ignored) {
+                // 网络通道尚未就绪（极早初始化 / 关服瞬间）：跳过本次同步，不让发包失败打断实体 tick
+            }
+        }
+    }
+
+    // ==================================================================
+    // 存档
+    // ==================================================================
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putFloat("BossPosture", this.getPosture());
+        tag.putInt("BossPhase", this.phaseController.getPhase());
+        tag.putBoolean("BossIntroTriggered", this.introTriggered);
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.contains("BossPosture")) {
+            this.entityData.set(DATA_POSTURE,
+                    Mth.clamp(tag.getFloat("BossPosture"), 0.0F, MAX_POSTURE));
+        }
+        if (tag.contains("BossPhase")) {
+            this.phaseController.restorePhase(tag.getInt("BossPhase"));
+        }
+        this.introTriggered = tag.getBoolean("BossIntroTriggered");
+    }
+}

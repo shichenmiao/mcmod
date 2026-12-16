@@ -27,6 +27,7 @@ public final class Config {
     // ---- Boss ----
     public static final ForgeConfigSpec.BooleanValue BOSS_DROPS_SKILL_SCROLL;
     public static final ForgeConfigSpec.DoubleValue BOSS_PERCENT_DAMAGE_MAX_ATTACK_MULT;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_BOSS_BLOCK_BREAKING;
 
     // ---- 兽栏 · Boss 灵魂（P3-1）----
     public static final ForgeConfigSpec.DoubleValue BOSS_SOUL_STAT_SCALE;
@@ -124,6 +125,11 @@ public final class Config {
                 .defineInRange("percentDamageMaxAttackMult",
                         com.example.isekai_life.skill.BossDamageRules.DEFAULT_BOSS_PERCENT_MAX_ATTACK_MULT,
                         1.0D, 50.0D);
+        ENABLE_BOSS_BLOCK_BREAKING = builder
+                .comment("大罪 Boss 是否可以破坏地形方块。默认 true。",
+                        "关闭后 canBossBreakBlock 恒为 false；",
+                        "无论开关如何，基岩、末地传送门框与 #isekai_life:boss_indestructible 标签方块始终不可破坏。")
+                .define("enableBossBlockBreaking", true);
         builder.pop();
 
         // ------------------------------------------------------------------

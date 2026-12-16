@@ -975,5 +975,10 @@
   "tooltip.isekai_life.soul_pact_contract": "灵魂契约：游侠用来把野兽收进兽栏的契约。",
   "tooltip.isekai_life.soul_pact_contract.usage": "对血量低于 25% 的可契约野兽右键收服；Boss 魂兽占 2 格，需要学会「野兽契约」节点。",
   "tooltip.isekai_life.mastery_codex": "职业秘典：可直接写入终极技能所需印记，替代对应的 Boss 解锁。",
-  "tooltip.isekai_life.mastery_codex.usage": "右键使用写入印记并消耗；已解锁该技能时不消耗。"
+  "tooltip.isekai_life.mastery_codex.usage": "右键使用写入印记并消耗；已解锁该技能时不消耗。",
+  "entity.isekai_life.wrath_blacksmith_boss": "暴怒 · 焚炉魔匠",
+  "item.isekai_life.wrath_heart_ember": "焚心余烬",
+  "item.isekai_life.wrath_boss_spawn_egg": "刷怪蛋：暴怒 · 焚炉魔匠",
+  "tooltip.isekai_life.wrath_heart_ember": "七宗罪 · 暴怒首杀掉落：炉心深处凝成的炽热余烬，余温仍足以烫穿铁砧。",
+  "tooltip.isekai_life.wrath_heart_ember.usage": "击败暴怒 · 焚炉魔匠后掉落；留给高阶锻造与后续打造。"
 }

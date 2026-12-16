@@ -97,6 +97,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.BEWITCHING_VENOM.get());
                         output.accept(ModItems.TRUE_DELUSION.get());
                         output.accept(ModItems.SOURCE_LOOM.get());
+                        // 七宗罪 Boss：暴怒 · 焚炉魔匠的掉落物与刷怪蛋
+                        output.accept(ModItems.WRATH_HEART_EMBER.get());
+                        output.accept(ModItems.WRATH_BOSS_SPAWN_EGG.get());
                     })
                     .build());
 

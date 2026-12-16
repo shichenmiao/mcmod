@@ -975,5 +975,10 @@
   "tooltip.isekai_life.soul_pact_contract": "Soul Pact Contract: a Ranger item for binding beasts into the stable.",
   "tooltip.isekai_life.soul_pact_contract.usage": "Right-click a tameable beast below 25% health to bind it; boss soul beasts take 2 slots, and the Beast Pact node is required.",
   "tooltip.isekai_life.mastery_codex": "Mastery Codex: grants the mark needed for an ultimate skill, replacing its boss unlock.",
-  "tooltip.isekai_life.mastery_codex.usage": "Right-click to write its mark and consume it; not consumed if the skill is already unlocked."
+  "tooltip.isekai_life.mastery_codex.usage": "Right-click to write its mark and consume it; not consumed if the skill is already unlocked.",
+  "entity.isekai_life.wrath_blacksmith_boss": "Wrath · Furnace Blacksmith",
+  "item.isekai_life.wrath_heart_ember": "Heartforge Ember",
+  "item.isekai_life.wrath_boss_spawn_egg": "Wrath Boss Spawn Egg",
+  "tooltip.isekai_life.wrath_heart_ember": "A searing ember left by the Wrath boss; its heat still burns through the anvil.",
+  "tooltip.isekai_life.wrath_heart_ember.usage": "Dropped after defeating Wrath · Furnace Blacksmith; kept for advanced smithing."
 }

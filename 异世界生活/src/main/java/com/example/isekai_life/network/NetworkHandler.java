@@ -2,6 +2,12 @@ package com.example.isekai_life.network;
 import com.example.isekai_life.guild.npc.DeskPacket;
 
 import com.example.isekai_life.IsekaiLife;
+import com.example.isekai_life.network.boss.BossExecutionCutscenePacket;
+import com.example.isekai_life.network.boss.BossIntroCameraPacket;
+import com.example.isekai_life.network.boss.BossMindControlClientPacket;
+import com.example.isekai_life.network.boss.BossQteEscapePacket;
+import com.example.isekai_life.network.boss.BossTelegraphZonePacket;
+import com.example.isekai_life.network.boss.SyncBossStateMachinePacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkDirection;
@@ -35,9 +41,12 @@ public final class NetworkHandler {
      * 19 = P2-2 游侠共享基础层（陷阱意图 RangerTrapPacket + 游侠状态下发 SyncRangerPacket）；
      * <b>20 = P3 兽栏 / Boss 进度</b>（兽栏状态下发 SyncBeastStablePacket + 兽栏动作意图
      * RequestBeastActionPacket + Boss 过场拉镜 BossCutsceneTransitionPacket；
-     * 同一版本里 SyncSkillTreePacket 也追加了 {@code unlockedBossMarks} 字段）。</p>
+     * 同一版本里 SyncSkillTreePacket 也追加了 {@code unlockedBossMarks} 字段）；
+     * <b>29 = B-01 大罪 Boss 底座</b>（开场运镜 BossIntroCameraPacket、状态同步
+     * SyncBossStateMachinePacket、预警区 BossTelegraphZonePacket、QTE 挣脱 BossQteEscapePacket
+     * [S2C+C2S]、精神控制 BossMindControlClientPacket、处决演出 BossExecutionCutscenePacket）。</p>
      */
-    private static final String PROTOCOL = "28";
+    private static final String PROTOCOL = "29";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))
@@ -254,6 +263,37 @@ public final class NetworkHandler {
         register(RemoteBankActionPacket.class,id++,NetworkDirection.PLAY_TO_SERVER,RemoteBankActionPacket::encode,RemoteBankActionPacket::decode,RemoteBankActionPacket::handle);
         register(DeskPacket.class,id++,NetworkDirection.PLAY_TO_CLIENT,DeskPacket::encode,DeskPacket::decode,DeskPacket::handle);
         register(DeskPacket.Action.class,id++,NetworkDirection.PLAY_TO_SERVER,DeskPacket.Action::encode,DeskPacket.Action::decode,DeskPacket.Action::handle);
+
+        // ---- B-01 大罪 Boss 底座（v29 新增，PROTOCOL 已同步改成 "29"）----
+        register(BossIntroCameraPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                BossIntroCameraPacket::encode,
+                BossIntroCameraPacket::decode,
+                BossIntroCameraPacket::handle);
+        register(SyncBossStateMachinePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                SyncBossStateMachinePacket::encode,
+                SyncBossStateMachinePacket::decode,
+                SyncBossStateMachinePacket::handle);
+        register(BossTelegraphZonePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                BossTelegraphZonePacket::encode,
+                BossTelegraphZonePacket::decode,
+                BossTelegraphZonePacket::handle);
+        // QTE 挣脱包为双向：S2C 下发 QTE 状态，C2S 上报挣脱进度（同一结构注册两个方向）
+        register(BossQteEscapePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                BossQteEscapePacket::encode,
+                BossQteEscapePacket::decode,
+                BossQteEscapePacket::handle);
+        register(BossQteEscapePacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                BossQteEscapePacket::encode,
+                BossQteEscapePacket::decode,
+                BossQteEscapePacket::handle);
+        register(BossMindControlClientPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                BossMindControlClientPacket::encode,
+                BossMindControlClientPacket::decode,
+                BossMindControlClientPacket::handle);
+        register(BossExecutionCutscenePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                BossExecutionCutscenePacket::encode,
+                BossExecutionCutscenePacket::decode,
+                BossExecutionCutscenePacket::handle);
     }
 
     private static <T> void register(Class<T> type, int id, NetworkDirection direction,

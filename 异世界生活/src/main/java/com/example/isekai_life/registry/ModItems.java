@@ -4,6 +4,7 @@ import com.example.isekai_life.IsekaiLife;
 import com.example.isekai_life.item.ItemIsekaiLedger;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
+import net.minecraftforge.common.ForgeSpawnEggItem;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -275,6 +276,14 @@ public final class ModItems {
             () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
     public static final RegistryObject<Item> SOURCE_LOOM = ITEMS.register("source_loom",
             () -> new net.minecraft.world.item.BlockItem(ModBlocks.SOURCE_LOOM.get(), new Item.Properties()));
+
+    /** 暴怒 · 焚炉魔匠首杀掉落：焚心余烬。 */
+    public static final RegistryObject<Item> WRATH_HEART_EMBER = ITEMS.register("wrath_heart_ember",
+            () -> new Item(new Item.Properties().stacksTo(16).rarity(Rarity.EPIC)));
+
+    /** 刷怪蛋：暴怒 · 焚炉魔匠。 */
+    public static final RegistryObject<Item> WRATH_BOSS_SPAWN_EGG = ITEMS.register("wrath_boss_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.WRATH_BOSS, 0x3B1814, 0xFF5511, new Item.Properties()));
 
     public static void register(IEventBus bus) {
         ITEMS.register(bus);
