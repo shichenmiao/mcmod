@@ -12,22 +12,13 @@ import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
 
-/**
- * 矿工定向雷管：stacksTo(16)，提供服端触发接口占位。
- *
- * <p>爆破逻辑（定向破坏范围、伤害、消耗）由后续阶段的矿工 Handler 接入；
- * 当前只暴露 {@link #triggerBlast} 入口并接上右键调用点。</p>
- */
+
 public class ItemDirectionalDynamite extends Item {
 
     public ItemDirectionalDynamite(Properties properties) {
         super(properties);
     }
 
-    /**
-     * 服务端触发入口：返回 true 表示本次定向爆破被接受。
-     * 当前为占位实现，恒返回 false。
-     */
     public static boolean triggerBlast(@Nullable ServerPlayer player, @Nullable ItemStack stack,
                                        @Nullable BlockPos target, @Nullable Direction direction) {
         if (player == null || stack == null || stack.isEmpty()) {
@@ -36,17 +27,18 @@ public class ItemDirectionalDynamite extends Item {
         if (!(stack.getItem() instanceof ItemDirectionalDynamite) || target == null || direction == null) {
             return false;
         }
-        // 占位：定向爆破由阶段四的矿工 Handler 接入。
-        return false;
+        return com.example.isekai_life.entity.DirectionalDynamiteEntity.launch(player,stack,target,direction);
     }
 
-    @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        ItemStack stack = player.getItemInHand(hand);
-        if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
-            Direction facing = serverPlayer.getDirection();
-            triggerBlast(serverPlayer, stack, serverPlayer.blockPosition().relative(facing), facing);
-        }
-        return InteractionResultHolder.pass(stack);
+    @Override public net.minecraft.world.InteractionResult useOn(net.minecraft.world.item.context.UseOnContext c) {
+        if (c.getPlayer() instanceof ServerPlayer p)
+            triggerBlast(p,c.getItemInHand(),c.getClickedPos(),c.getClickedFace());
+        return net.minecraft.world.InteractionResult.sidedSuccess(c.getLevel().isClientSide);
+    }
+
+    @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
+        var stack=player.getItemInHand(hand);
+        if (player instanceof ServerPlayer p) com.example.isekai_life.entity.DirectionalDynamiteEntity.launch(p,stack,null,null);
+        return InteractionResultHolder.sidedSuccess(stack,level.isClientSide);
     }
 }

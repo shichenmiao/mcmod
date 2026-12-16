@@ -37,7 +37,7 @@ public final class NetworkHandler {
      * RequestBeastActionPacket + Boss 过场拉镜 BossCutsceneTransitionPacket；
      * 同一版本里 SyncSkillTreePacket 也追加了 {@code unlockedBossMarks} 字段）。</p>
      */
-    private static final String PROTOCOL = "27";
+    private static final String PROTOCOL = "28";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))
@@ -52,6 +52,18 @@ public final class NetworkHandler {
     /** 在 {@code FMLCommonSetupEvent#enqueueWork} 里调用。 */
     public static void register() {
         int id = 0;
+        register(FrozenShotPacket.class,id++,NetworkDirection.PLAY_TO_CLIENT,
+                FrozenShotPacket::encode,FrozenShotPacket::decode,FrozenShotPacket::handle);
+        register(WorkshopActionPacket.class,id++,NetworkDirection.PLAY_TO_SERVER,
+                WorkshopActionPacket::encode,WorkshopActionPacket::decode,WorkshopActionPacket::handle);
+        register(C2SUsePouchSlotPacket.class,id++,NetworkDirection.PLAY_TO_SERVER,
+                C2SUsePouchSlotPacket::encode,C2SUsePouchSlotPacket::decode,C2SUsePouchSlotPacket::handle);
+        register(MinerSightPacket.class,id++,NetworkDirection.PLAY_TO_CLIENT,
+                MinerSightPacket::encode,MinerSightPacket::decode,MinerSightPacket::handle);
+        register(ProspectingPulsePacket.class,id++,NetworkDirection.PLAY_TO_CLIENT,
+                ProspectingPulsePacket::encode,ProspectingPulsePacket::decode,ProspectingPulsePacket::handle);
+        register(DelusionScreenEffectPacket.class,id++,NetworkDirection.PLAY_TO_CLIENT,
+                DelusionScreenEffectPacket::encode,DelusionScreenEffectPacket::decode,DelusionScreenEffectPacket::handle);
         register(RequestProfilePacket.class,id++,NetworkDirection.PLAY_TO_SERVER,
                 RequestProfilePacket::encode,RequestProfilePacket::decode,RequestProfilePacket::handle);
         register(SyncProfilePacket.class,id++,NetworkDirection.PLAY_TO_CLIENT,

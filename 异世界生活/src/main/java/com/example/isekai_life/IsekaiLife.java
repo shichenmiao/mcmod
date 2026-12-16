@@ -76,6 +76,9 @@ public class IsekaiLife {
         com.example.isekai_life.guild.facility.TrainingDojo.registerFeedback();
         com.example.isekai_life.guild.companion.CompanionMenu.MENUS.register(modBus);
         ModItems.register(modBus);
+        if (net.minecraftforge.fml.ModList.get().isLoaded("curios"))
+            com.example.isekai_life.curios.CuriosSlotRegistry.install();
+        com.example.isekai_life.inventory.WorkMenus.ALL.register(modBus);
         com.example.isekai_life.enchanting.RunicEnchantMenu.MENUS.register(modBus);
         com.example.isekai_life.enchanting.RunicRecipe.RECIPES.register(modBus);
         ModBlocks.register(modBus);

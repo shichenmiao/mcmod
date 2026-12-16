@@ -14,19 +14,15 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 
 import javax.annotation.Nullable;
-import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 
 /**
  * 永效炼金戒指：stacksTo(1)、Rarity.RARE。
@@ -34,8 +30,7 @@ import java.util.function.Consumer;
  * <p>效果 ID 存在物品 NBT {@code "isekai:ring_effect"} 中，只接受白名单里的原版效果
  * （{@link #WHITELIST}），按固定 Lv.I（amplifier 0）赋予。</p>
  *
- * <p>事件监听每 20 tick 检查玩家是否佩戴/携带该戒指：主副手、物品栏、装备栏，
- * 以及装了 Curios 时的饰品槽（反射读取，避免引入 Curios 的编译期依赖）。</p>
+ * 每秒刷新已佩戴的戒指。未安装 Curios 时检查快捷栏与副手。
  */
 @Mod.EventBusSubscriber(modid = "isekai_life")
 public class ItemAlchemyRing extends Item {
@@ -135,15 +130,9 @@ public class ItemAlchemyRing extends Item {
         if (player == null) {
             return;
         }
-        applyFromStack(player, player.getMainHandItem());
-        applyFromStack(player, player.getOffhandItem());
-        for (ItemStack stack : player.getInventory().items) {
-            applyFromStack(player, stack);
-        }
-        for (ItemStack stack : player.getInventory().armor) {
-            applyFromStack(player, stack);
-        }
-        forEachCuriosRing(player, stack -> applyFromStack(player, stack));
+        if (ModList.get().isLoaded("curios")) {
+            com.example.isekai_life.curios.CuriosSlotRegistry.rings(player,stack->applyFromStack(player,stack));
+        } else applyFromStack(player,com.example.isekai_life.curios.sins.CuriosLookup.worn(player,ModItems.ALCHEMY_RING.get()));
     }
 
     private static void applyFromStack(Player player, ItemStack stack) {
@@ -177,51 +166,4 @@ public class ItemAlchemyRing extends Item {
         }
     }
 
-    /** 反射遍历 Curios 饰品槽里佩戴的戒指（未装 Curios 或接口不匹配时静默跳过）。 */
-    private static void forEachCuriosRing(Player player, Consumer<ItemStack> consumer) {
-        if (!ModList.get().isLoaded("curios")) {
-            return;
-        }
-        try {
-            Class<?> api = Class.forName("top.theillusivec4.curios.api.CuriosApi");
-            Object inventoryOptional = api.getMethod("getCuriosInventory", LivingEntity.class)
-                    .invoke(null, player);
-            if (!(inventoryOptional instanceof LazyOptional<?> lazy) || !lazy.isPresent()) {
-                return;
-            }
-            Object handler = lazy.orElse(null);
-            if (handler == null) {
-                return;
-            }
-            Class<?> handlerIface = Class.forName(
-                    "top.theillusivec4.curios.api.type.capability.ICuriosItemHandler");
-            Map<?, ?> curios = (Map<?, ?>) handlerIface.getMethod("getCurios").invoke(handler);
-            if (curios == null) {
-                return;
-            }
-            Class<?> stacksHandlerIface = Class.forName(
-                    "top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler");
-            Class<?> dynamicIface = Class.forName(
-                    "top.theillusivec4.curios.api.type.inventory.IDynamicStackHandler");
-            Method getStacks = stacksHandlerIface.getMethod("getStacks");
-            Method getSlots = dynamicIface.getMethod("getSlots");
-            Method getStackInSlot = dynamicIface.getMethod("getStackInSlot", int.class);
-            for (Object entry : curios.values()) {
-                Object stacks = getStacks.invoke(entry);
-                if (stacks == null) {
-                    continue;
-                }
-                int slots = (int) getSlots.invoke(stacks);
-                for (int i = 0; i < slots; i++) {
-                    Object slotStack = getStackInSlot.invoke(stacks, i);
-                    if (slotStack instanceof ItemStack ringStack && !ringStack.isEmpty()
-                            && ringStack.is(ModItems.ALCHEMY_RING.get())) {
-                        consumer.accept(ringStack);
-                    }
-                }
-            }
-        } catch (Throwable ignored) {
-            // Curios 未装 / 版本接口变化：物品栏与装备栏的主路径仍然有效
-        }
-    }
 }

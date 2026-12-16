@@ -21,11 +21,12 @@ public class ReceptionistScreen extends Screen {
     }
     public static void show(DeskPacket packet){
         var mc=Minecraft.getInstance();
+        if(packet.page()==6){mc.setScreen(new ArtisanOrderScreen(packet));return;}
         if(packet.entity()==-1||packet.page()==5){
             mc.setScreen(new GuildBoardScreen(packet));
             return;
         }
-        if(mc.screen instanceof ReceptionistScreen s&&!(s instanceof GuildBoardScreen)&&s.data.entity()==packet.entity()){
+        if(mc.screen instanceof ReceptionistScreen s&&!(s instanceof GuildBoardScreen)&&!(s instanceof ArtisanOrderScreen)&&s.data.entity()==packet.entity()){
             if(s.data.page()!=packet.page())s.offset=0;
             s.pending="";
             s.dragged=-1;

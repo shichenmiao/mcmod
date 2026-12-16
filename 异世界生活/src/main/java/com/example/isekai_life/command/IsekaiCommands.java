@@ -11,6 +11,10 @@ import com.example.isekai_life.profession.AlchemistRules;
 import com.example.isekai_life.profession.Profession;
 import com.example.isekai_life.profession.ProfessionData;
 import com.example.isekai_life.profession.ProfessionHandler;
+import com.example.isekai_life.profession.ProfessionRules;
+import com.example.isekai_life.profession.ProfessionTalent;
+import com.example.isekai_life.profession.ProfessionTalentData;
+import com.example.isekai_life.profession.TalentCatalog;
 import com.example.isekai_life.berserker.BerserkerAttributes;
 import com.example.isekai_life.berserker.BerserkerHandler;
 import com.example.isekai_life.berserker.BerserkerMath;
@@ -34,6 +38,8 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -160,12 +166,33 @@ public final class IsekaiCommands {
                                                         .map(Profession::id),
                                                 builder))
                                         .executes(IsekaiCommands::signProfession)))
+                        // set 与 sign 同义：新副职业（chef / weaver / miner 等）一律走 Profession.byId 自动识别
+                        .then(Commands.literal("set")
+                                .then(Commands.argument("id", StringArgumentType.word())
+                                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(
+                                                Arrays.stream(Profession.catalog())
+                                                        .filter(Profession::isAvailable)
+                                                        .map(Profession::id),
+                                                builder))
+                                        .executes(IsekaiCommands::signProfession)))
                         .then(Commands.literal("clear")
                                 .executes(IsekaiCommands::clearProfession))
                         .then(Commands.literal("xp")
                                 .requires(source -> source.hasPermission(2))
                                 .then(Commands.argument("amount", IntegerArgumentType.integer(0, 99999))
-                                        .executes(IsekaiCommands::setProfessionXp))))
+                                        .executes(IsekaiCommands::setProfessionXp)))
+                        // 测试命令：直接把副职业等级设为指定等级（绕过练级，方便验收矿工之眼等天赋）
+                        .then(Commands.literal("level")
+                                .requires(source -> source.hasPermission(2))
+                                .then(Commands.argument("level", IntegerArgumentType.integer(1, 9))
+                                        .executes(IsekaiCommands::setProfessionLevel)))
+                        // 测试命令：天赋一键全解锁 / 清空
+                        .then(Commands.literal("talent")
+                                .requires(source -> source.hasPermission(2))
+                                .then(Commands.literal("unlock_all")
+                                        .executes(IsekaiCommands::unlockAllProfessionTalents))
+                                .then(Commands.literal("clear")
+                                        .executes(IsekaiCommands::clearProfessionTalents))))
                 // 炼药锅：看投料表与准星锅里现在是什么。调配方/查「为什么投不进去」用。
                 .then(Commands.literal("brewing")
                         .executes(IsekaiCommands::brewingLook)
@@ -600,7 +627,7 @@ public final class IsekaiCommands {
         int level = ProfessionData.level(player);
         int xp = ProfessionData.xp(player);
         reply(context, Component.translatable("isekai.command.profession.state",
-                profession.displayName(), level, xp, AlchemistRules.levelCeilXp(level)));
+                profession.displayName(), level, xp, ProfessionRules.levelCeilXp(profession, level)));
         if (profession == Profession.ALCHEMIST) {
             reply(context, Component.translatable("isekai.command.profession.yield",
                     BrewingRules.potionsPerBrew(level,
@@ -617,6 +644,7 @@ public final class IsekaiCommands {
         Profession target = Profession.byId(id);
         if (!target.isAvailable()) {
             reply(context, Component.translatable("isekai.message.profession_invalid"));
+            reply(context, Component.literal("可用副职业：" + availableProfessionIds()));
             return 0;
         }
         boolean ok = ProfessionHandler.sign(player, target);
@@ -645,6 +673,75 @@ public final class IsekaiCommands {
         reply(context, Component.translatable("isekai.command.profession.xp_set", amount,
                 ProfessionData.level(player)));
         return 1;
+    }
+
+    /** /isekai profession level &lt;1..9&gt;（OP 2）：直接把当前副职业熟练度设为该等级下限。 */
+    private static int setProfessionLevel(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        ProfessionData.ensureDefaults(player);
+        Profession profession = ProfessionData.profession(player);
+        if (!profession.isReal()) {
+            reply(context, Component.literal("请先选择副职业：/isekai profession set <职业>（可用："
+                    + availableProfessionIds() + "）"));
+            return 0;
+        }
+        int targetLevel = IntegerArgumentType.getInteger(context, "level");
+        int xp = ProfessionRules.levelFloorXp(profession, targetLevel);
+        player.getPersistentData().putInt(ProfessionData.NBT_XP, xp);
+        ProfessionHandler.syncNow(player);
+        reply(context, Component.literal("已将「" + profession.displayName().getString()
+                + "」设为 Lv." + ProfessionData.level(player) + "（熟练度 " + xp + "）"));
+        return 1;
+    }
+
+    /** /isekai profession talent unlock_all（OP 2）：直接写入全部天赋并补到满级。 */
+    private static int unlockAllProfessionTalents(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        ProfessionData.ensureDefaults(player);
+        Profession profession = ProfessionData.profession(player);
+        if (!profession.isReal()) {
+            reply(context, Component.literal("请先选择副职业：/isekai profession set <职业>（可用："
+                    + availableProfessionIds() + "）"));
+            return 0;
+        }
+        // 满级自动补齐：等级由熟练度推导，直接写满级下限即可
+        int maxLevel = ProfessionRules.maxLevel(profession);
+        int maxLevelXp = ProfessionRules.levelFloorXp(profession, maxLevel);
+        if (ProfessionData.xp(player) < maxLevelXp) {
+            player.getPersistentData().putInt(ProfessionData.NBT_XP, maxLevelXp);
+        }
+        // 调试命令跳过点数/前置校验：直接写入 ProfessionTalentData 使用的 NBT 键
+        ListTag talents = new ListTag();
+        for (ProfessionTalent talent : TalentCatalog.of(profession)) {
+            talents.add(StringTag.valueOf(talent.id()));
+        }
+        if (talents.isEmpty()) {
+            player.getPersistentData().remove(ProfessionTalentData.NBT_TALENTS);
+        } else {
+            player.getPersistentData().put(ProfessionTalentData.NBT_TALENTS, talents);
+        }
+        ProfessionHandler.syncNow(player);
+        reply(context, Component.literal("已解锁「" + profession.displayName().getString()
+                + "」全部天赋（" + talents.size() + " 个），当前 Lv." + ProfessionData.level(player)));
+        return 1;
+    }
+
+    /** /isekai profession talent clear（OP 2）：清空当前副职业已学天赋并同步。 */
+    private static int clearProfessionTalents(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        ProfessionData.ensureDefaults(player);
+        ProfessionTalentData.clear(player);
+        ProfessionHandler.syncNow(player);
+        reply(context, Component.literal("已清空当前副职业的全部天赋"));
+        return 1;
+    }
+
+    /** 当前真正可修习的副职业 id，逗号分隔，用于列出新职业。 */
+    private static String availableProfessionIds() {
+        return Arrays.stream(Profession.catalog())
+                .filter(Profession::isAvailable)
+                .map(Profession::id)
+                .collect(java.util.stream.Collectors.joining(", "));
     }
 
     // ------------------------------------------------------------------

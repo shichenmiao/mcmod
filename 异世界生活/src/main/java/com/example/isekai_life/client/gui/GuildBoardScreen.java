@@ -127,8 +127,9 @@ public class GuildBoardScreen extends ReceptionistScreen {
         left=(width-w)/2;
         top=(height-228)/2;
         if(data.entity()==-1){
-            button(left+7,top+6,w/2-8,"每日委托",()->send(0,""));
-            button(width/2+1,top+6,w/2-8,"发布悬赏",()->send(1,""));
+            button(left+7,top+6,w/3-6,"每日委托",()->send(0,""));
+            button(left+5+w/3,top+6,w/3-6,"发布悬赏",()->send(1,""));
+            button(left+3+2*w/3,top+6,w/3-10,"职业代工",()->send(6,"artisan"));
         }else button(left+7,top+6,100,"‹ 名册外派",()->send(4,""));
         int split=Math.min(w*42/100,w-183);
         right=left+split+4;span=w-split-11;

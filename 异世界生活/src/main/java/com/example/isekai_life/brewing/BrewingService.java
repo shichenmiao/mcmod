@@ -111,7 +111,40 @@ public final class BrewingService {
         }
 
         // 4) 空玻璃瓶 = 装一瓶（锅还没成药时，这一下同时完成「起锅/锁定」）
-        if (held.is(Items.GLASS_BOTTLE)) {
+        if (held.is(ModItems.CONCENTRATED_STABILIZER.get())) {
+            if (water && !cauldron.stabilized() && !cauldron.hasPotion()) {
+                cauldron.stabilize();
+                if (!player.isCreative()) held.shrink(1);
+                player.displayClientMessage(Component.literal("凝萃稳定剂已投入 · 本锅免稀释"),true);
+            } else player.displayClientMessage(Component.literal("请在加水后、成锅前放入一份稳定剂"),true);
+            return InteractionResult.SUCCESS;
+        }
+        if (held.is(Items.GUNPOWDER) || held.is(Items.DRAGON_BREATH)) {
+            player.displayClientMessage(Component.literal("请用空炼金弹壳分装成锅药液"),true);
+            return InteractionResult.SUCCESS;
+        }
+        if (held.is(ModItems.RING_BASE.get())) {
+            if (ProfessionData.has(player,Profession.ALCHEMIST) && cauldron.stabilized() && water
+                    && (cauldron.hasPotion() || lockBrew(player,level,pos,cauldron,heat))
+                    && cauldron.servings()==cauldron.batch() && cauldron.brewedEffects().size()==1) {
+                var fx=cauldron.brewedEffects().get(0).getEffect();
+                var id=net.minecraftforge.registries.ForgeRegistries.MOB_EFFECTS.getKey(fx);
+                var ring=new ItemStack(ModItems.ALCHEMY_RING.get());
+                if (id!=null && id.getNamespace().equals("minecraft") && Set.of("speed","strength","regeneration",
+                        "jump_boost","night_vision","fire_resistance","water_breathing").contains(id.getPath())
+                        && cauldron.brewedEffects().get(0).getAmplifier()==0
+                        && ItemAlchemyRing.setStoredEffect(ring,id.toString())) {
+                    if (!player.isCreative()) held.shrink(1);
+                    player.getInventory().placeItemBackInInventory(ring);
+                    finishPot(player,level,pos,state,cauldron);
+                    return InteractionResult.SUCCESS;
+                }
+            }
+            player.displayClientMessage(Component.literal("灌注需要炼药师、稳定剂与完整单效 I 级药液，且效果须可灌注"),true);
+            return InteractionResult.SUCCESS;
+        }
+        if (held.is(Items.GLASS_BOTTLE) || (held.is(ModItems.OIL_JAR.get()) || held.is(ModItems.ALCHEMY_FLASK.get())
+                || held.is(ModItems.ELIXIR_VIAL.get())) && net.minecraft.world.item.alchemy.PotionUtils.getMobEffects(held).isEmpty()) {
             bottle(player, level, pos, state, cauldron, held, hand, water, heat);
             return InteractionResult.SUCCESS;
         }
@@ -164,6 +197,7 @@ public final class BrewingService {
 
     private static void status(Player player, BrewingCauldronBlockEntity cauldron,
                                boolean water, boolean heat) {
+        if (cauldron.stabilized()) player.displayClientMessage(Component.literal("凝萃稳定剂 · 已投入，本锅免稀释"),false);
         Component waterText = Component.translatable(water
                 ? "isekai.message.brewing.status.water_yes"
                 : "isekai.message.brewing.status.water_no");
@@ -375,11 +409,14 @@ public final class BrewingService {
             return;
         }
 
+        BrewedPotionType type=held.is(ModItems.OIL_JAR.get())?BrewedPotionType.OIL:
+                held.is(ModItems.ALCHEMY_FLASK.get())?BrewedPotionType.FLASK:
+                held.is(ModItems.ELIXIR_VIAL.get())?BrewedPotionType.ELIXIR:cauldron.potionType();
         int remaining = cauldron.takeOneServing();
         if (!player.getAbilities().instabuild) {
             held.shrink(1);
         }
-        giveBottle(player, cauldron);
+        giveBottle(player,cauldron,type);
         level.playSound(null, pos, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS, 1.0F, 1.0F);
         cauldron.syncToClient();
 
@@ -413,7 +450,7 @@ public final class BrewingService {
         }
         for (int i = 0; i < toFill; i++) {
             cauldron.takeOneServing();
-            giveBottle(player, cauldron);
+            giveBottle(player,cauldron,cauldron.potionType());
         }
         level.playSound(null, pos, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS, 1.0F, 1.2F);
         if (!player.getAbilities().instabuild && ladle.isDamageableItem()) {
@@ -462,7 +499,7 @@ public final class BrewingService {
         int batch = level.getRandom().nextInt(0x10000);
         BrewerStamp stamp = BrewerStamp.of(player, profession, level0, level.getGameTime(), batch);
 
-        cauldron.beginBrew(effects, potionTypeOf(cauldron), servings, stamp.save());
+        cauldron.beginBrew(effects, BrewedPotionType.NORMAL, servings, stamp.save());
         // 材料已经变成药水：清掉投料清单（颜色保留，锅里的水仍是药色）
         cauldron.clearIngredients();
 
@@ -489,9 +526,17 @@ public final class BrewingService {
     }
 
     /** 发一瓶（从冻结的效果与档案复制）。 */
-    private static void giveBottle(Player player, BrewingCauldronBlockEntity cauldron) {
+    private static void giveBottle(Player player, BrewingCauldronBlockEntity cauldron,BrewedPotionType type) {
         BrewerStamp stamp = cauldron.stamp();
-        ItemStack potion = cauldron.potionType().create(cauldron.brewedEffects(), stamp);
+        boolean alchemist=stamp!=null && stamp.profession()==Profession.ALCHEMIST;
+        boolean stable=cauldron.stabilized() || type==BrewedPotionType.OIL &&
+                ProfessionData.has(player,Profession.ALCHEMIST) && ProfessionTalentData.has(player,com.example.isekai_life.profession.AlchemistTalent.VENOM_TEMPER);
+        int count=cauldron.brewedEffects().size();
+        double scale=BrewingRules.potency(alchemist,count,stable)*(type==BrewedPotionType.FLASK?.75:type==BrewedPotionType.ELIXIR?.60:1);
+        var dose=cauldron.brewedEffects().stream().map(f->new MobEffectInstance(f.getEffect(),
+                Math.max(1,(int)Math.round(f.getDuration()*scale)),BrewingRules.amplifier(f.getAmplifier(),alchemist,count,stable),
+                f.isAmbient(),f.isVisible(),f.showIcon())).toList();
+        ItemStack potion=type.create(dose,stamp);
         if (player instanceof net.minecraft.server.level.ServerPlayer brewer) {
             com.example.isekai_life.guild.merchant.GuildMerchant.resonance(brewer, cauldron.getBlockPos(), potion);
         }

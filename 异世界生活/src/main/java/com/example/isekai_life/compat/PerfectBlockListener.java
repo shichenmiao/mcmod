@@ -51,6 +51,14 @@ public final class PerfectBlockListener {
      */
     @SubscribeEvent
     public static void onPerfectAction(PerfectActionEvent event) {
+        {
+            var p=event.getPlayer();
+            com.example.isekai_life.curios.sins.BewitchingVenomHandler.activate(p);
+            if (event.getType()==PerfectActionType.PERFECT_BLOCK) {
+                com.example.isekai_life.curios.sins.CrownOfPermafrostHandler.parry(p);
+                p.getPersistentData().putLong("isekai:ore_parry",p.level().getGameTime()+5);
+            }
+        }
         if (event.getType() == PerfectActionType.PERFECT_DODGE) {
             AssassinHandler.onPerfectDodge(event.getPlayer(), event.getElapsedTicks());
             // 游侠：完美闪避 → 极限流派升到 2 倍增伤 / 迅捷流派多留 2 支箭。

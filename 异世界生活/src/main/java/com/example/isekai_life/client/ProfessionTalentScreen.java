@@ -53,13 +53,19 @@ public class ProfessionTalentScreen extends Screen {
     private static final int NODE_SIZE = 44;
     private static final int NODE_GAP = 16;
     private static final int ICON_SIZE = 32;
-    private static final int ICON_INSET = (NODE_SIZE - ICON_SIZE) / 2;
+
+    /** 4 列及以上（如矿工）收窄节点与列步进：3*46 + 36 = 174px，落在 x=16..190。 */
+    private static final int COMPACT_NODE_SIZE = 36;
+    private static final int COMPACT_NODE_GAP = 10;
+    private static final int COMPACT_ICON_SIZE = 24;
 
     private static final int TREE_X = 20;
+    private static final int COMPACT_TREE_X = 16;
     private static final int TREE_Y = 36;
 
     private static final int DETAIL_X = 200;
-    private static final int DETAIL_WIDTH = 188;
+    /** 树右沿与右侧描述区之间的最小安全边距。 */
+    private static final int DETAIL_GAP = 12;
 
     private static final int BUTTON_Y = 196;
     private static final int BUTTON_W = 56;
@@ -70,6 +76,10 @@ public class ProfessionTalentScreen extends Screen {
 
     private int panelX;
     private int panelY;
+    /** 当前职业树的最大列索引（至少按 2 算，保证 3 列及以下维持原布局）。 */
+    private int maxColumn = 2;
+    /** 是否启用 4 列及以上紧凑布局。 */
+    private boolean compactTree;
 
     private Button learnButton;
     private Button forgetButton;
@@ -94,18 +104,24 @@ public class ProfessionTalentScreen extends Screen {
         this.panelX = (this.width - PANEL_WIDTH) / 2;
         this.panelY = (this.height - PANEL_HEIGHT) / 2;
 
+        this.maxColumn = 2;
+        for (ProfessionTalent talent : this.catalog()) {
+            this.maxColumn = Math.max(this.maxColumn, talent.column());
+        }
+        this.compactTree = this.maxColumn >= 3;
+
         this.selected = this.firstSelected();
 
         this.learnButton = this.addRenderableWidget(Button.builder(
                         Component.translatable("isekai.screen.talent.learn"),
                         button -> this.onLearnPressed())
-                .bounds(this.panelX + TREE_X, this.panelY + BUTTON_Y, BUTTON_W, BUTTON_H)
+                .bounds(this.panelX + this.treeX(), this.panelY + BUTTON_Y, BUTTON_W, BUTTON_H)
                 .build());
 
         this.forgetButton = this.addRenderableWidget(Button.builder(
                         Component.translatable("isekai.screen.talent.forget"),
                         button -> this.onForgetPressed())
-                .bounds(this.panelX + TREE_X + BUTTON_W + 6, this.panelY + BUTTON_Y, BUTTON_W, BUTTON_H)
+                .bounds(this.panelX + this.treeX() + BUTTON_W + 6, this.panelY + BUTTON_Y, BUTTON_W, BUTTON_H)
                 .build());
 
         this.addRenderableWidget(Button.builder(
@@ -204,7 +220,8 @@ public class ProfessionTalentScreen extends Screen {
             for (ProfessionTalent talent : this.catalog()) {
                 int x = this.nodeX(talent.column());
                 int y = this.nodeY(talent.row());
-                if (hitTest(x, y, NODE_SIZE, NODE_SIZE, mouseX, mouseY)) {
+                int size = this.nodeSize();
+                if (hitTest(x, y, size, size, mouseX, mouseY)) {
                     if (this.selected != talent) {
                         // 换选中就取消待确认：避免「点了 A 的遗忘，又去点 B，结果忘了 A」
                         this.pendingForget = null;
@@ -258,10 +275,11 @@ public class ProfessionTalentScreen extends Screen {
         boolean half = ClientProfessionData.hasTalent(parent.id());
         int color = lit ? 0xFF3FA34D : (half ? 0xFF7A6A3A : 0xFF3A3034);
 
-        int px = this.nodeX(parent.column()) + NODE_SIZE / 2;
-        int py = this.nodeY(parent.row()) + NODE_SIZE / 2;
-        int cx = this.nodeX(child.column()) + NODE_SIZE / 2;
-        int cy = this.nodeY(child.row()) + NODE_SIZE / 2;
+        int halfSize = this.nodeSize() / 2;
+        int px = this.nodeX(parent.column()) + halfSize;
+        int py = this.nodeY(parent.row()) + halfSize;
+        int cx = this.nodeX(child.column()) + halfSize;
+        int cy = this.nodeY(child.row()) + halfSize;
         int midX = (px + cx) / 2;
 
         graphics.fill(px, py - 1, midX, py + 1, color);
@@ -270,10 +288,11 @@ public class ProfessionTalentScreen extends Screen {
     }
 
     private void renderNode(GuiGraphics graphics, ProfessionTalent talent, int mouseX, int mouseY) {
+        int size = this.nodeSize();
         int x = this.nodeX(talent.column());
         int y = this.nodeY(talent.row());
         boolean learned = ClientProfessionData.hasTalent(talent.id());
-        boolean hovered = hitTest(x, y, NODE_SIZE, NODE_SIZE, mouseX, mouseY);
+        boolean hovered = hitTest(x, y, size, size, mouseX, mouseY);
         boolean isSelected = talent == this.selected;
 
         TalentRules.State state = learned
@@ -282,20 +301,23 @@ public class ProfessionTalentScreen extends Screen {
                 ClientProfessionData.getTalents()).state();
 
         int fillColor = isSelected ? 0xFF2C1A1C : (hovered ? 0xFF241618 : 0xFF1A1012);
-        graphics.fill(x, y, x + NODE_SIZE, y + NODE_SIZE, fillColor);
-        drawBorder(graphics, x, y, NODE_SIZE, NODE_SIZE, stateColor(state, isSelected));
+        graphics.fill(x, y, x + size, y + size, fillColor);
+        drawBorder(graphics, x, y, size, size, stateColor(state, isSelected));
 
         ResourceLocation icon = new ResourceLocation(IsekaiLife.MOD_ID, talent.iconPath());
-        // ⚠ 9 参 blit：7 参重载把 UV 基准写死 256×256，32×32 图标只会画出左上 1/8
-        graphics.blit(icon, x + ICON_INSET, y + 2, 0.0F, 0.0F,
-                ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
+        int iconSize = this.iconSize();
+        int inset = this.iconInset();
+        // ⚠ 9 参 blit：7 参重载把 UV 基准写死 256×256，32×32 图标只会画出左上 1/8；
+        // 目标宽高用 iconSize、贴图基准固定 ICON_SIZE，紧凑布局下才能把 32×32 缩到 24×24。
+        graphics.blit(icon, x + inset, y + 2, 0.0F, 0.0F,
+                iconSize, iconSize, ICON_SIZE, ICON_SIZE);
         if (state == TalentRules.State.LOCKED) {
-            graphics.fill(x + ICON_INSET, y + 2,
-                    x + ICON_INSET + ICON_SIZE, y + 2 + ICON_SIZE, 0x99000000);
+            graphics.fill(x + inset, y + 2,
+                    x + inset + iconSize, y + 2 + iconSize, 0x99000000);
         }
 
         graphics.drawCenteredString(this.font, Component.translatable(talent.nameKey()),
-                x + NODE_SIZE / 2, y + NODE_SIZE - 9,
+                x + size / 2, y + size - 9,
                 learned ? 0xFF8CE89A : 0xFFD8C8C8);
     }
 
@@ -309,7 +331,7 @@ public class ProfessionTalentScreen extends Screen {
     }
 
     private void renderDetail(GuiGraphics graphics) {
-        int x = this.panelX + DETAIL_X;
+        int x = this.panelX + this.detailX();
         int y = this.panelY + 36;
         if (this.selected == null) {
             return;
@@ -330,7 +352,7 @@ public class ProfessionTalentScreen extends Screen {
                 x, y + 24, 0xFFA89A8A, false);
 
         List<FormattedCharSequence> lines = this.font.split(
-                Component.translatable(talent.descKey()), DETAIL_WIDTH);
+                Component.translatable(talent.descKey()), this.detailWidth());
         for (int i = 0; i < Math.min(lines.size(), 5); i++) {
             graphics.drawString(this.font, lines.get(i), x, y + 40 + i * 11, 0xFFB0A0A0, false);
         }
@@ -345,7 +367,7 @@ public class ProfessionTalentScreen extends Screen {
                     ClientProfessionData.getTalents());
             Component hint = Component.translatable("isekai.screen.talent.forget_hint",
                     plan.size(), TalentRules.refund(plan));
-            List<FormattedCharSequence> hintLines = this.font.split(hint, DETAIL_WIDTH);
+            List<FormattedCharSequence> hintLines = this.font.split(hint, this.detailWidth());
             for (int i = 0; i < Math.min(hintLines.size(), 2); i++) {
                 graphics.drawString(this.font, hintLines.get(i), x,
                         y + 118 + i * 11, 0xFFD0A050, false);
@@ -371,8 +393,40 @@ public class ProfessionTalentScreen extends Screen {
         };
     }
 
+    private int nodeSize() {
+        return this.compactTree ? COMPACT_NODE_SIZE : NODE_SIZE;
+    }
+
+    private int iconSize() {
+        return this.compactTree ? COMPACT_ICON_SIZE : ICON_SIZE;
+    }
+
+    private int iconInset() {
+        return (this.nodeSize() - this.iconSize()) / 2;
+    }
+
+    private int treeX() {
+        return this.compactTree ? COMPACT_TREE_X : TREE_X;
+    }
+
+    private int colStep() {
+        return this.nodeSize() + (this.compactTree ? COMPACT_NODE_GAP : NODE_GAP);
+    }
+
+    /** 右侧描述区起点：4 列时紧跟树右沿再留 12px 安全边距；3 列及以下保持原 200。 */
+    private int detailX() {
+        if (!this.compactTree) {
+            return DETAIL_X;
+        }
+        return this.treeX() + this.maxColumn * this.colStep() + this.nodeSize() + DETAIL_GAP;
+    }
+
+    private int detailWidth() {
+        return PANEL_WIDTH - this.detailX() - DETAIL_GAP;
+    }
+
     private int nodeX(int column) {
-        return this.panelX + TREE_X + column * (NODE_SIZE + NODE_GAP);
+        return this.panelX + this.treeX() + column * this.colStep();
     }
 
     private int nodeY(int row) {

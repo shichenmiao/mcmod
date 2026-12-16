@@ -32,6 +32,18 @@ public final class ModEntities {
                     .updateInterval(1)
                     .build("thrown_dagger"));
 
+    public static final RegistryObject<EntityType<com.example.isekai_life.entity.MirageDecoyEntity>> MIRAGE =
+            ENTITIES.register("mirage_decoy",()->EntityType.Builder.<com.example.isekai_life.entity.MirageDecoyEntity>of(
+                    com.example.isekai_life.entity.MirageDecoyEntity::new,MobCategory.MISC).sized(.6f,1.8f)
+                    .clientTrackingRange(8).updateInterval(1).noSave().build("mirage_decoy"));
+    public static final RegistryObject<EntityType<com.example.isekai_life.entity.ThrownAlchemyFlask>> FLASK =
+            ENTITIES.register("thrown_alchemy_flask",()->EntityType.Builder.<com.example.isekai_life.entity.ThrownAlchemyFlask>of(
+                    com.example.isekai_life.entity.ThrownAlchemyFlask::new,MobCategory.MISC).sized(.25f,.25f)
+                    .clientTrackingRange(8).updateInterval(1).noSave().build("thrown_alchemy_flask"));
+    public static final RegistryObject<EntityType<com.example.isekai_life.entity.DirectionalDynamiteEntity>> DYNAMITE =
+            ENTITIES.register("directional_dynamite",()->EntityType.Builder.<com.example.isekai_life.entity.DirectionalDynamiteEntity>of(
+                    com.example.isekai_life.entity.DirectionalDynamiteEntity::new,MobCategory.MISC).sized(.3f,.3f)
+                    .clientTrackingRange(8).updateInterval(1).noSave().build("directional_dynamite"));
     private ModEntities() {
     }
 

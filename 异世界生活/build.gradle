@@ -122,6 +122,7 @@ dependencies {
 
     // 匠魂 / Mantle：只编译期。运行时由整合包提供（缺装时锻造师整条链路由
     // ProfessionModGate 挡在外面，不会加载 compat 类，见 IsekaiLife）。
+    compileOnly fileTree(dir: 'D:/mc/史诗战斗/versions/测试/mods', include: ['curios-forge-*.jar'])
     compileOnly tinkersJar
     compileOnly mantleJar
 

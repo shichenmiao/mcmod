@@ -11,11 +11,16 @@
     "common.ResurrectionExecuteMixin",
     "common.CombatEvolutionAssassinateMixin",
     "common.GuildScribeMixin",
-    "common.CastingXpMixin"
+    "common.CastingXpMixin",
+    "common.SplashVenomMixin",
+    "common.DrinkVenomMixin",
+    "common.FrostProjectileMixin",
+    "common.PrecisionMiningMixin"
   ],
   "client": [
     "client.HumanoidArmorLayerMixin",
-    "client.EntityInvisibilityMixin"
+    "client.EntityInvisibilityMixin",
+    "client.FrozenShotMixin"
   ],
   "injectors": {
     "defaultRequire": 0

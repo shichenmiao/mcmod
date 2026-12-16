@@ -102,6 +102,8 @@ public record WeaverStamp(UUID weaverId, String weaverName, int weaverLevel, int
             tooltip.add(stamp.weaverLine().copy().withStyle(ChatFormatting.LIGHT_PURPLE));
             tooltip.add(stamp.levelLine().copy().withStyle(ChatFormatting.AQUA));
             tooltip.add(stamp.tierLine().copy().withStyle(ChatFormatting.GRAY));
+            int buffer=stack.getTagElement(TAG).getInt("source_buffer");
+            if (buffer>0) tooltip.add(Component.literal("魔源缓冲 "+buffer).withStyle(ChatFormatting.AQUA));
         }, () -> tooltip.add(Component.translatable("isekai.weaver.stamp.none")
                 .withStyle(ChatFormatting.DARK_GRAY)));
     }

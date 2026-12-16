@@ -354,15 +354,13 @@ public final class WeaverCurioHandler {
         if (!WeaverRules.hasActiveSachet(ProfessionTalentData.learned(player))) {
             return;
         }
-        if (player.getHealth() >= player.getMaxHealth()) {
-            return;
-        }
+        if (com.example.isekai_life.item.ItemPotionPouch.equipped(player).isEmpty()) return;
         long now = player.level().getGameTime();
         boolean inCombat = now - LAST_COMBAT_TICK.getOrDefault(player.getUUID(), -1000L) <= 100L;
         if (inCombat) {
             return;
         }
-        player.heal(1.0F);
+        if (PlayerData.getOath(player)!=BloodOath.MAGICIAN || !restoreMana(player,1)) player.heal(1.0F);
     }
 
     // ------------------------------------------------------------------

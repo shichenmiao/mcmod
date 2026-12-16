@@ -114,7 +114,7 @@ public final class MinerEvents {
         maybeDropByproduct(player, learned);
     }
 
-    private static boolean isOre(BlockState state) {
+    public static boolean isOre(BlockState state) {
         if (state == null || state.isAir()) {
             return false;
         }

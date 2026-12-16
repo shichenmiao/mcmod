@@ -1,0 +1,20 @@
+{
+  "display": {
+    "icon": {
+      "item": "isekai_life:nine_lives_cat_tail"
+    },
+    "title": {
+      "text": "馋嘴的代价"
+    },
+    "description": {
+      "text": "给九命猫之尾喂食"
+    },
+    "hidden": true,
+    "background": "minecraft:textures/gui/advancements/backgrounds/adventure.png"
+  },
+  "criteria": {
+    "feed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

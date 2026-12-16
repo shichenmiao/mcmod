@@ -25,6 +25,14 @@ public final class ModBlocks {
     public static final RegistryObject<Block> BREWING_CAULDRON = BLOCKS.register(
             "brewing_cauldron", BrewingCauldronBlock::new);
 
+    public static final RegistryObject<Block> LAVA_CRUST=BLOCKS.register("lava_crust",()->new Block(
+            Block.Properties.of().strength(-1,3600000).noLootTable()) {
+        @Override public void tick(net.minecraft.world.level.block.state.BlockState s,net.minecraft.server.level.ServerLevel l,
+                net.minecraft.core.BlockPos pos,net.minecraft.util.RandomSource random) {
+            l.setBlockAndUpdate(pos,net.minecraft.world.level.block.Blocks.LAVA.defaultBlockState());
+        }
+    });
+    public static final RegistryObject<Block> SOURCE_LOOM=BLOCKS.register("source_loom",com.example.isekai_life.weaving.SourceLoomBlock::new);
     public static final RegistryObject<Block> STONE_GUILD = BLOCKS.register("guild_cornerstone", com.example.isekai_life.guild.block.GuildCornerstoneBlock::new);
     public static final RegistryObject<Block> ANCHOR = BLOCKS.register("guild_module_anchor", () -> new Block(Block.Properties.of().strength(-1,3600000)));
     public static final RegistryObject<Block> DESK = BLOCKS.register("receptionist_anchor", () -> new Block(Block.Properties.of().strength(-1,3600000)));

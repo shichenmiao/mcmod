@@ -296,7 +296,7 @@ public final class BossProgressionHandler {
     // ------------------------------------------------------------------
 
     /** 是否算「Boss」：既有刺客口径（末影龙 / 凋灵 / 高血量）或命中配置/兜底映射。 */
-    private static boolean isBossEntity(LivingEntity entity) {
+    public static boolean isBossEntity(LivingEntity entity) {
         return AssassinHandler.isBoss(entity) || !bossTagsFor(entity).isEmpty();
     }
 

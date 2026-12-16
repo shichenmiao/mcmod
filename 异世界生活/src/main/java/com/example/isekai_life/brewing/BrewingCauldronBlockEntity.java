@@ -78,6 +78,9 @@ public class BrewingCauldronBlockEntity extends BlockEntity {
     /** 成锅后的效果（冻结副本）。 */
     private final List<MobEffectInstance> brewedEffects = new ArrayList<>();
     private BrewedPotionType potionType = BrewedPotionType.NORMAL;
+    private boolean stabilized;
+    public boolean stabilized() { return stabilized; }
+    public void stabilize() { stabilized=true; setChanged(); syncToClient(); }
     private int servings;
     private int batch;
     /** 起锅时冻结的炼药人快照（{@link BrewerStamp#save()} 的结果）。 */
@@ -166,6 +169,7 @@ public class BrewingCauldronBlockEntity extends BlockEntity {
      * @param effectLimit 药效条数上限（4 + 天赋）
      */
     public boolean canInsert(BrewingStage stage, Item item, int talentBonus, int effectLimit) {
+        if (item==net.minecraft.world.item.Items.GUNPOWDER || item==net.minecraft.world.item.Items.DRAGON_BREATH) return false;
         if (item == null) {
             return false;
         }
@@ -259,6 +263,7 @@ public class BrewingCauldronBlockEntity extends BlockEntity {
 
     /** 清掉成锅状态（水倒掉、装完最后一瓶、锅被破坏时调用）。 */
     public void clearBrew() {
+        this.stabilized=false;
         this.brewedEffects.clear();
         this.potionType = BrewedPotionType.NORMAL;
         this.servings = 0;
@@ -424,6 +429,7 @@ public class BrewingCauldronBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
+        tag.putBoolean("Concentrated",stabilized);
         tag.put(KEY_POWER, writeItems(this.powerAgents));
         tag.put(KEY_EFFECTS, writeItems(this.effectAgents));
         tag.put(KEY_ENHANCERS, writeItems(this.enhancerAgents));
@@ -445,6 +451,7 @@ public class BrewingCauldronBlockEntity extends BlockEntity {
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
+        stabilized=tag.getBoolean("Concentrated");
         this.powerAgents.clear();
         readItems(tag.getList(KEY_POWER, Tag.TAG_STRING), this.powerAgents);
         this.effectAgents.clear();
@@ -453,6 +460,7 @@ public class BrewingCauldronBlockEntity extends BlockEntity {
         readItems(tag.getList(KEY_ENHANCERS, Tag.TAG_STRING), this.enhancerAgents);
         this.modifierAgents.clear();
         readItems(tag.getList(KEY_MODIFIERS, Tag.TAG_STRING), this.modifierAgents);
+        this.modifierAgents.removeIf(item->item==net.minecraft.world.item.Items.GUNPOWDER || item==net.minecraft.world.item.Items.DRAGON_BREATH);
         this.brewerId = tag.getString(KEY_BREWER);
         this.brewerName = tag.getString(KEY_BREWER_NAME);
         this.startedAt = tag.getLong(KEY_STARTED);

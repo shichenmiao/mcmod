@@ -30,6 +30,14 @@ package com.example.isekai_life.brewing;
 public final class BrewingRules {
 
     /** 一锅最多几种药力剂。上限存在的意义是给「容量」一个天花板，避免药水无限叠效果。 */
+    public static double potency(boolean alchemist,int count,boolean stable) {
+        return stable?1.0:(alchemist?1.0:.60)*Math.max(.40,1-.15*Math.max(0,count-1));
+    }
+
+    public static int amplifier(int original,boolean alchemist,int count,boolean stable) {
+        return stable?original:Math.max(0,original-(alchemist?0:1)-(count>=3?1:0));
+    }
+
     public static final int MAX_POWER_AGENTS = 4;
 
     /** 一锅最多几条药效（再多的效果在物品栏 tooltip 里已经读不完了）。 */

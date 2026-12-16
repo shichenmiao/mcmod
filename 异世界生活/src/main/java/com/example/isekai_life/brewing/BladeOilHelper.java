@@ -66,6 +66,10 @@ public final class BladeOilHelper {
      * <p>同一效果再次涂抹只刷新该层（等级/时长/次数），不同效果各占一层；
      * 超过层数上限、或未点出 {@code BLADE_COATING} 却想注入负面效果时直接拒绝整次涂抹。</p>
      */
+    public static boolean applyOilToMainHand(Player player,ItemStack oil) {
+        return ItemOilJar.applyOilToWeapon(player,oil,player.getMainHandItem());
+    }
+
     public static boolean applyOil(Player player, ItemStack weapon, List<MobEffectInstance> effects) {
         if (player == null || weapon == null || weapon.isEmpty() || effects == null || effects.isEmpty()) {
             return false;

@@ -221,6 +221,8 @@ public final class BrewingCatalog {
                 MODIFIER.put(Items.DRAGON_BREATH, BrewingRules.ModifierKind.LINGERING);
                 MODIFIER.put(Items.FERMENTED_SPIDER_EYE, BrewingRules.ModifierKind.CORRUPT);
             }
+            // Container variants are determined only when drawing a serving.
+            MODIFIER.entrySet().removeIf(e->e.getValue()!=BrewingRules.ModifierKind.CORRUPT);
             built = true;
             IsekaiLife.LOGGER.info("[isekai_life] 炼药投料表已建立：药力 {} / 药效 {} / 增强 {} / 修饰 {}（{} ms）",
                     POWER.size(), EFFECT.size(), ENHANCE.size(), MODIFIER.size(),

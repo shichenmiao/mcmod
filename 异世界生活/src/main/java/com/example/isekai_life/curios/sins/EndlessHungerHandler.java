@@ -21,7 +21,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -51,7 +51,7 @@ public final class EndlessHungerHandler {
     /** 每 2 点伤害扣 1 点饱食度。 */
     private static final float DAMAGE_PER_FOOD_POINT = 2.0F;
 
-    /** 重入保护：反噬伤害调用 player.hurt 时，嵌套的 LivingHurtEvent 直接跳过本 Handler。 */
+    /** 重入保护：反噬伤害调用 player.hurt 时，嵌套的 LivingDamageEvent 直接跳过本 Handler。 */
     private static final ThreadLocal<Boolean> BACKLASH_GUARD = ThreadLocal.withInitial(() -> false);
 
     private EndlessHungerHandler() {
@@ -108,8 +108,7 @@ public final class EndlessHungerHandler {
     }
 
     /** 饱食锁定的伤害转移（60%）+ 暴食反噬本身不转移。 */
-    @SubscribeEvent
-    public static void onLivingHurt(LivingHurtEvent event) {
+    public static void onDamageAbsorb(LivingDamageEvent event) {
         if (BACKLASH_GUARD.get()) {
             return;
         }

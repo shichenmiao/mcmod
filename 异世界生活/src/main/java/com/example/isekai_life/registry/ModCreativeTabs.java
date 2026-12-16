@@ -92,6 +92,11 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.ENDLESS_HUNGER.get());
                         output.accept(ModItems.FURNACE_OF_WRATH.get());
                         output.accept(ModItems.GAMBLER_ABYSS.get());
+                        output.accept(ModItems.NINE_LIVES_CAT_TAIL.get());
+                        output.accept(ModItems.CROWN_OF_PERMAFROST.get());
+                        output.accept(ModItems.BEWITCHING_VENOM.get());
+                        output.accept(ModItems.TRUE_DELUSION.get());
+                        output.accept(ModItems.SOURCE_LOOM.get());
                     })
                     .build());
 

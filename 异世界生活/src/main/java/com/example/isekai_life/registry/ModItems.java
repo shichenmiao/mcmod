@@ -181,7 +181,7 @@ public final class ModItems {
 
     /** 炼药：药水袋（预留简单物品，供配方引用）。 */
     public static final RegistryObject<Item> POTION_POUCH = ITEMS.register("potion_pouch",
-            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
+            com.example.isekai_life.item.ItemPotionPouch::new);
 
     /** 编织工：法师之线。 */
     public static final RegistryObject<Item> MAGE_THREAD = ITEMS.register("mage_thread",
@@ -264,6 +264,17 @@ public final class ModItems {
 
     private ModItems() {
     }
+
+    public static final RegistryObject<Item> NINE_LIVES_CAT_TAIL = ITEMS.register("nine_lives_cat_tail",
+            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+    public static final RegistryObject<Item> CROWN_OF_PERMAFROST = ITEMS.register("crown_of_permafrost",
+            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+    public static final RegistryObject<Item> BEWITCHING_VENOM = ITEMS.register("bewitching_venom",
+            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+    public static final RegistryObject<Item> TRUE_DELUSION = ITEMS.register("true_delusion",
+            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+    public static final RegistryObject<Item> SOURCE_LOOM = ITEMS.register("source_loom",
+            () -> new net.minecraft.world.item.BlockItem(ModBlocks.SOURCE_LOOM.get(), new Item.Properties()));
 
     public static void register(IEventBus bus) {
         ITEMS.register(bus);

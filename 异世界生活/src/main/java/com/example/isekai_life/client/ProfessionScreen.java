@@ -49,6 +49,8 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
     private static final int CARD_HEIGHT = 80;
     private static final int CARD_GAP = 6;
     private static final int CARDS_TOP = 42;
+    /** 每页最多显示的卡片数：4*60 + 3*6 = 258px，左右各留 41px 给翻页按钮。 */
+    private static final int PAGE_SIZE = 4;
 
     private static final int ICON_SIZE = 32;
     private static final int ICON_INSET_X = (CARD_WIDTH - ICON_SIZE) / 2;
@@ -61,11 +63,14 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
     private int panelY;
     private int cardsX;
     private int cardsY;
+    private int page = 0;
 
     private Button actionButton;
     private Button talentButton;
     private Button quenchButton;
     private Button closeButton;
+    private Button prevPageButton;
+    private Button nextPageButton;
 
     private Profession selected;
 
@@ -78,15 +83,32 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
         this.panelX = (this.width - PANEL_WIDTH) / 2;
         this.panelY = height<264?height-PANEL_HEIGHT:(height-PANEL_HEIGHT+18)/2;
 
-        Profession[] cards = Profession.catalog();
-        int rowWidth = cards.length * CARD_WIDTH + Math.max(0, cards.length - 1) * CARD_GAP;
-        this.cardsX = this.panelX + (PANEL_WIDTH - rowWidth) / 2;
         this.cardsY = this.panelY + CARDS_TOP;
 
         Profession current = ClientProfessionData.getProfession();
         this.selected = current.isReal() ? current : firstAvailable();
+        // 翻页：初始页定位到包含当前选中卡片的页，再按该页实际卡片数居中
+        Profession[] cards = Profession.catalog();
+        this.page = 0;
+        for (int i = 0; i < cards.length; i++) {
+            if (cards[i] == this.selected) {
+                this.page = i / PAGE_SIZE;
+                break;
+            }
+        }
+        this.page = Math.max(0, Math.min(this.page, this.totalPages() - 1));
+        this.cardsX = this.pageCardsX();
 
         navigation(Math.max(0,panelY-18));
+        // 翻页按钮放在卡片区左右留白（各 41px）里，只有多页时才显示
+        this.prevPageButton = this.addRenderableWidget(Button.builder(
+                        Component.literal("<"), button -> this.turnPage(-1))
+                .bounds(this.panelX + 10, this.cardsY + 30, 20, 20)
+                .build());
+        this.nextPageButton = this.addRenderableWidget(Button.builder(
+                        Component.literal(">"), button -> this.turnPage(1))
+                .bounds(this.panelX + PANEL_WIDTH - 30, this.cardsY + 30, 20, 20)
+                .build());
         // 三个按钮的宽度与职业页一致（96/96/72 + 间距 8），翻页时手感不会变
         int buttonY = this.panelY + PANEL_HEIGHT - 30;
         this.actionButton = this.addRenderableWidget(Button.builder(
@@ -126,6 +148,47 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
                 .build());
 
         this.refreshActionButton();
+        this.refreshPageButtons();
+    }
+
+    private int totalPages() {
+        Profession[] cards = Profession.catalog();
+        return Math.max(1, (cards.length + PAGE_SIZE - 1) / PAGE_SIZE);
+    }
+
+    /** 当前页可见的卡片数（最后一页可能不满 PAGE_SIZE）。 */
+    private int pageCardCount() {
+        int start = this.page * PAGE_SIZE;
+        return Math.max(0, Math.min(PAGE_SIZE, Profession.catalog().length - start));
+    }
+
+    /** 按当前页卡片数居中算 cardsX，保证 4 张卡（258px）不压到两侧翻页按钮。 */
+    private int pageCardsX() {
+        int count = this.pageCardCount();
+        int rowWidth = count * CARD_WIDTH + Math.max(0, count - 1) * CARD_GAP;
+        return this.panelX + (PANEL_WIDTH - rowWidth) / 2;
+    }
+
+    private void turnPage(int delta) {
+        int target = Math.max(0, Math.min(this.page + delta, this.totalPages() - 1));
+        if (target == this.page) {
+            return;
+        }
+        this.page = target;
+        this.cardsX = this.pageCardsX();
+        this.refreshPageButtons();
+    }
+
+    private void refreshPageButtons() {
+        int total = this.totalPages();
+        if (this.prevPageButton != null) {
+            this.prevPageButton.visible = total > 1;
+            this.prevPageButton.active = this.page > 0;
+        }
+        if (this.nextPageButton != null) {
+            this.nextPageButton.visible = total > 1;
+            this.nextPageButton.active = this.page < total - 1;
+        }
     }
 
     private Profession firstAvailable() {
@@ -215,8 +278,10 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
             Profession[] cards = Profession.catalog();
-            for (int i = 0; i < cards.length; i++) {
-                int x = this.cardsX + i * (CARD_WIDTH + CARD_GAP);
+            int start = this.page * PAGE_SIZE;
+            int end = Math.min(cards.length, start + PAGE_SIZE);
+            for (int i = start; i < end; i++) {
+                int x = this.cardsX + (i - start) * (CARD_WIDTH + CARD_GAP);
                 if (hitTest(x, this.cardsY, CARD_WIDTH, CARD_HEIGHT, mouseX, mouseY)) {
                     this.selected = cards[i];
                     this.refreshActionButton();
@@ -259,9 +324,11 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
         Profession current = ClientProfessionData.getProfession();
         Profession hovered = this.cardAt(mouseX, mouseY);
 
-        for (int i = 0; i < cards.length; i++) {
+        int start = this.page * PAGE_SIZE;
+        int end = Math.min(cards.length, start + PAGE_SIZE);
+        for (int i = start; i < end; i++) {
             Profession profession = cards[i];
-            int x = this.cardsX + i * (CARD_WIDTH + CARD_GAP);
+            int x = this.cardsX + (i - start) * (CARD_WIDTH + CARD_GAP);
             int y = this.cardsY;
 
             boolean isSelected = profession == this.selected;
@@ -290,6 +357,14 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
                     x + CARD_WIDTH / 2, y + 46, isSigned ? 0xFFFF7777 : 0xFFE8D8D8);
             graphics.drawCenteredString(this.font, this.stageLabel(profession, isSigned),
                     x + CARD_WIDTH / 2, y + 60, this.stageColor(profession, isSigned));
+        }
+
+        int total = this.totalPages();
+        if (total > 1) {
+            String pageText = "第 " + (this.page + 1) + "/" + total + " 页";
+            graphics.drawString(this.font, pageText,
+                    this.panelX + PANEL_WIDTH - 12 - this.font.width(pageText),
+                    this.cardsY - 9, 0xFFC8A0A0, false);
         }
     }
 
@@ -379,8 +454,10 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
 
     private Profession cardAt(double mouseX, double mouseY) {
         Profession[] cards = Profession.catalog();
-        for (int i = 0; i < cards.length; i++) {
-            int x = this.cardsX + i * (CARD_WIDTH + CARD_GAP);
+        int start = this.page * PAGE_SIZE;
+        int end = Math.min(cards.length, start + PAGE_SIZE);
+        for (int i = start; i < end; i++) {
+            int x = this.cardsX + (i - start) * (CARD_WIDTH + CARD_GAP);
             if (hitTest(x, this.cardsY, CARD_WIDTH, CARD_HEIGHT, mouseX, mouseY)) {
                 return cards[i];
             }

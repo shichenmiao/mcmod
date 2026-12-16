@@ -15,6 +15,13 @@ import java.util.List;
 public class ItemElixirVial extends ItemBrewedPotion {
 
     /** 秘药饮用时长（tick）：比原版药水的 32 tick 快一倍。 */
+    @Override public net.minecraft.world.InteractionResultHolder<ItemStack> use(net.minecraft.world.level.Level level,
+            net.minecraft.world.entity.player.Player p, net.minecraft.world.InteractionHand hand) {
+        if (net.minecraft.world.item.alchemy.PotionUtils.getMobEffects(p.getItemInHand(hand)).isEmpty())
+            return net.minecraft.world.InteractionResultHolder.pass(p.getItemInHand(hand));
+        return super.use(level,p,hand);
+    }
+
     public static final int QUICK_DRINK_TICKS = 16;
 
     public ItemElixirVial(Properties properties) {

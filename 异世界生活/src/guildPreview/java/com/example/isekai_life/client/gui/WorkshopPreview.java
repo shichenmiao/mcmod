@@ -21,7 +21,27 @@ final class WorkshopPreview extends Screen {
         var book=new ItemStack(ModItems.INSCRIPTION_TOME.get());
         WeaponAffixHelper.write(book,List.of(AffixCatalog.EDGE.at(2,45),AffixCatalog.TEMPO.at(2,70),
                 AffixCatalog.REBOUND.at(1,0),AffixCatalog.WARD.at(1,40),AffixCatalog.DRAIN.at(2,18)));
-        if (page==390) {
+        if (page==490) {
+            var menu=new com.example.isekai_life.inventory.SourceLoomMenu(1,inv,BlockPos.ZERO);
+            menu.getSlot(0).set(new ItemStack(Items.STRING,6));
+            menu.getSlot(1).set(new ItemStack(Items.LAPIS_LAZULI,4));
+            menu.data.set(0,60);
+            menu.data.set(1,1);
+            view=new SourceLoomScreen(menu,inv,Component.literal("魔源织机"));
+        } else if(page==520 || page==550) {
+            var bag=new ItemStack(ModItems.POTION_POUCH.get());
+            bag.getOrCreateTag().putInt("PouchTier",3);
+            var list=com.example.isekai_life.item.ItemPotionPouch.read(bag);
+            for(int i=0;i<8;i++) list.set(i,net.minecraft.world.item.alchemy.PotionUtils.setPotion(new ItemStack(Items.POTION),
+                    i%2==0?net.minecraft.world.item.alchemy.Potions.HEALING:net.minecraft.world.item.alchemy.Potions.SWIFTNESS));
+            com.example.isekai_life.item.ItemPotionPouch.store(bag,list);
+            inv.setItem(0,new ItemStack(ModItems.NINE_LIVES_CAT_TAIL.get()));
+            inv.setItem(1,new ItemStack(ModItems.CROWN_OF_PERMAFROST.get()));
+            inv.setItem(2,new ItemStack(ModItems.TRUE_DELUSION.get()));
+            inv.setItem(3,new ItemStack(ModItems.BEWITCHING_VENOM.get()));
+            view=page==520?new PotionPouchScreen(new com.example.isekai_life.inventory.PotionPouchMenu(1,inv,-1,bag),inv,Component.literal("大师药水袋"))
+                    :new AlchemyWheelScreen(list);
+        } else if (page==390) {
             var menu=new RunicResearchMenu(1,inv,BlockPos.ZERO);
             menu.getSlot(0).set(book);
             menu.getSlot(1).set(new ItemStack(Items.ENCHANTED_BOOK));
@@ -47,5 +67,5 @@ final class WorkshopPreview extends Screen {
             view.mouseClicked(x+165,y+36,0);
         }
     }
-    @Override public void render(GuiGraphics g,int x,int y,float dt) { view.render(g,1,1,dt); }
+    @Override public void render(GuiGraphics g,int x,int y,float dt) { if(page==550) renderBackground(g); view.render(g,page==550?width/2+72:1,page==550?height/2:1,dt); }
 }

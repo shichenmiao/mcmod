@@ -62,7 +62,12 @@ public class GuildPreview {
             }
             case 385,415,445,475 -> Screenshot.grab(mc.gameDirectory,"revision-"+tick+".png",mc.getMainRenderTarget(),s->{});
             case 390,420,450 -> mc.setScreen(new WorkshopPreview(tick));
-            case 490 -> mc.stop();
+            case 490,520,550 -> mc.setScreen(new WorkshopPreview(tick));
+            case 580 -> ReceptionistScreen.show(new DeskPacket(-1,6,0,"钱包 5 金",
+                    List.of("星纹戒指底座   金锭 ×4   2 金 · 2 日","基础药水袋 · 6 格   皮革 ×6   1 金 · 1 日","灵质刻凿   铁锭 ×3   1 金 · 1 日","铭文手札   书 ×2   2 金 · 2 日"),
+                    List.of("artisan 0","artisan 1","artisan 2","artisan 3")));
+            case 515,545,575,605 -> Screenshot.grab(mc.gameDirectory,"work-"+tick+".png",mc.getMainRenderTarget(),s->{});
+            case 620 -> mc.stop();
         }
     }
 }

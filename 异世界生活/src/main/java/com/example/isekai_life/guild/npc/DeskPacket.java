@@ -52,6 +52,7 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
             (p.level().isDay()?"日安":"晚上好")+"，"+GuildLabels.label(PlayerData.getOath(p).id())+(ProfessionData.profession(p).isReal()?" · "+GuildLabels.label(ProfessionData.profession(p).id()):"")+"。";
         switch(page) {
             case 0 -> {
+                row(rows,actions,"发布职业委托 · NPC 代工","artisan");
                 var orders=d.getCompound("orders");
                 for(String id:orders.getAllKeys()){
                     var c=orders.getCompound(id);
@@ -165,6 +166,12 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
         public void handle(Supplier<NetworkEvent.Context> ctx) {
             ctx.get().setPacketHandled(true);
             var p=ctx.get().getSender();
+            if (p!=null && (action.equals("artisan") || page==6 && action.startsWith("artisan "))) {
+                if (p.isAlive() && !p.isSpectator() && (entity==-1 ? nearBoard(p) :
+                        p.level().getEntity(entity) instanceof GuildReceptionistEntity worker && permitted(p,worker)!=null))
+                    com.example.isekai_life.guild.artisan.ArtisanOrderService.handle(p,entity,action);
+                return;
+            }
             if(p!=null&&(entity==-1&&page==1&&nearBoard(p)||page==5&&p.level().getEntity(entity) instanceof GuildReceptionistEntity desk&&permitted(p,desk)!=null)){
                 if(action.startsWith("publish ") || action.startsWith("publish_custom ")){
                     try{

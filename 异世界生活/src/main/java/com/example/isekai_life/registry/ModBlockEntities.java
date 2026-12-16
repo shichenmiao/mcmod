@@ -27,6 +27,10 @@ public final class ModBlockEntities {
     private ModBlockEntities() {
     }
 
+    public static final RegistryObject<BlockEntityType<com.example.isekai_life.weaving.SourceLoomBlockEntity>> LOOM=
+            BLOCK_ENTITIES.register("source_loom",()->BlockEntityType.Builder.of(
+                    com.example.isekai_life.weaving.SourceLoomBlockEntity::new,ModBlocks.SOURCE_LOOM.get()).build(null));
+
     public static void register(IEventBus bus) {
         BLOCK_ENTITIES.register(bus);
     }

@@ -1,0 +1,68 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "isekai_life:item/cat_lives_0"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "isekai_life:lives": 0.1
+      },
+      "model": "isekai_life:item/cat_lives_1"
+    },
+    {
+      "predicate": {
+        "isekai_life:lives": 0.2
+      },
+      "model": "isekai_life:item/cat_lives_2"
+    },
+    {
+      "predicate": {
+        "isekai_life:lives": 0.3
+      },
+      "model": "isekai_life:item/cat_lives_3"
+    },
+    {
+      "predicate": {
+        "isekai_life:lives": 0.4
+      },
+      "model": "isekai_life:item/cat_lives_4"
+    },
+    {
+      "predicate": {
+        "isekai_life:lives": 0.5
+      },
+      "model": "isekai_life:item/cat_lives_5"
+    },
+    {
+      "predicate": {
+        "isekai_life:lives": 0.6
+      },
+      "model": "isekai_life:item/cat_lives_6"
+    },
+    {
+      "predicate": {
+        "isekai_life:lives": 0.7
+      },
+      "model": "isekai_life:item/cat_lives_7"
+    },
+    {
+      "predicate": {
+        "isekai_life:lives": 0.8
+      },
+      "model": "isekai_life:item/cat_lives_8"
+    },
+    {
+      "predicate": {
+        "isekai_life:lives": 0.9
+      },
+      "model": "isekai_life:item/cat_lives_9"
+    },
+    {
+      "predicate": {
+        "isekai_life:lives": 1
+      },
+      "model": "isekai_life:item/cat_lives_10"
+    }
+  ]
+}

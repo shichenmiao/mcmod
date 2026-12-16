@@ -42,7 +42,7 @@ public class ItemOilJar extends Item {
 
     /**
      * 对武器涂抹刃油的服务端入口：读取油膏罐的 {@code CustomPotionEffects}，
-     * 为空时退回默认毒药（100 tick Lv.1，便于测试），然后交给 {@link BladeOilHelper}。
+     * 空罐保留用于分装，有效果时交给 {@link BladeOilHelper}。
      */
     public static boolean applyOilToWeapon(Player player, ItemStack oil, ItemStack weapon) {
         if (player == null || oil == null || weapon == null) {
@@ -56,7 +56,7 @@ public class ItemOilJar extends Item {
         }
         List<MobEffectInstance> effects = PotionUtils.getCustomEffects(oil);
         if (effects.isEmpty()) {
-            effects = List.of(new MobEffectInstance(MobEffects.POISON, 100, 0));
+            return false;
         }
         return BladeOilHelper.applyOil(player, weapon, effects);
     }
