@@ -112,7 +112,12 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
         else if (h.get(34)==0) center(g,"附近缺少书架",89,65,INK);
         for (int i=0;i<3;i++) {
             int id=h.get(30+i);
-            if (id>0) center(g,Component.translatable(AffixCatalog.values()[id-1].at(1,0).metaphorKey()).getString(),89,55+i*12,INK);
+            if (id>0) {
+                var original=AffixCatalog.values()[id-1].at(1,0);
+                var tag=menu.target().getTagElement(BOARD);
+                var replacement=tag==null?null:read(tag.getCompound("tcon_"+original.affixId()));
+                center(g,replacement==null?Component.translatable(original.metaphorKey()).getString():replacement.label().getString(),89,55+i*12,INK);
+            }
         }
         if (h.get(33)>0) {
             int mask=TetrominoShape.values()[h.get(33)-1].silhouette;
@@ -144,6 +149,9 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
             }
             if (hover && code>=10) {
                 var shown=AffixCatalog.values()[code/10%10-1].at(code/100,0);
+                var boardTag=menu.target().getTagElement(BOARD);
+                var replacement=boardTag==null?null:read(boardTag.getCompound("tcon_"+shown.affixId()));
+                if(replacement!=null) shown=replacement;
                 tip=shown.label();
                 effect=shown.details();
             }
@@ -321,7 +329,7 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
         if (part>=count) send(GEM_SOCKET,drag.index,drag.origin,part-count);
         else if (part>=0) send(SOCKET,drag.index,drag.origin,part);
         else if (drag.origin==-1) for (var slot:menu.slots) {
-            if (slot.container==inventory && slot.getItem().getItem() instanceof ItemInscriptionTome
+            if (slot.container==inventory && (slot.getItem().getItem() instanceof ItemInscriptionTome || slot.getItem().getItem() instanceof ItemRuneGem)
                     && isHovering(slot.x,slot.y,16,16,mx,my)) send(EXTRACT,drag.index,slot.getContainerSlot(),0);
         }
         drag=null;

@@ -98,7 +98,7 @@ public final class RunicResearchMenu extends AbstractContainerMenu {
         if (selected.get()!=index) return;
         var a=entries.get(index);
         var type=AffixCatalog.find(a.affixId());
-        if (a.level()>=type.max) return;
+        if (type==null || a.level()>=type.max) return;
         var mat=input.getItem(1);
         int base;
         switch(action) {

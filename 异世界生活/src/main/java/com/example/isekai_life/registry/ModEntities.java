@@ -44,6 +44,10 @@ public final class ModEntities {
             ENTITIES.register("directional_dynamite",()->EntityType.Builder.<com.example.isekai_life.entity.DirectionalDynamiteEntity>of(
                     com.example.isekai_life.entity.DirectionalDynamiteEntity::new,MobCategory.MISC).sized(.3f,.3f)
                     .clientTrackingRange(8).updateInterval(1).noSave().build("directional_dynamite"));
+    public static final RegistryObject<EntityType<com.example.isekai_life.entity.RangerTrapEntity>> RANGER_TRAP =
+            ENTITIES.register("ranger_trap",()->EntityType.Builder.<com.example.isekai_life.entity.RangerTrapEntity>of(
+                    com.example.isekai_life.entity.RangerTrapEntity::new,MobCategory.MISC).sized(.9f,.25f)
+                    .clientTrackingRange(8).updateInterval(20).noSave().build("ranger_trap"));
     private ModEntities() {
     }
 

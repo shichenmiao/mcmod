@@ -50,14 +50,7 @@ import java.util.UUID;
 /**
  * 游侠 P2-2「陷阱大师」：选择 / 布置 / 巡检 / 结算五种陷阱。
  *
- * <h2>为什么陷阱是「无实体轻量记录」而不是 Entity</h2>
- * <ul>
- *   <li>陷阱是<b>一次性的触发点</b>，不是会移动、会被击退、需要同步的生物。做成 Entity 就得处理
- *       生成发包、tick 同步、区块加载与卸载，而它们全部只为了一件事：等一个玩家走进 1.6 格；</li>
- *   <li>无实体记录只活在服务端内存里，客户端连「那里有个陷阱」都不需要知道 —— 提示粒子本身就是表现层；</li>
- *   <li>代价是<b>服务端重启 / 维度卸载即消失</b>。这是刻意选择：陷阱是 60 秒的战术道具，
- *       不值得为它写一套存档格式；玩家也知道。</li>
- * </ul>
+ * 可视化实体跟随服务端记录创建和移除，不参与触发与伤害判定。
  *
  * <h2>为什么巡检每 4 tick 而不是每 tick</h2>
  * 触发判定要遍历每个陷阱周围的实体，全服每秒多跑 15 次世界查询（{@code getEntitiesOfClass}
@@ -127,7 +120,7 @@ public final class RangerTrapHandler {
     private static final Map<UUID, ForcedTarget> FORCED_TARGETS = new HashMap<>();
 
     /**
-     * 一枚活跃陷阱（纯数据，无实体）。
+     * 一枚活跃陷阱及其可视化代理。
      *
      * @param owner      布置者（结算攻击力、友军过滤、灵兽扑咬都要用）
      * @param dimension  所在维度（陷阱不在主世界时，巡检必须去对应 ServerLevel 查实体）
@@ -136,7 +129,7 @@ public final class RangerTrapHandler {
      * @param expiresAtTick 到期刻（按主世界 gameTime，见 {@link #serverTime}）
      */
     private record ActiveTrap(UUID owner, ResourceKey<Level> dimension, Vec3 pos,
-                              RangerTrapType type, long expiresAtTick) {
+                              RangerTrapType type, long expiresAtTick, com.example.isekai_life.entity.RangerTrapEntity visual) {
     }
 
     /** 一条强制转火记录。 */
@@ -208,19 +201,27 @@ public final class RangerTrapHandler {
             if (oldest == null) {
                 break;
             }
+            oldest.visual().discard();
             ACTIVE_TRAPS.remove(oldest);
         }
 
         Vec3 pos = player.position();
+        var ground=player.level().clip(new net.minecraft.world.level.ClipContext(pos.add(0,.1,0),pos.add(0,-4,0),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,player));
+        if (ground.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK) pos=ground.getLocation();
+        var visual=new com.example.isekai_life.entity.RangerTrapEntity(com.example.isekai_life.registry.ModEntities.RANGER_TRAP.get(),player.level());
+        visual.setPos(pos);
+        visual.configure(owner,type);
+        player.serverLevel().addFreshEntity(visual);
         ACTIVE_TRAPS.add(new ActiveTrap(owner, player.level().dimension(), pos, type,
-                now + TRAP_LIFETIME_TICKS));
+                now + TRAP_LIFETIME_TICKS,visual));
         COOLDOWN_UNTIL.put(owner, now + effectiveCooldownTicks());
 
         syncRanger(player);
         player.displayClientMessage(Component.translatable(
                 "isekai.message.ranger_trap_deployed", Component.translatable(type.nameKey())), true);
 
-        // 放置表现：一次性音效 + 一圈本色粒子（客户端不需要知道陷阱对象，感受得到即可）。
+        // 放置表现：一次性音效 + 一圈本色粒子（实体模型之外的瞬时反馈）。
         player.level().playSound(null, pos.x, pos.y, pos.z,
                 SoundEvents.STONE_PLACE, SoundSource.PLAYERS, 0.8F, 1.1F);
         if (player.level() instanceof ServerLevel level) {
@@ -254,18 +255,29 @@ public final class RangerTrapHandler {
         }
         boolean particlePhase = tick % 12L == 0L;
 
-        Iterator<ActiveTrap> it = ACTIVE_TRAPS.iterator();
+        java.util.ListIterator<ActiveTrap> it = ACTIVE_TRAPS.listIterator();
         while (it.hasNext()) {
             ActiveTrap trap = it.next();
             if (trap.expiresAtTick() <= now) {
+                trap.visual().discard();
                 it.remove();
                 continue;
             }
             ServerLevel level = server.getLevel(trap.dimension());
             if (level == null) {
                 // 维度已卸载（或从未加载）：陷阱随之失效。
+                trap.visual().discard();
                 it.remove();
                 continue;
+            }
+            if (trap.visual().isRemoved() && level.hasChunkAt(net.minecraft.core.BlockPos.containing(trap.pos()))) {
+                var visual=new com.example.isekai_life.entity.RangerTrapEntity(com.example.isekai_life.registry.ModEntities.RANGER_TRAP.get(),level);
+                visual.setPos(trap.pos());
+                visual.configure(trap.owner(),trap.type());
+                if (level.addFreshEntity(visual)) {
+                    trap=new ActiveTrap(trap.owner(),trap.dimension(),trap.pos(),trap.type(),trap.expiresAtTick(),visual);
+                    it.set(trap);
+                }
             }
             if (particlePhase) {
                 spawnIdleParticles(level, trap);
@@ -275,7 +287,8 @@ public final class RangerTrapHandler {
                 continue;
             }
             // 先摘再从表里结算：结算里可能再触发灵兽 / 别的效果，不能让它被下一次巡检重复命中。
-            it.remove();
+            trap.visual().discard();
+                it.remove();
             trigger(server, level, trap, victim);
         }
     }
@@ -575,13 +588,14 @@ public final class RangerTrapHandler {
     public static void clearPlayer(UUID owner) {
         SELECTED_TRAP.remove(owner);
         COOLDOWN_UNTIL.remove(owner);
-        ACTIVE_TRAPS.removeIf(trap -> trap.owner().equals(owner));
+        ACTIVE_TRAPS.removeIf(trap -> { if (!trap.owner().equals(owner)) return false; trap.visual().discard(); return true; });
     }
 
     /** 停服：全部清空（陷阱是内存态，gameTime 跟着存档走，留着只会误伤下一个存档）。 */
     public static void reset() {
         SELECTED_TRAP.clear();
         COOLDOWN_UNTIL.clear();
+        ACTIVE_TRAPS.forEach(trap -> trap.visual().discard());
         ACTIVE_TRAPS.clear();
         FORCED_TARGETS.clear();
     }
@@ -608,7 +622,7 @@ public final class RangerTrapHandler {
             return;
         }
         ResourceKey<Level> dimension = level.dimension();
-        ACTIVE_TRAPS.removeIf(trap -> trap.dimension().equals(dimension));
+        ACTIVE_TRAPS.removeIf(trap -> { if (!trap.dimension().equals(dimension)) return false; trap.visual().discard(); return true; });
     }
 
     // ------------------------------------------------------------------

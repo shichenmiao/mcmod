@@ -80,12 +80,12 @@ public final class RunicResearchScreen extends AbstractContainerScreen<RunicRese
         if (selected>=0 && selected<list.size()) {
             var a=list.get(selected);
             var type=AffixCatalog.find(a.affixId());
-            boolean max=a.level()>=type.max;
+            boolean max=type==null || a.level()>=type.max;
             double factor=RunicResearch.progress(1,list.size(),menu.study.get()==1);
             boolean previewMaterial=base!=0 && !(my-topPos>=95 && my-topPos<112 && mx-leftPos<220);
             boolean compatible=base!=80 || free(mat).stream().anyMatch(d->d.affixId().equals(a.affixId()) && d.level()<=a.level());
             double gain=max?0:factor*(previewMaterial?(compatible?base:0):20);
-            line(g,a.label().getString()+"  /  上限 "+type.max,147,13,147,GOLD);
+            line(g,a.label().getString()+"  /  上限 "+(type==null?1:type.max),147,13,147,GOLD);
             line(g,a.description().getString(),147,27,147,0xffe2e7ea);
             line(g,max?"已满级":"→ "+type.at(a.level()+1,0).description().getString(),147,40,147,TEAL);
             line(g,previewMaterial && !compatible?"缺少同名低阶词条":"效率 "+value(factor*100)+"%  ·  "+(menu.study.get()==1?"精研":"普通"),147,55,148,GOLD);

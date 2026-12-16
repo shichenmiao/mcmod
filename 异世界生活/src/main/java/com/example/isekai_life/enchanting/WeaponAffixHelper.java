@@ -33,6 +33,7 @@ public final class WeaponAffixHelper {
     }
 
     public static AffixInstance read(CompoundTag tag) {
+        if (tag.getString("id").startsWith("tcon:")) return ModList.get().isLoaded("tconstruct") ? com.example.isekai_life.compat.RunicTinkerModifiers.read(tag) : null;
         var type = AffixCatalog.find(tag.getString("id"));
         return type == null ? null : type.at(tag.getInt("level"), tag.getDouble("researchProgress"));
     }

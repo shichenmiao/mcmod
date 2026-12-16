@@ -79,7 +79,13 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
     private ExcavationBoard create(ServerPlayer p) {
         var board = new ExcavationBoard(p.getRandom().nextLong(), !toolParts(target()).isEmpty(), 0);
         if (talent(p,RunesmithTalent.INSIGHT)) board = board.reveal(p.getRandom().nextInt(30));
-        target().getOrCreateTag().put(BOARD,board.save());
+        var saved=board.save();
+        if (net.minecraftforge.fml.ModList.get().isLoaded("tconstruct")) {
+            var pool=com.example.isekai_life.compat.RunicTinkerModifiers.pool(target());
+            for (var deposit:board.deposits(p.serverLevel().getSeed())) if(!pool.isEmpty() && p.getRandom().nextFloat()<.35f)
+                saved.put("tcon_"+deposit.type().id,pool.get(p.getRandom().nextInt(pool.size())).save());
+        }
+        target().getOrCreateTag().put(BOARD,saved);
         return board;
     }
 
@@ -152,13 +158,17 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
         var next = board.hit(index);
         if (next==board || !input.getItem(1).is(ModItems.AETHER_CHISEL.get())) return;
         if (next.stage(index)<3) {
-            s.getOrCreateTag().put(BOARD,next.save());
+            var saved=next.save();
+            for(String k:tag.getAllKeys()) if(k.startsWith("tcon_")) saved.put(k,tag.get(k).copy());
+            s.getOrCreateTag().put(BOARD,saved);
             p.serverLevel().playSound(null,table,net.minecraft.sounds.SoundEvents.STONE_HIT,
                     net.minecraft.sounds.SoundSource.BLOCKS,.6f,next.stage(index)==1?.9f:1.2f);
             return;
         }
         if (!pay(1)) return;
-        s.getOrCreateTag().put(BOARD,next.save());
+        var saved=next.save();
+            for(String k:tag.getAllKeys()) if(k.startsWith("tcon_")) saved.put(k,tag.get(k).copy());
+            s.getOrCreateTag().put(BOARD,saved);
         p.serverLevel().playSound(null,table,net.minecraft.sounds.SoundEvents.STONE_BREAK,
                 net.minecraft.sounds.SoundSource.BLOCKS,.55f,1.35f);
         for (var d : board.deposits(p.serverLevel().getSeed())) {
@@ -166,7 +176,8 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
             scan(p);
             var list = free(s);
             int level = Math.max(d.level(),shelves.levels().getOrDefault(d.type().id,0));
-            var reward = d.type().at(level,0);
+            var reward = read(tag.getCompound("tcon_"+d.type().id));
+            if(reward==null) reward=d.type().at(level,0);
             list.add(reward);
             write(s,list);
             if (!parts(s).isEmpty()) s.getOrCreateTag().putInt(USED, s.getTag().getInt(USED)+1);
@@ -176,6 +187,10 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
             xp(p,30);
             p.displayClientMessage(reward.label(),true);
         }
+    }
+
+    private static boolean reconcile(ItemStack stack) {
+        return !net.minecraftforge.fml.ModList.get().isLoaded("tconstruct") || com.example.isekai_life.compat.RunicTinkerModifiers.reconcile(stack);
     }
 
     private void transfer(ServerPlayer p, ItemStack weapon, RunicActionPacket a) {
@@ -188,7 +203,7 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
         if (a.action() == RunicActionPacket.Action.EXTRACT) {
             var pool = free(weapon);
             var book = free(external);
-            if (!tome || book.size() >= capacity(external) || i < 0 || i >= pool.size()) return;
+            if ((!tome && !gem) || book.size() >= capacity(external) || i < 0 || i >= pool.size()) return;
             book.add(pool.remove(i));
             write(weapon,pool);
             write(external,book);
@@ -207,7 +222,10 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
                 restored = new ItemStack(ModItems.RUNE_GEM.get());
                 write(restored,List.of(read(old)));
             }
-            weapon.getTagElement(storage).remove(key);
+            var candidate=weapon.copy();
+            candidate.getTagElement(storage).remove(key);
+            if (!reconcile(candidate)) return;
+            weapon.setTag(candidate.getTag());
             p.getInventory().placeItemBackInInventory(restored);
             return;
         }
@@ -222,6 +240,9 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
             message(p,"铭文与部位不匹配"); return;
         }
         var stored = entry.save();
+        var candidate=weapon.copy();
+        candidate.getOrCreateTagElement(storage).put(key,stored.copy());
+        if (!reconcile(candidate)) { message(p,"该匠魂强化不兼容、已达上限或不满足条件"); return; }
         if (gem) {
             stored.putBoolean("gem",true);
             stored.put("stone",external.serializeNBT());
@@ -232,6 +253,10 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
             pool.remove(i);
             write(external,pool);
         }
+        // Keep any free-list consumption on the original stack, while committing validated ToolStack data.
+        var remaining=free(weapon);
+        weapon.setTag(candidate.getTag());
+        write(weapon,remaining);
         weapon.getOrCreateTagElement(storage).put(key,stored);
         if (replaceGem) message(p,"已覆盖旧宝石（无损剥离需对应天赋）");
         if (gem && !stored.getCompound("stone").getCompound("tag").getBoolean("RunicTrained")) {
