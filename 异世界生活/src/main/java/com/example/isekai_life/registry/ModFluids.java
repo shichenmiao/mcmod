@@ -1,8 +1,11 @@
 package com.example.isekai_life.registry;
 
 import com.example.isekai_life.IsekaiLife;
+import java.util.function.Consumer;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.minecraftforge.fluids.FluidType;
 import net.minecraftforge.fluids.ForgeFlowingFluid;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -28,6 +31,11 @@ import net.minecraftforge.registries.RegistryObject;
  */
 public final class ModFluids {
 
+    private static final ResourceLocation STILL_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(IsekaiLife.MOD_ID, "block/molten_forge_steel_still");
+    private static final ResourceLocation FLOWING_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(IsekaiLife.MOD_ID, "block/molten_forge_steel_flow");
+
     /** 流体类型的注册表（Forge 自定义的 registry key）。 */
     public static final DeferredRegister<FluidType> FLUID_TYPES =
             DeferredRegister.create(ForgeRegistries.Keys.FLUID_TYPES, IsekaiLife.MOD_ID);
@@ -48,7 +56,27 @@ public final class ModFluids {
                     .density(2000)
                     .viscosity(10000)
                     .temperature(1500)
-                    .lightLevel(10)));
+                    .lightLevel(10)) {
+                @Override
+                public void initializeClient(Consumer<IClientFluidTypeExtensions> consumer) {
+                    consumer.accept(new IClientFluidTypeExtensions() {
+                        @Override
+                        public ResourceLocation getStillTexture() {
+                            return STILL_TEXTURE;
+                        }
+
+                        @Override
+                        public ResourceLocation getFlowingTexture() {
+                            return FLOWING_TEXTURE;
+                        }
+
+                        @Override
+                        public int getTintColor() {
+                            return 0xFFFFFFFF;
+                        }
+                    });
+                }
+            });
 
     public static final RegistryObject<FlowingFluid> MOLTEN_FORGE_STEEL = FLUIDS.register(
             "molten_forge_steel",
