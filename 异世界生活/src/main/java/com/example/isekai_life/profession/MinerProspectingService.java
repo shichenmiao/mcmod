@@ -56,11 +56,26 @@ public final class MinerProspectingService {
     }
     public static void sight(ServerPlayer p) {
         long now=p.level().getGameTime();
-        if (!miner(p) || !ProfessionTalentData.has(p,MinerTalent.T3_MINER_SIGHT) ||
-                p.getFoodData().getFoodLevel()<2 || p.getPersistentData().getLong(SIGHT)>now) return;
+        if (!miner(p) || !ProfessionTalentData.has(p,MinerTalent.T3_MINER_SIGHT)) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal("需要矿工天赋「矿工之眼」才可开启矿脉透视"),true);
+            return;
+        }
+        long sightUntil=p.getPersistentData().getLong(SIGHT);
+        if (sightUntil>now) {
+            long remainSeconds=(sightUntil-now+19)/20;
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal("矿工之眼冷却中，还需 "+remainSeconds+" 秒"),true);
+            return;
+        }
+        if (p.getFoodData().getFoodLevel()<2) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal("饱食度不足，无法开启矿工之眼"),true);
+            return;
+        }
         p.getPersistentData().putLong(SIGHT,now+200);
         p.getFoodData().setFoodLevel(p.getFoodData().getFoodLevel()-2);
-        NetworkHandler.sendToPlayer(p,new MinerSightPacket(scan(p,p.blockPosition(),14,3),-1));
+        var found=scan(p,p.blockPosition(),14,3);
+        NetworkHandler.sendToPlayer(p,new MinerSightPacket(found,-1));
+        p.displayClientMessage(net.minecraft.network.chat.Component.literal("§b矿工之眼已开启（10秒）· 侦测到 "+found.size()+" 处中高阶矿脉"),true);
+        p.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,1.0F,1.2F);
     }
     // Keep the same face while looking away and back, without storing every ore in world data.
     private static Direction face(ServerPlayer p,BlockPos pos) {

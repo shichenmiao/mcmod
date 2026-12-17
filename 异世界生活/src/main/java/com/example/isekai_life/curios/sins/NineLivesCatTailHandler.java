@@ -58,8 +58,10 @@ public final class NineLivesCatTailHandler {
             if (isWearing(p,BEWITCHING_VENOM.get())) BewitchingVenomHandler.triggerCatFate(p);
             if (isWearing(p,TRUE_DELUSION.get())) TrueDelusionHandler.triggerCatFate(p);
         }
-        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.CAT_HISS, SoundSource.PLAYERS, 1.0F, 1.0F);
-        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 0.6F, 1.25F);
+        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.CAT_AMBIENT, SoundSource.PLAYERS, 1.8F, 1.05F);
+        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.CAT_HISS, SoundSource.PLAYERS, 1.4F, 1.0F);
+        p.playNotifySound(SoundEvents.CAT_AMBIENT, SoundSource.PLAYERS, 2.0F, 1.05F);
+        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 0.35F, 1.3F);
         p.serverLevel().sendParticles(ParticleTypes.TOTEM_OF_UNDYING, p.getX(), p.getY() + 1.0, p.getZ(), 36, 0.5, 0.8, 0.5, 0.25);
         p.serverLevel().sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 1.0, p.getZ(), 20, 0.6, 0.9, 0.6, 0.05);
         p.displayClientMessage(Component.literal("九命归身  "+lives(s)+" / "+max(s)),true);

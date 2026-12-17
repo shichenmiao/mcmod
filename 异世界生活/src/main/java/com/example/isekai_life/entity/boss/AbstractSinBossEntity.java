@@ -22,6 +22,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -198,6 +199,16 @@ public abstract class AbstractSinBossEntity extends Monster {
         if (source == null || this.isDeadOrDying()) {
             return false;
         }
+        // 环境自损过滤：大体型 Boss 免疫窒息/溺水/仙人掌/甜浆果/岩浆块/冰冻，且绝不误伤自身。
+        if (source.getEntity() == this
+                || source.is(DamageTypes.IN_WALL)
+                || source.is(DamageTypes.DROWN)
+                || source.is(DamageTypes.CACTUS)
+                || source.is(DamageTypes.SWEET_BERRY_BUSH)
+                || source.is(DamageTypes.HOT_FLOOR)
+                || source.is(DamageTypes.FREEZE)) {
+            return false;
+        }
         if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             if (this.phaseController.isTransitionInvulnerable()) {
                 return false;
@@ -212,6 +223,11 @@ public abstract class AbstractSinBossEntity extends Monster {
             this.checkPhaseTransition();
         }
         return result;
+    }
+
+    @Override
+    public boolean canBreatheUnderwater() {
+        return true;
     }
 
     /** 单次伤害超过最大生命 12% 的部分按 25% 计入。 */

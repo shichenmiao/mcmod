@@ -13,6 +13,12 @@ JAR = next(Path('D:/mc').glob('*/versions/*/mods/epic-fight-20.14.17-*.jar'))
 with zipfile.ZipFile(JAR) as z:
     reference = json.loads(z.read('assets/epicfight/animmodels/entity/biped.json'))
 armature = reference['armature']
+# Rotate the complete bind space, not just the visible mesh. Runtime registers
+# this HumanoidArmature rather than using the unrotated BIPED inverse bind.
+TURN = Matrix.Rotation(math.pi, 4, 'Z')
+root_node=armature['hierarchy'][0]
+a=root_node['transform']
+root_node['transform']=[v for row in TURN @ Matrix([a[i:i+4] for i in range(0,16,4)]) for v in row]
 names = armature['joints']
 rest, parents, local = {}, {}, {}
 def visit(node, parent=None):
@@ -38,7 +44,11 @@ img=bpy.data.images.new('Wrath forged atlas',width=size,height=size)
 pixels=[]
 for y in range(size):
     for x in range(size):
-        c=colors[min(x//64,6)]; grain=.86+.10*math.sin(x*13.7+y*7.3)+.04*math.sin(y*.38)
+        tile=min(x//64,6); c=colors[tile];u=(x%64)/64;v=y/512
+        grain=.70+.16*math.sin(x*13.7+y*7.3)+.09*math.sin(y*.38)
+        if tile==1: grain+=.65*abs(math.sin(u*math.pi))**12+.16*math.sin(y*1.7+x*.1)**24
+        if tile in (0,2): grain+=.16*math.sin(v*65+math.sin(u*12)*2)
+        if tile==3: grain=.65+.6*abs(math.sin(v*20+u*7))**8
         pixels.extend([min(1,v*grain) for v in c]+[1])
 img.pixels=pixels
 tex=OUT/'textures/entity/boss/wrath_blacksmith_ef.png';tex.parent.mkdir(parents=True,exist_ok=True)
@@ -55,12 +65,15 @@ def finish(o,name,bone,tile):
     uv=o.data.uv_layers.active or o.data.uv_layers.new()
     for poly in o.data.polygons:
         for i,li in enumerate(poly.loop_indices):
-            uv.data[li].uv=((tile*64+8+(i%2)*48)/512,(8+((i//2)%2)*496)/512)
+            # Ordered polygon corners; avoid the old bow-tie UV mapping.
+            corner=[(0,0),(1,0),(1,1),(0,1)][i%4]
+            uv.data[li].uv=((tile*64+4+corner[0]*56)/512,(8+corner[1]*496)/512)
     vg=o.vertex_groups.new(name=bone);vg.add(list(range(len(o.data.vertices))),1,'REPLACE')
     mod=o.modifiers.new('BIPED skin','ARMATURE');mod.object=rig;o.parent=rig;objects.append(o)
     return o
 def ell(name,p,s,bone,tile=0):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=12,ring_count=8,location=p)
+    detail=max(s)>.06
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16 if detail else 8,ring_count=10 if detail else 4,location=p)
     o=bpy.context.object;o.scale=s;return finish(o,name,bone,tile)
 def box(name,p,s,bone,tile=1):
     bpy.ops.mesh.primitive_cube_add(size=1,location=p);o=bpy.context.object;o.scale=s
@@ -91,7 +104,7 @@ for s in [-1,1]:
     ell('Amber eye',(s*.115,-.193,1.79),(.045,.022,.026),'Head',6)
     box('Brow',(s*.115,-.18,1.835),(.115,.065,.04),'Head',0)
     ell('Ear',(s*.26,0,1.78),(.11,.065,.055),'Head')
-    pts=[(s*.18,.02,1.88),(s*.32,.03,1.98),(s*.43,.02,2.12),(s*.42,-.03,2.26),(s*.36,-.06,2.32)]
+    pts=[(s*.18,.02,1.88),(s*.32,.03,1.98),(s*.43,-.01,2.12),(s*.42,-.14,2.23),(s*.34,-.25,2.24)]
     for i in range(4):rod('Curved horn',pts[i],pts[i+1],.075*(1-i/4),.075*(1-(i+1)/4),'Head',4)
 ell('Asymmetric black iron pauldron',(.39,0,1.49),(.25,.25,.15),'Arm_R',1)
 for x in [.28,.40,.52]:rod('Pauldron spike',(x,.02,1.56),(x+.04,.02,1.75),.055,0,'Arm_R',1)
@@ -104,8 +117,31 @@ for s in [-1,1]:
 for i in range(7):
     x=(i-3)*.052
     box('Magma inlay',(x,-.264,1.14+.05*math.sin(i)),(.018,.012,.25),'Chest',3)
-# Integral greatsword rigidly skinned to Tool_R: no duplicated vanilla item layer.
-tool=rest['Tool_R']
+# Anatomical and forged details, authored in the original modelling space.
+for s in [-1,1]:
+    ell('Pectoral',(s*.17,-.19,1.40),(.19,.09,.13),'Chest')
+    rod('Ivory tusk',(s*.15,-.27,1.58),(s*.17,-.30,1.68),.033,0,'Head',4)
+    ell('Cheek plane',(s*.16,-.16,1.69),(.09,.07,.11),'Head')
+    rod('Lower eyelid',(s*.08,-.209,1.765),(s*.15,-.204,1.768),.015,.018,'Head',5)
+    for k in range(3):
+        box('Boot layered toe',(s*.125,-.23+k*.065,.13+k*.025),(.29,.07,.055),'Leg_R' if s>0 else 'Leg_L',1)
+        box('Wrist band',(s*.375,-.02,.85+k*.055),(.29,.30,.022),'Hand_R' if s>0 else 'Hand_L',4)
+    for k in range(3):
+        box('Apron overlap',(s*.13,-.237-k*.004,.79-k*.09),(.245,.035,.10),'Thigh_R' if s>0 else 'Thigh_L',2)
+for i in range(12):
+    a=i*2*math.pi/12
+    ell('Shoulder rivet',(.39+.21*math.cos(a),.21*math.sin(a),1.49),(.024,.024,.024),'Arm_R',4)
+    rod('Shoulder rim',(.39+.235*math.cos(a),.235*math.sin(a),1.47),(.39+.235*math.cos(a+math.pi/6),.235*math.sin(a+math.pi/6),1.47),.027,.027,'Arm_R',1)
+for i in range(9):
+    x=-.27+i*.06;z=1.49-i*.047
+    box('Diagonal leather harness',(x,-.257,z),(.08,.035,.095),'Chest',2)
+    ell('Harness stud',(x,-.282,z),(.012,.012,.012),'Chest',4)
+bpy.ops.mesh.primitive_torus_add(major_segments=20,minor_segments=6,location=(0,-.337,1.60),major_radius=.064,minor_radius=.013,rotation=(math.pi/2,0,0))
+finish(bpy.context.object,'Bronze nose ring','Head',4)
+# Sword basis derived at the grip in bind space. Local -Y extends down/out,
+# not along Tool_R's arbitrary bone axis. Skinning still follows Tool_R.
+grip=(TURN.inverted() @ rest['Tool_R']).translation
+tool=Matrix(((1,0,0,grip.x),(0,.96,.28,grip.y),(0,-.28,.96,grip.z),(0,0,0,1)))
 def weapon_box(name,p,s,tile):
     o=box(name,p,s,'Tool_R',tile)
     for v in o.data.vertices:v.co=tool @ v.co
@@ -113,6 +149,19 @@ weapon_box('Greatsword grip',(0,0,0),(.075,.36,.075),2)
 weapon_box('Crossguard',(0,-.20,0),(.58,.09,.14),4)
 weapon_box('Black iron greatblade',(0,-.86,0),(.29,1.25,.10),1)
 weapon_box('Molten fuller',(0,-.86,-.057),(.055,1.20,.018),3)
+weapon_box('Molten fuller reverse',(0,-.86,.057),(.055,1.20,.018),3)
+weapon_box('Pommel',(0,.22,0),(.15,.16,.15),4)
+for s in [-1,1]:
+    for k in range(3):weapon_box('Winged guard',(s*(.18+k*.065),-.20-k*.025,0),(.09,.12,.17),1)
+    for k in range(7):weapon_box('Serrated edge',(s*(.15+(k%2)*.025),-.34-k*.15,0),(.065,.11,.075),4)
+for k in range(6):weapon_box('Grip wrap',(0,-.13+k*.05,0),(.09,.018,.09),4)
+# Tapered sword tip.
+o=rod('Blade point',(0,-1.46,0),(0,-1.68,0),.14,0,'Tool_R',1)
+for v in o.data.vertices:v.co=tool @ v.co
+# Bake one rigid 180-degree basis change into every mesh and the bind hierarchy.
+for o in objects:
+    for v in o.data.vertices:v.co=TURN @ v.co
+    o.data.update()
 
 def flat(m):return [round(v,6) for row in m for v in row]
 def arr(stride,a):return dict(stride=stride,count=len(a)//stride,array=a)

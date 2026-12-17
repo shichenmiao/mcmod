@@ -818,7 +818,7 @@
   "isekai.talent.miner_weakpoint_mastery": "Weakpoint Mastery",
   "isekai.talent.miner_weakpoint_mastery.desc": "Mining speed +10%.",
   "isekai.talent.miner_sight": "Miner Sight",
-  "isekai.talent.miner_sight.desc": "Ore sight range +6.",
+  "isekai.talent.miner_sight.desc": "Press N (costs 2 hunger) for 10s X-ray ore sight highlighting mid/high-tier ores within 14 blocks.",
   "isekai.talent.miner_geode_instinct": "Geode Instinct",
   "isekai.talent.miner_geode_instinct.desc": "Geode discovery chance +20%.",
   "isekai.talent.miner_dust_lungs": "Dust Lungs",

@@ -18,6 +18,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -247,7 +248,16 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
     }
 
     @Override
+    public boolean fireImmune() {
+        return true;
+    }
+
+    @Override
     public boolean hurt(DamageSource source, float amount) {
+        // 焚炉魔匠天生免疫火焰与岩浆伤害：直接拒绝一切火焰标签伤害，避免火焰/岩浆/余烬带持续烧血。
+        if (source == null || source.is(DamageTypeTags.IS_FIRE)) {
+            return false;
+        }
         boolean result = super.hurt(source, amount);
         if (result && !this.level().isClientSide && this.getTarget() == null && source != null) {
             Entity attacker = source.getEntity();

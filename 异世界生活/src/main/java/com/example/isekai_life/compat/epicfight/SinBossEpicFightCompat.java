@@ -9,6 +9,9 @@ import yesman.epicfight.gameasset.Armatures;
 
 /** Loaded only behind IsekaiLife's epicfight presence gate. */
 public final class SinBossEpicFightCompat {
+    public static final yesman.epicfight.api.asset.AssetAccessor<yesman.epicfight.model.armature.HumanoidArmature> WRATH_ARMATURE =
+            Armatures.getOrCreate(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                    "isekai_life", "entity/wrath_blacksmith"), yesman.epicfight.model.armature.HumanoidArmature::new);
     private SinBossEpicFightCompat() {}
     public static void register(IEventBus bus) {
         bus.addListener(SinBossAnimations::register);
@@ -17,6 +20,6 @@ public final class SinBossEpicFightCompat {
     }
     private static void patches(EntityPatchRegistryEvent event) {
         event.getTypeEntry().put(ModEntities.WRATH_BOSS.get(), entity -> WrathBossPatch::new);
-        Armatures.registerEntityTypeArmature(ModEntities.WRATH_BOSS.get(), Armatures.BIPED);
+        Armatures.registerEntityTypeArmature(ModEntities.WRATH_BOSS.get(), WRATH_ARMATURE);
     }
 }

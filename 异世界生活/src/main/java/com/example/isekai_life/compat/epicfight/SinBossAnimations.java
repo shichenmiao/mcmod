@@ -11,12 +11,12 @@ public final class SinBossAnimations {
     public static AnimationAccessor<StaticAnimation> IDLE, WALK, SWEEP, PLANT, CLEAVE, STAGGER;
     public static void register(AnimationRegistryEvent event) {
         event.newBuilder("isekai_life", builder -> {
-            IDLE = builder.nextAccessor("boss/wrath/wrath_idle", a -> new StaticAnimation(0.15F, true, a, Armatures.BIPED));
-            WALK = builder.nextAccessor("boss/wrath/wrath_walk", a -> new StaticAnimation(0.15F, true, a, Armatures.BIPED));
-            SWEEP = builder.nextAccessor("boss/wrath/wrath_heavy_sweep", a -> new StaticAnimation(0.0F, false, a, Armatures.BIPED));
-            PLANT = builder.nextAccessor("boss/wrath/wrath_sword_plant", a -> new StaticAnimation(0.0F, false, a, Armatures.BIPED));
-            CLEAVE = builder.nextAccessor("boss/wrath/wrath_overhead_cleave", a -> new StaticAnimation(0.0F, false, a, Armatures.BIPED));
-            STAGGER = builder.nextAccessor("boss/wrath/wrath_stagger", a -> new StaticAnimation(0.0F, false, a, Armatures.BIPED));
+            IDLE = builder.nextAccessor("boss/wrath/wrath_idle", a -> new StaticAnimation(0.15F, true, a, SinBossEpicFightCompat.WRATH_ARMATURE));
+            WALK = builder.nextAccessor("boss/wrath/wrath_walk", a -> new StaticAnimation(0.15F, true, a, SinBossEpicFightCompat.WRATH_ARMATURE));
+            SWEEP = builder.nextAccessor("boss/wrath/wrath_heavy_sweep", a -> new StaticAnimation(0.0F, false, a, SinBossEpicFightCompat.WRATH_ARMATURE));
+            PLANT = builder.nextAccessor("boss/wrath/wrath_sword_plant", a -> new StaticAnimation(0.0F, false, a, SinBossEpicFightCompat.WRATH_ARMATURE));
+            CLEAVE = builder.nextAccessor("boss/wrath/wrath_overhead_cleave", a -> new StaticAnimation(0.0F, false, a, SinBossEpicFightCompat.WRATH_ARMATURE));
+            STAGGER = builder.nextAccessor("boss/wrath/wrath_stagger", a -> new StaticAnimation(0.0F, false, a, SinBossEpicFightCompat.WRATH_ARMATURE));
         });
     }
 }
