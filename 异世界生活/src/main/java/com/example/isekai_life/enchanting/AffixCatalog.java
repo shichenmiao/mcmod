@@ -24,6 +24,8 @@ public enum AffixCatalog {
 
     public String descKey() { return "isekai.affix." + id + ".desc"; }
 
+    public String fullId() { return "isekai:" + id; }
+
     public int effectValue(int level) {
         return Math.max(0, Math.min(max,level)) * switch (this) {
             case EDGE, WARD -> 1;
@@ -36,11 +38,13 @@ public enum AffixCatalog {
 
     public AffixInstance at(int level, double progress) {
         level = Math.max(1, Math.min(max, level));
-        return new AffixInstance(id, level, parts, TetrominoShape.values()[ordinal()],
+        return new AffixInstance(fullId(), level, parts, TetrominoShape.values()[ordinal()],
                 "isekai.metaphor." + id, level == max || !Double.isFinite(progress) ? 0 : Math.max(0, Math.min(99.9999, progress)));
     }
 
-    public static AffixCatalog find(String id) {
+    public static AffixCatalog find(String raw) {
+        if (raw == null || raw.isEmpty()) return null;
+        String id = raw.startsWith("isekai:") ? raw.substring("isekai:".length()) : raw;
         for (var entry : values()) if (entry.id.equals(id)) return entry;
         return null;
     }

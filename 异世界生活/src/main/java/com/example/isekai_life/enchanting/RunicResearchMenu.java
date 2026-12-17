@@ -97,8 +97,8 @@ public final class RunicResearchMenu extends AbstractContainerMenu {
         if (action==Action.SELECT_ENTRY) { selected.set(index); broadcastChanges(); return; }
         if (selected.get()!=index) return;
         var a=entries.get(index);
-        var type=AffixCatalog.find(a.affixId());
-        if (type==null || a.level()>=type.max) return;
+        int max = AffixRegistry.maxLevel(a.affixId());
+        if (max <= 0 || a.level() >= max) return;
         var mat=input.getItem(1);
         int base;
         switch(action) {
@@ -124,7 +124,9 @@ public final class RunicResearchMenu extends AbstractContainerMenu {
         }
         double total=a.researchProgress()+progress(base,entries.size(),talent(p,RunesmithTalent.STUDY));
         int up=total>=100-1e-8?1:0;
-        entries.set(index,type.at(a.level()+up,Math.max(0,total-100*up)));
+        var upgraded = AffixRegistry.at(a.affixId(), a.level() + up, Math.max(0, total - 100 * up));
+        if (upgraded == null) return;
+        entries.set(index, upgraded);
         write(book(),entries);
         xp(p,12);
         p.level().playSound(null,pos,up==1?SoundEvents.PLAYER_LEVELUP:SoundEvents.ENCHANTMENT_TABLE_USE,

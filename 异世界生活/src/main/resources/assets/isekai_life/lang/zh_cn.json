@@ -766,6 +766,7 @@
   "isekai.affix.tempo.desc": "攻击速度 +%s%%",
   "isekai.affix.rebound.desc": "完美格挡获得力量 I，持续 %s 秒",
   "isekai.affix.temper.desc": "匠魂近战伤害 +%s%%",
+  "isekai.affix.ench.desc": "附魔[%s] · Lv.%s/%s",
   "isekai.screen.profession.hint.alchemist": "在炼药锅酿制药水积累熟练度",
   "isekai.screen.profession.hint.forgesmith": "在匠魂铸件台浇铸积累熟练度",
   "isekai.screen.profession.hint.runesmith": "挖掘铭文、讲台研究与首次镶嵌宝石积累熟练度",

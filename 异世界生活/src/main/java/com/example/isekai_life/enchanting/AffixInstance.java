@@ -7,14 +7,10 @@ import net.minecraft.network.chat.Component;
 public record AffixInstance(String affixId, int level, Set<PartType> parts,
                             TetrominoShape shape, String metaphorKey, double researchProgress) {
     public Component label() {
-        if (affixId.startsWith("tcon:") && net.minecraftforge.fml.ModList.get().isLoaded("tconstruct")) return com.example.isekai_life.compat.RunicTinkerModifiers.label(affixId);
-        return Component.translatable("isekai.affix." + affixId).append(" " + level);
+        return AffixRegistry.label(this);
     }
     public Component description() {
-        if (affixId.startsWith("tcon:") && net.minecraftforge.fml.ModList.get().isLoaded("tconstruct")) return com.example.isekai_life.compat.RunicTinkerModifiers.description(affixId);
-        var type = AffixCatalog.find(affixId);
-        if (type == null) return Component.literal(affixId);
-        return Component.translatable(type.descKey(), type.effectValue(level));
+        return AffixRegistry.description(this);
     }
 
     public Component details() {

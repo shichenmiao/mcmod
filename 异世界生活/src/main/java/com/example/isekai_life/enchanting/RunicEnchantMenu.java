@@ -80,10 +80,14 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
         var board = new ExcavationBoard(p.getRandom().nextLong(), !toolParts(target()).isEmpty(), 0);
         if (talent(p,RunesmithTalent.INSIGHT)) board = board.reveal(p.getRandom().nextInt(30));
         var saved=board.save();
-        if (net.minecraftforge.fml.ModList.get().isLoaded("tconstruct")) {
-            var pool=com.example.isekai_life.compat.RunicTinkerModifiers.pool(target());
-            for (var deposit:board.deposits(p.serverLevel().getSeed())) if(!pool.isEmpty() && p.getRandom().nextFloat()<.35f)
-                saved.put("tcon_"+deposit.type().id,pool.get(p.getRandom().nextInt(pool.size())).save());
+        var external = AffixRegistry.externalPool(target());
+        var ench = external.stream().filter(e -> e.affixId().startsWith("ench:")).toList();
+        var tcon = external.stream().filter(e -> e.affixId().startsWith("tcon:")).toList();
+        for (var deposit : board.deposits(p.serverLevel().getSeed())) {
+            if (external.isEmpty() || p.getRandom().nextFloat() >= .45f) continue;
+            var pool = ench.isEmpty() ? (tcon.isEmpty() ? external : tcon)
+                    : tcon.isEmpty() || p.getRandom().nextFloat() < .60f ? ench : tcon;
+            saved.put("ext_" + deposit.type().id, pool.get(p.getRandom().nextInt(pool.size())).save());
         }
         target().getOrCreateTag().put(BOARD,saved);
         return board;
@@ -159,7 +163,7 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
         if (next==board || !input.getItem(1).is(ModItems.AETHER_CHISEL.get())) return;
         if (next.stage(index)<3) {
             var saved=next.save();
-            for(String k:tag.getAllKeys()) if(k.startsWith("tcon_")) saved.put(k,tag.get(k).copy());
+            for(String k:tag.getAllKeys()) if(k.startsWith("ext_") || k.startsWith("tcon_")) saved.put(k,tag.get(k).copy());
             s.getOrCreateTag().put(BOARD,saved);
             p.serverLevel().playSound(null,table,net.minecraft.sounds.SoundEvents.STONE_HIT,
                     net.minecraft.sounds.SoundSource.BLOCKS,.6f,next.stage(index)==1?.9f:1.2f);
@@ -167,7 +171,7 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
         }
         if (!pay(1)) return;
         var saved=next.save();
-            for(String k:tag.getAllKeys()) if(k.startsWith("tcon_")) saved.put(k,tag.get(k).copy());
+            for(String k:tag.getAllKeys()) if(k.startsWith("ext_") || k.startsWith("tcon_")) saved.put(k,tag.get(k).copy());
             s.getOrCreateTag().put(BOARD,saved);
         p.serverLevel().playSound(null,table,net.minecraft.sounds.SoundEvents.STONE_BREAK,
                 net.minecraft.sounds.SoundSource.BLOCKS,.55f,1.35f);
@@ -176,7 +180,9 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
             scan(p);
             var list = free(s);
             int level = Math.max(d.level(),shelves.levels().getOrDefault(d.type().id,0));
-            var reward = read(tag.getCompound("tcon_"+d.type().id));
+            var rewardTag = tag.getCompound("ext_"+d.type().id);
+            if (rewardTag.isEmpty()) rewardTag = tag.getCompound("tcon_"+d.type().id);
+            var reward = read(rewardTag);
             if(reward==null) reward=d.type().at(level,0);
             list.add(reward);
             write(s,list);
@@ -190,7 +196,7 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
     }
 
     private static boolean reconcile(ItemStack stack) {
-        return !net.minecraftforge.fml.ModList.get().isLoaded("tconstruct") || com.example.isekai_life.compat.RunicTinkerModifiers.reconcile(stack);
+        return AffixRegistry.reconcileAll(stack);
     }
 
     private void transfer(ServerPlayer p, ItemStack weapon, RunicActionPacket a) {
@@ -236,13 +242,13 @@ public final class RunicEnchantMenu extends AbstractContainerMenu {
         if (i<0 || i>=pool.size()) return;
         var entry = pool.get(i);
         if ((!hole && !entry.parts().contains(parts.get(part))) ||
-                (entry.affixId().equals("temper") && toolParts(weapon).isEmpty())) {
+                !AffixRegistry.canApplyTo(weapon, entry)) {
             message(p,"铭文与部位不匹配"); return;
         }
         var stored = entry.save();
         var candidate=weapon.copy();
         candidate.getOrCreateTagElement(storage).put(key,stored.copy());
-        if (!reconcile(candidate)) { message(p,"该匠魂强化不兼容、已达上限或不满足条件"); return; }
+        if (!reconcile(candidate)) { message(p,"该铭文不兼容、已达上限或不满足条件"); return; }
         if (gem) {
             stored.putBoolean("gem",true);
             stored.put("stone",external.serializeNBT());

@@ -33,9 +33,7 @@ public final class WeaponAffixHelper {
     }
 
     public static AffixInstance read(CompoundTag tag) {
-        if (tag.getString("id").startsWith("tcon:")) return ModList.get().isLoaded("tconstruct") ? com.example.isekai_life.compat.RunicTinkerModifiers.read(tag) : null;
-        var type = AffixCatalog.find(tag.getString("id"));
-        return type == null ? null : type.at(tag.getInt("level"), tag.getDouble("researchProgress"));
+        return AffixRegistry.read(tag);
     }
 
     public static List<AffixInstance> free(ItemStack s) {
@@ -83,13 +81,13 @@ public final class WeaponAffixHelper {
         int level = 0;
         for (int i = 0; i < parts.size(); i++) {
             var entry = read(socket(s,i));
-            if (entry != null && type.id.equals(entry.affixId()) && type.parts.contains(parts.get(i)))
+            if (entry != null && AffixCatalog.find(entry.affixId()) == type && type.parts.contains(parts.get(i)))
                 level = Math.max(level, entry.level());
         }
         int holes=s.getTagElement(GEMS)==null?0:gemSlots(s);
         for (int i=0;i<holes;i++) {
             var entry=read(gem(s,i));
-            if (entry!=null && type.id.equals(entry.affixId())) level=Math.max(level,entry.level());
+            if (entry!=null && AffixCatalog.find(entry.affixId()) == type) level=Math.max(level,entry.level());
         }
         return level;
     }

@@ -33,6 +33,12 @@ public class IsekaiLife {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public IsekaiLife() {
+        com.example.isekai_life.enchanting.AffixRegistry.register(
+                com.example.isekai_life.enchanting.EnchantmentAffixProvider.INSTANCE);
+        if (net.minecraftforge.fml.ModList.get().isLoaded("tconstruct")) {
+            com.example.isekai_life.enchanting.AffixRegistry.register(
+                    com.example.isekai_life.compat.RunicTinkerModifiers.INSTANCE);
+        }
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
 
         // 「这个职业依赖的模组在不在」的判定注入点。必须在任何界面/同步之前装好：

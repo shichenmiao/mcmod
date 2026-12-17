@@ -9,8 +9,10 @@ import net.minecraft.world.*;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.event.ItemAttributeModifierEvent;
+import net.minecraftforge.event.GrindstoneEvent;
 import net.minecraftforge.event.entity.living.*;
 import net.minecraftforge.event.entity.player.*;
 import net.minecraftforge.eventbus.api.*;
@@ -55,7 +57,8 @@ public final class RunicEvents {
             lines.add(Component.literal("§6铭文 "+pool.size()+"/"+capacity(s)+" · 手持右击讲台研究"));
         } else if (s.getItem() instanceof ItemRuneGem && pool.isEmpty()) lines.add(Component.literal("§7空白 · 在附魔台挖掘"));
         for (var a : pool) {
-            String progress = a.level() == find(a.affixId()).max ? "已满级" : Math.round(a.researchProgress())+"%";
+            int max = AffixRegistry.maxLevel(a.affixId());
+            String progress = (max <= 0 || a.level() >= max) ? "已满级" : Math.round(a.researchProgress())+"%";
             lines.add(Component.literal("§b◇ ").append(a.label()).append(tome ? " · "+progress : ""));
             lines.add(a.details().copy().withStyle(net.minecraft.ChatFormatting.GRAY));
         }
@@ -74,6 +77,22 @@ public final class RunicEvents {
                     .append(Component.translatable("isekai.part."+parts.get(i))).append(" · ").append(a.label()));
             if (a!=null) lines.add(a.details().copy().withStyle(net.minecraft.ChatFormatting.GRAY));
         }
+    }
+
+    private static boolean runicExternal(ItemStack s) {
+        if (s == null || s.isEmpty()) return false;
+        if (s.getTagElement(EnchantmentAffixProvider.LEDGER) != null) return true;
+        for (String container : new String[]{SLOTS, GEMS}) {
+            var slots = s.getTagElement(container);
+            if (slots == null) continue;
+            for (String key : slots.getAllKeys())
+                if (slots.getCompound(key).getString("id").startsWith(EnchantmentAffixProvider.PREFIX)) return true;
+        }
+        return false;
+    }
+
+    @SubscribeEvent public static void grindstone(GrindstoneEvent.OnPlaceItem e) {
+        if (runicExternal(e.getTopItem()) || runicExternal(e.getBottomItem())) e.setCanceled(true);
     }
 
     @SubscribeEvent public static void attributes(ItemAttributeModifierEvent e) {

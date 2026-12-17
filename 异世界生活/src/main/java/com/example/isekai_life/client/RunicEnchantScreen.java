@@ -8,6 +8,7 @@ import java.util.*;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
@@ -55,6 +56,13 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
     private void center(GuiGraphics g,String s,int x,int y,int c) { text(g,s,x-font.width(s)/2,y,c); }
     private boolean inside(double x,double y,int a,int b,int w,int h) { return x>=a && y>=b && x<a+w && y<b+h; }
     private void slot(GuiGraphics g,int x,int y) { box(g,x-1,y-1,18,18,0xff62564b,0xff14171d); }
+
+    private static AffixInstance boardReplacement(CompoundTag boardTag,String shortId) {
+        if (boardTag==null) return null;
+        String key=shortId.startsWith("isekai:")?shortId.substring("isekai:".length()):shortId;
+        var replacement=read(boardTag.getCompound("ext_"+key));
+        return replacement!=null?replacement:read(boardTag.getCompound("tcon_"+key));
+    }
 
     @Override protected void renderLabels(GuiGraphics g,int x,int y) {}
 
@@ -115,7 +123,7 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
             if (id>0) {
                 var original=AffixCatalog.values()[id-1].at(1,0);
                 var tag=menu.target().getTagElement(BOARD);
-                var replacement=tag==null?null:read(tag.getCompound("tcon_"+original.affixId()));
+                var replacement=boardReplacement(tag,original.affixId());
                 center(g,replacement==null?Component.translatable(original.metaphorKey()).getString():replacement.label().getString(),89,55+i*12,INK);
             }
         }
@@ -150,7 +158,7 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
             if (hover && code>=10) {
                 var shown=AffixCatalog.values()[code/10%10-1].at(code/100,0);
                 var boardTag=menu.target().getTagElement(BOARD);
-                var replacement=boardTag==null?null:read(boardTag.getCompound("tcon_"+shown.affixId()));
+                var replacement=boardReplacement(boardTag,shown.affixId());
                 if(replacement!=null) shown=replacement;
                 tip=shown.label();
                 effect=shown.details();
@@ -264,7 +272,7 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
                 String allowed=Arrays.stream(PartType.values()).filter(row.entry.parts()::contains)
                         .map(p->Component.translatable("isekai.part."+p).getString()).collect(java.util.stream.Collectors.joining("/"));
                 tip=Component.literal(row.origin<0?"武器原生":"背包格 "+(row.origin+1)).append(" · "+(jewel?"通用孔":allowed))
-                        .append(row.entry.affixId().equals("temper")?" · 仅匠魂":"");
+                        .append(AffixCatalog.find(row.entry.affixId())==AffixCatalog.TEMPER?" · 仅匠魂":"");
             }
         }
         g.disableScissor();

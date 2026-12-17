@@ -750,6 +750,7 @@
   "isekai.affix.tempo.desc": "Attack speed +%s%%",
   "isekai.affix.rebound.desc": "Perfect block grants Strength I for %s s",
   "isekai.affix.temper.desc": "TConstruct melee damage +%s%%",
+  "isekai.affix.ench.desc": "Enchantment [%s] · Lv.%s/%s",
   "isekai.screen.profession.hint.alchemist": "Brew potions to gain experience",
   "isekai.screen.profession.hint.forgesmith": "Cast parts at a casting table",
   "isekai.screen.profession.hint.runesmith": "Excavate, research or socket fresh gems",
