@@ -11,7 +11,15 @@ import java.util.function.Supplier;
 /**
  * 服务端 → 客户端：Boss 攻击预警区域（仅本机表现，不做伤害判定）。
  *
- * <p>kind：0 = 圆形，1 = 矩形，2 = 1×1 立柱，3 = 直线钢丝。
+ * <p>kind 取值与字段语义（协议约定）：
+ * <ul>
+ *   <li>{@code 0 (KIND_CIRCLE)}：圆形，{@code width}/{@code length} 传<b>直径</b>
+ *       （半径 = max(w, l) * 0.5）；</li>
+ *   <li>{@code 1 (KIND_RECTANGLE)}：矩形，{@code width} = 宽，{@code length} = 长；</li>
+ *   <li>{@code 2 (KIND_PILLAR_1X1)}：1×1 光柱；</li>
+ *   <li>{@code 3 (KIND_LINE_WIRE)}：细线（钢丝）；</li>
+ *   <li>{@code 4 (KIND_SECTOR)}：扇形，{@code width} = 总张角（度），{@code length} = 半径（格）。</li>
+ * </ul>
  * 客户端渲染通过静态 {@link #setClientHandler(Consumer)} 钩子绑定，本包不 import 任何客户端类。</p>
  */
 public record BossTelegraphZonePacket(
@@ -29,6 +37,7 @@ public record BossTelegraphZonePacket(
     public static final int KIND_RECTANGLE = 1;
     public static final int KIND_PILLAR_1X1 = 2;
     public static final int KIND_LINE_WIRE = 3;
+    public static final int KIND_SECTOR = 4;
 
     private static volatile Consumer<BossTelegraphZonePacket> clientHandler;
 

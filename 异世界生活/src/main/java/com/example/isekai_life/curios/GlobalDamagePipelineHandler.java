@@ -1,6 +1,7 @@
 package com.example.isekai_life.curios;
 
 import com.example.isekai_life.curios.sins.*;
+import com.example.isekai_life.entity.boss.AbstractSinBossEntity;
 import com.example.isekai_life.skill.BossProgressionHandler;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
@@ -40,7 +41,7 @@ public final class GlobalDamagePipelineHandler {
                 e.setCanceled(true);
                 return;
             }
-        } else if (boss(victim)) e.setAmount(clamp(e.getAmount(),victim.getMaxHealth(),true));
+        } else if (boss(victim) && !(victim instanceof AbstractSinBossEntity)) e.setAmount(clamp(e.getAmount(),victim.getMaxHealth(),true));
         if (e.getSource().getEntity() instanceof ServerPlayer p && p!=victim) {
             TrueDelusionHandler.record(p,victim,Math.min(e.getAmount(),victim.getHealth()));
             if (!e.getSource().is(SinCombat.SPIRIT) && e.getSource().getDirectEntity()==p) BewitchingVenomHandler.strike(p,victim);

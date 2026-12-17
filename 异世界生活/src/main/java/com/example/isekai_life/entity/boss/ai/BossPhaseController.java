@@ -146,4 +146,10 @@ public final class BossPhaseController {
     public void restorePhase(int phase) {
         this.phase = Math.max(1, Math.min(getMaxPhase(), phase));
     }
+
+    /** 脱战重置：回到第 1 阶段并清空转阶段无敌帧。 */
+    public void reset() {
+        this.phase = 1;
+        this.invulnerableTicks = 0;
+    }
 }

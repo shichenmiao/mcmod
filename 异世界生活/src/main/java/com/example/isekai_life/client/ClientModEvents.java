@@ -56,6 +56,8 @@ public final class ClientModEvents {
         event.registerAbove(VanillaGuiOverlay.EXPERIENCE_BAR.id(), "assassin_combo", new AssassinComboHud());
         // P2-1 剑士：盾势 / 剑势槽位（两条流派互斥，同一个图层内部二选一渲染）。
         event.registerAbove(VanillaGuiOverlay.EXPERIENCE_BAR.id(), "swordsman_hud", new SwordsmanHud());
+        // P1 大罪 Boss 架势条：挂在原生 Boss 血条下方（约 y=26）。
+        event.registerAbove(VanillaGuiOverlay.BOSS_EVENT_PROGRESS.id(), "sin_boss_status", new com.example.isekai_life.client.hud.SinBossStatusHud());
     }
 
     /**

@@ -1,8 +1,11 @@
 package com.example.isekai_life.compat;
 
+import com.example.isekai_life.entity.boss.AbstractSinBossEntity;
+import com.example.isekai_life.entity.boss.ai.BossCombatHookRegistry;
 import com.example.isekai_life.skill.AssassinHandler;
 import com.hm.efperfectblock.PerfectActionEvent;
 import com.hm.efperfectblock.PerfectActionType;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 /**
@@ -79,5 +82,33 @@ public final class PerfectBlockListener {
         AssassinHandler.onPerfectParry(event.getPlayer(), event.getElapsedTicks(),
                 event.getType() == PerfectActionType.PERFECT_BLOCK);
         com.example.isekai_life.skill.AssassinComboHandler.onPerfectAction(event.getPlayer(), event.getType() == PerfectActionType.PERFECT_BLOCK);
+
+        // 大罪 Boss 完美招架：完美格挡发生时，转发给 16 格内存活的大罪 Boss（优先当前以该玩家为目标且最近者）。
+        if (event.getType() == PerfectActionType.PERFECT_BLOCK && event.getPlayer() != null) {
+            ServerPlayer sp = event.getPlayer();
+            AbstractSinBossEntity bestBoss = null;
+            boolean bestTargetingPlayer = false;
+            double bestDistanceSqr = Double.MAX_VALUE;
+            for (AbstractSinBossEntity boss : sp.level().getEntitiesOfClass(
+                    AbstractSinBossEntity.class,
+                    sp.getBoundingBox().inflate(16.0D),
+                    candidate -> candidate != null && candidate.isAlive() && !candidate.isDeadOrDying())) {
+                double distanceSqr = boss.distanceToSqr(sp);
+                if (distanceSqr > 16.0D * 16.0D) {
+                    continue;
+                }
+                boolean targetingPlayer = boss.getTarget() == sp;
+                if (bestBoss == null
+                        || (targetingPlayer && !bestTargetingPlayer)
+                        || (targetingPlayer == bestTargetingPlayer && distanceSqr < bestDistanceSqr)) {
+                    bestBoss = boss;
+                    bestTargetingPlayer = targetingPlayer;
+                    bestDistanceSqr = distanceSqr;
+                }
+            }
+            if (bestBoss != null) {
+                BossCombatHookRegistry.dispatchParry(sp, bestBoss, BossCombatHookRegistry.ParryType.PERFECT_PARRY);
+            }
+        }
     }
 }

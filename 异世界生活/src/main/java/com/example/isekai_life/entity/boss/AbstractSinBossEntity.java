@@ -7,6 +7,7 @@ import com.example.isekai_life.entity.boss.ai.BossActionStateMachine;
 import com.example.isekai_life.entity.boss.ai.BossCombatHookRegistry;
 import com.example.isekai_life.entity.boss.ai.BossPhaseController;
 import com.example.isekai_life.network.NetworkHandler;
+import com.example.isekai_life.network.boss.BossTelegraphZonePacket;
 import com.example.isekai_life.network.boss.SyncBossStateMachinePacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -15,6 +16,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -76,6 +78,9 @@ public abstract class AbstractSinBossEntity extends Monster {
     /** 状态下发的距离半径（格）。 */
     private static final double STATE_SYNC_RANGE = 128.0D;
 
+    /** 脱战重置阈值：连续 300 tick（15 秒）没有存活目标。 */
+    private static final int OUT_OF_COMBAT_RESET_TICKS = 300;
+
     /** 架势条：0.0F ~ 100.0F，初始 100。 */
     public static final EntityDataAccessor<Float> DATA_POSTURE =
             SynchedEntityData.defineId(AbstractSinBossEntity.class, EntityDataSerializers.FLOAT);
@@ -90,6 +95,9 @@ public abstract class AbstractSinBossEntity extends Monster {
 
     /** 开场运镜只触发一次。 */
     private boolean introTriggered;
+
+    /** 连续无存活目标的 tick 数（脱战计时，无需持久化）。 */
+    private int outOfCombatTicks = 0;
 
     protected AbstractSinBossEntity(EntityType<? extends AbstractSinBossEntity> type, Level level) {
         this(type, level, new float[]{0.5F});
@@ -155,6 +163,101 @@ public abstract class AbstractSinBossEntity extends Monster {
     }
 
     // ==================================================================
+    // 通用工具（供所有大罪 Boss 复用）
+    // ==================================================================
+
+    /** 在指定范围内查找最近的存活玩家，忽略创造 / 旁观 / 死亡玩家；找不到返回 null。 */
+    protected ServerPlayer findNearestPlayer(double range) {
+        if (!(this.level() instanceof ServerLevel serverLevel) || range < 0.0D) {
+            return null;
+        }
+        ServerPlayer best = null;
+        double bestDistanceSqr = range * range;
+        for (ServerPlayer player : serverLevel.players()) {
+            if (player == null || !player.isAlive() || player.isDeadOrDying()
+                    || player.isCreative() || player.isSpectator()) {
+                continue;
+            }
+            double distanceSqr = player.distanceToSqr(this);
+            if (distanceSqr <= bestDistanceSqr) {
+                bestDistanceSqr = distanceSqr;
+                best = player;
+            }
+        }
+        return best;
+    }
+
+    /** 将实体朝向（yRot / yHeadRot / yBodyRot）同步到目标的水平方向。 */
+    protected void faceTarget(LivingEntity target) {
+        if (target == null) {
+            return;
+        }
+        double dx = target.getX() - this.getX();
+        double dz = target.getZ() - this.getZ();
+        if (dx * dx + dz * dz < 1.0E-4D) {
+            return;
+        }
+        float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0D);
+        this.setYRot(yaw);
+        this.yHeadRot = yaw;
+        this.yBodyRot = yaw;
+    }
+
+    /** 向 syncRange 内的玩家广播一条 Boss 攻击预警区域包；异常时跳过，不打断实体 tick。 */
+    protected void broadcastTelegraph(int kind, double x, double y, double z, float yaw,
+                                      float width, float length, int durationTicks, int argbColor,
+                                      double syncRange) {
+        if (!(this.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        BossTelegraphZonePacket packet = new BossTelegraphZonePacket(
+                kind, x, y, z, yaw, width, length, durationTicks, argbColor);
+        double range = Math.max(0.0D, syncRange);
+        double rangeSquared = range * range;
+        for (ServerPlayer player : serverLevel.players()) {
+            if (player == null || player.distanceToSqr(x, y, z) > rangeSquared) {
+                continue;
+            }
+            try {
+                NetworkHandler.sendToPlayer(player, packet);
+            } catch (Throwable ignored) {
+                // 网络通道尚未就绪（极早初始化 / 关服瞬间）：跳过本次广播，不让发包失败打断实体 tick
+            }
+        }
+    }
+
+    // ==================================================================
+    // 脱战重置
+    // ==================================================================
+
+    /** 是否处于需要脱战重置的非初始状态。 */
+    private boolean needsCombatReset() {
+        return this.getHealth() < this.getMaxHealth()
+                || this.getPhase() > 1
+                || this.getPosture() < MAX_POSTURE
+                || this.introTriggered;
+    }
+
+    /** 长时间无存活目标后恢复初始战斗状态，并通知子类清理自身缓存。 */
+    private void resetCombatState() {
+        this.setHealth(this.getMaxHealth());
+        this.phaseController.reset();
+        this.entityData.set(DATA_POSTURE, MAX_POSTURE);
+        this.stateMachine.forceInterrupt(BossActionStateMachine.BossState.IDLE, "", 0);
+        this.introTriggered = false;
+        this.outOfCombatTicks = 0;
+        this.getNavigation().stop();
+        this.bossEvent.setProgress(Mth.clamp(
+                this.getHealth() / Math.max(1.0F, this.getMaxHealth()), 0.0F, 1.0F));
+        this.onCombatReset();
+        this.syncStateToTracking();
+    }
+
+    /** 子类覆写：脱战重置时清理自身招式缓存 / 冷却等。 */
+    protected void onCombatReset() {
+    }
+
+    // ==================================================================
     // 架势条 / 失衡
     // ==================================================================
 
@@ -187,6 +290,10 @@ public abstract class AbstractSinBossEntity extends Monster {
                 BossActionStateMachine.BossState.STAGGERED, "posture_break", STAGGER_TICKS);
         this.getNavigation().stop();
         this.setDeltaMovement(Vec3.ZERO);
+        if (!this.level().isClientSide) {
+            this.playSound(SoundEvents.ANVIL_LAND, 1.2F, 0.75F);
+            this.playSound(SoundEvents.SHIELD_BREAK, 1.2F, 0.75F);
+        }
         this.syncStateToTracking();
     }
 
@@ -273,6 +380,17 @@ public abstract class AbstractSinBossEntity extends Monster {
         this.phaseController.tick();
         this.bossEvent.setProgress(
                 Mth.clamp(this.getHealth() / Math.max(1.0F, this.getMaxHealth()), 0.0F, 1.0F));
+
+        // 脱战计时：连续 15 秒没有存活目标且状态非初始时，恢复满血 / 阶段 / 架势并打断当前动作。
+        LivingEntity target = this.getTarget();
+        if (target == null || !target.isAlive()) {
+            this.outOfCombatTicks++;
+            if (this.outOfCombatTicks >= OUT_OF_COMBAT_RESET_TICKS && this.needsCombatReset()) {
+                this.resetCombatState();
+            }
+        } else {
+            this.outOfCombatTicks = 0;
+        }
 
         boolean finished = this.stateMachine.tick();
         if (finished && this.stateMachine.is(BossActionStateMachine.BossState.STAGGERED)) {

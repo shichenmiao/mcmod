@@ -6,7 +6,6 @@ import com.example.isekai_life.entity.boss.ai.BossActionStateMachine.BossState;
 import com.example.isekai_life.entity.boss.ai.BossCombatHookRegistry;
 import com.example.isekai_life.entity.boss.ai.BossCombatHookRegistry.ParryType;
 import com.example.isekai_life.entity.boss.ai.FurnaceHeatTracker;
-import com.example.isekai_life.network.NetworkHandler;
 import com.example.isekai_life.network.boss.BossTelegraphZonePacket;
 import com.example.isekai_life.profession.Profession;
 import com.example.isekai_life.profession.ProfessionData;
@@ -16,6 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
@@ -192,6 +192,12 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
         return this.entityData.get(DATA_HEAT_STACKS);
     }
 
+    /** 同步包扩展进度 = 炉心升温归一化进度（0~1），方便客户端 HUD 统一显示。 */
+    @Override
+    public float getSpecialProgress() {
+        return Math.min(1.0F, this.getHeatStacks() / 3.0F);
+    }
+
     private void syncHeatStacksToClient() {
         int stacks = this.heatTracker.getHeatStacks();
         if (this.entityData.get(DATA_HEAT_STACKS) != stacks) {
@@ -312,7 +318,7 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
             target = null;
         }
         if (target == null && this.tickCount % 10 == 0) {
-            ServerPlayer nearest = this.findNearestPlayer();
+            ServerPlayer nearest = this.findNearestPlayer(TARGET_RANGE);
             if (nearest != null) {
                 this.setTarget(nearest);
                 target = nearest;
@@ -321,25 +327,6 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
         if (target instanceof ServerPlayer serverTarget) {
             this.checkCatTailQuote(serverTarget);
         }
-    }
-
-    private ServerPlayer findNearestPlayer() {
-        if (!(this.level() instanceof ServerLevel serverLevel)) {
-            return null;
-        }
-        ServerPlayer best = null;
-        double bestDistanceSqr = TARGET_RANGE * TARGET_RANGE;
-        for (ServerPlayer player : serverLevel.players()) {
-            if (!player.isAlive() || player.isCreative() || player.isSpectator()) {
-                continue;
-            }
-            double distanceSqr = player.distanceToSqr(this);
-            if (distanceSqr <= bestDistanceSqr) {
-                bestDistanceSqr = distanceSqr;
-                best = player;
-            }
-        }
-        return best;
     }
 
     private void checkCatTailQuote(ServerPlayer player) {
@@ -485,15 +472,25 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
         this.pendingRecoveryTicks = recoveryTicks;
         this.pendingMagmaCircles.clear();
 
-        if (STATE_OVERHEAD_CLEAVE.equals(actionId)) {
+        if (STATE_HEAVY_SWEEP.equals(actionId)) {
+            // 重铁横扫：蓄力低吼 + 扇形预警（width = 总张角，length = 半径）。
+            this.playSound(SoundEvents.IRON_GOLEM_ATTACK, 1.0F, 0.7F);
+            this.broadcastTelegraph(BossTelegraphZonePacket.KIND_SECTOR,
+                    this.getX(), this.getY(), this.getZ(),
+                    this.getYRot(), HEAVY_SWEEP_ARC_DEG, HEAVY_SWEEP_RADIUS,
+                    windupTicks, 0xCCFF7A1A, TELEGRAPH_RANGE);
+        } else if (STATE_OVERHEAD_CLEAVE.equals(actionId)) {
+            this.playSound(SoundEvents.ANVIL_PLACE, 1.0F, 0.65F);
             this.lockedYaw = this.getYRot();
             this.lockedOriginX = this.getX();
             this.lockedOriginY = this.getY();
             this.lockedOriginZ = this.getZ();
             this.broadcastTelegraph(BossTelegraphZonePacket.KIND_RECTANGLE,
                     this.lockedOriginX, this.lockedOriginY, this.lockedOriginZ,
-                    this.lockedYaw, CLEAVE_WIDTH, CLEAVE_LENGTH, windupTicks, CLEAVE_COLOR);
+                    this.lockedYaw, CLEAVE_WIDTH, CLEAVE_LENGTH, windupTicks, CLEAVE_COLOR, TELEGRAPH_RANGE);
         } else if (STATE_SWORD_PLANT_MAGMA.equals(actionId)) {
+            this.playSound(SoundEvents.BLAZE_AMBIENT, 1.0F, 0.8F);
+            this.playSound(SoundEvents.FIRECHARGE_USE, 0.8F, 0.75F);
             this.spawnMagmaCircles(target, windupTicks);
         }
         this.syncStateToTracking();
@@ -513,23 +510,13 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
         }
     }
 
-    private void faceTarget(LivingEntity target) {
-        double dx = target.getX() - this.getX();
-        double dz = target.getZ() - this.getZ();
-        if (dx * dx + dz * dz < 1.0E-4D) {
-            return;
-        }
-        float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0D);
-        this.setYRot(yaw);
-        this.yHeadRot = yaw;
-        this.yBodyRot = yaw;
-    }
-
     // ------------------------------------------------------------------
     // 招式一：重铁横扫
     // ------------------------------------------------------------------
 
     private void releaseHeavySweep() {
+        this.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.2F, 0.8F);
+        this.playSound(SoundEvents.FIRECHARGE_USE, 1.0F, 0.7F);
         float multiplier = this.heatTracker.damageMultiplier();
         float damage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 0.9F * multiplier;
         Vec3 dir = Vec3.directionFromRotation(0.0F, this.getYRot());
@@ -593,16 +580,19 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
         for (MagmaCircle circle : this.pendingMagmaCircles) {
             this.broadcastTelegraph(BossTelegraphZonePacket.KIND_CIRCLE,
                     circle.x, circle.y, circle.z,
-                    0.0F, MAGMA_RADIUS, MAGMA_RADIUS, windupTicks, MAGMA_COLOR);
+                    0.0F, MAGMA_RADIUS * 2.0F, MAGMA_RADIUS * 2.0F, windupTicks, MAGMA_COLOR, TELEGRAPH_RANGE);
         }
     }
 
     private void releaseSwordPlantMagma() {
+        this.playSound(SoundEvents.GENERIC_EXPLODE, 1.2F, 0.6F);
         float multiplier = this.heatTracker.damageMultiplier();
         float damage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.0F * multiplier;
         Set<LivingEntity> alreadyHit = new HashSet<>();
 
         for (MagmaCircle circle : this.pendingMagmaCircles) {
+            this.level().playSound(null, circle.x, circle.y, circle.z,
+                    SoundEvents.LAVA_POP, this.getSoundSource(), 1.2F, 0.8F);
             if (this.level() instanceof ServerLevel serverLevel) {
                 serverLevel.sendParticles(ParticleTypes.LAVA, circle.x, circle.y + 0.2D, circle.z,
                         40, 0.5D, 0.2D, 0.5D, 0.1D);
@@ -648,6 +638,7 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
     // ------------------------------------------------------------------
 
     private void releaseOverheadCleave() {
+        this.playSound(SoundEvents.GENERIC_EXPLODE, 1.4F, 0.7F);
         float multiplier = this.heatTracker.damageMultiplier();
         float damage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.6F * multiplier;
         Vec3 origin = new Vec3(this.lockedOriginX, this.lockedOriginY, this.lockedOriginZ);
@@ -663,6 +654,8 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
                     player.getCooldowns().addCooldown(using.getItem(), 60);
                 }
                 player.stopUsingItem();
+                this.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.SHIELD_BREAK, this.getSoundSource(), 1.2F, 0.9F);
             }
             DamageSource source = this.damageSources().mobAttack(this);
             boolean blocking = entity.isDamageSourceBlocked(source);
@@ -736,6 +729,16 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
         return this.getPhase() >= 2 || this.getHealth() <= this.getMaxHealth() * 0.5F;
     }
 
+    @Override
+    protected void onPhaseChanged(int previousPhase, int newPhase) {
+        super.onPhaseChanged(previousPhase, newPhase);
+        if (newPhase >= 2) {
+            // 转二阶段：熔炉轰鸣 + 狂暴咆哮。
+            this.playSound(SoundEvents.WITHER_SPAWN, 0.8F, 0.7F);
+            this.playSound(SoundEvents.RAVAGER_ROAR, 0.9F, 0.7F);
+        }
+    }
+
     // ------------------------------------------------------------------
     // 命中 / 目标筛选
     // ------------------------------------------------------------------
@@ -796,6 +799,18 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
     // ------------------------------------------------------------------
 
     @Override
+    protected void onCombatReset() {
+        this.pendingMagmaCircles.clear();
+        this.emberZones.clear();
+        this.heatTracker.clear();
+        this.lastPerfectParryTick.clear();
+        this.attackCooldown = INITIAL_COOLDOWN_TICKS;
+        this.pendingRecoveryTicks = 0;
+        this.wasStaggered = false;
+        this.syncHeatStacksToClient();
+    }
+
+    @Override
     public void onParriedByPlayer(ServerPlayer player, ParryType type) {
         if (player == null || type == null || this.level().isClientSide) {
             return;
@@ -828,30 +843,6 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
                 28, 0.6D, 0.8D, 0.6D, 0.08D);
         serverLevel.sendParticles(ParticleTypes.LAVA, player.getX(), player.getY() + 1.0D, player.getZ(),
                 14, 0.5D, 0.6D, 0.5D, 0.05D);
-    }
-
-    // ------------------------------------------------------------------
-    // 预警广播
-    // ------------------------------------------------------------------
-
-    private void broadcastTelegraph(int kind, double x, double y, double z, float yaw,
-                                    float width, float length, int durationTicks, int argbColor) {
-        if (!(this.level() instanceof ServerLevel serverLevel)) {
-            return;
-        }
-        BossTelegraphZonePacket packet = new BossTelegraphZonePacket(
-                kind, x, y, z, yaw, width, length, durationTicks, argbColor);
-        double rangeSquared = TELEGRAPH_RANGE * TELEGRAPH_RANGE;
-        for (ServerPlayer player : serverLevel.players()) {
-            if (player.distanceToSqr(x, y, z) > rangeSquared) {
-                continue;
-            }
-            try {
-                NetworkHandler.sendToPlayer(player, packet);
-            } catch (Throwable ignored) {
-                // 网络通道尚未就绪（极早初始化 / 关服瞬间）：忽略，不打断实体 tick
-            }
-        }
     }
 
     // ------------------------------------------------------------------
