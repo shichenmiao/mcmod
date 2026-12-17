@@ -40,6 +40,9 @@ public class IsekaiLife {
                     com.example.isekai_life.compat.RunicTinkerModifiers.INSTANCE);
         }
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+        if (net.minecraftforge.fml.ModList.get().isLoaded("epicfight")) {
+            com.example.isekai_life.compat.epicfight.SinBossEpicFightCompat.register(modBus);
+        }
 
         // 「这个职业依赖的模组在不在」的判定注入点。必须在任何界面/同步之前装好：
         // 副职业目录（catalog）会按它决定锻造师卡片显不显示（缺匠魂时隐藏）。

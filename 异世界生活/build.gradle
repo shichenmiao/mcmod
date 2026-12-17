@@ -89,6 +89,9 @@ def tinkersJar = fileTree(dir: 'D:/mc/史诗战斗/versions/测试/mods', includ
 def mantleJar = fileTree(dir: 'D:/mc/史诗战斗/versions/测试/mods', include: ['Mantle-*.jar'])
 
 dependencies {
+    // EpicfightDd is an addon; the installed core supplies the yesman API.
+    compileOnly fileTree(dir: 'D:/mc/史诗战斗/versions/测试/mods', include: ['EpicfightDd-*.jar'])
+    compileOnly fileTree(dir: 'D:/mc/史诗战斗/versions/测试/mods', include: ['epic-fight-20.*-mc1.20.1-forge.jar'])
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
     // ⚠ 这行不能删：MixinGradle 0.7.38 在 ForgeGradle 6 + Gradle 8 下不会自动挂 mixin 的
