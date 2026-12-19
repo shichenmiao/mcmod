@@ -3,6 +3,7 @@ package com.hm.tachiaddon;
 import com.hm.tachiaddon.compat.PerfectBlockBridge;
 import com.hm.tachiaddon.gameasset.AddonTabs;
 import com.hm.tachiaddon.item.TachiItems;
+import com.hm.tachiaddon.network.TachiNetwork;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -30,6 +31,7 @@ public class Tachiaddon {
         bus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(() -> {
             LOGGER.info("[tachiaddon] creative tab registered: {}", AddonTabs.TACHI_TAB.getId());
             PerfectBlockBridge.install();
+            TachiNetwork.register();
         }));
         LOGGER.info("[{}] tachi addon loaded", MOD_ID);
     }

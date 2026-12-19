@@ -9,5 +9,10 @@
   "skill.tachiaddon.tachi_combo": "Tachi Combo",
   "skill.tachiaddon.tachi_combo.tooltip": "Left Click (tap): basic combo (sprint: dash slash / airborne: air slash)\nLeft Click (hold ~0.5s): original Lethal Slicing\nSide Button: sheath stance, press again to stand\nLeft Click while sheathed: Battojutsu (dash 5 blocks)",
   "key.tachiaddon.category": "Tachi Addon",
-  "key.tachiaddon.sheath": "Sheath / Unsheathe"
+  "key.tachiaddon.sheath": "Sheath / Unsheathe",
+  "message.tachiaddon.greatsword_charge.stage1": "Greatsword Charge - Stage I (base x1.2)",
+  "message.tachiaddon.greatsword_charge.stage2": "Greatsword Charge - Stage II (base x1.4)",
+  "message.tachiaddon.greatsword_charge.stage3": "Greatsword Charge - Stage III (base x1.6)",
+  "message.tachiaddon.greatsword_charge.parry_normal": "Normal Parry! Charge Slash multiplier: x%s",
+  "message.tachiaddon.greatsword_charge.parry_perfect": "Perfect Parry! Charge Slash multiplier: x%s"
 }
