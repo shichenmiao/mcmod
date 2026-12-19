@@ -1,7 +1,6 @@
 package com.example.isekai_life.compat.epicfight;
 
 import com.example.isekai_life.entity.boss.AbstractSinBossEntity;
-import com.example.isekai_life.registry.ModEntities;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -28,9 +27,9 @@ final class SinBossEpicFightClient {
     }
 
     private static void renderers(PatchedRenderersEvent.Add event) {
-        registerBossRenderer(event, ModEntities.WRATH_BOSS.get(),
-                "entity/wrath_blacksmith", "textures/entity/boss/wrath_blacksmith_ef.png", 1.45F);
-        // M2~M4: 其余大罪 Boss 在此按行追加 registerBossRenderer(...)。
+        // 暴怒魔匠已改用 Blockbench/GeckoLib 独立建模，由 WrathBossRenderer 负责渲染；
+        // 此处不再注册 registerBossRenderer(...) 接管，避免 EpicFight 补丁渲染器抢走 GeckoLib 渲染器。
+        // M4 的纯人形 Boss 若需 EpicFight 渲染接管，再按需在此追加 registerBossRenderer(...)。
     }
 
     /**

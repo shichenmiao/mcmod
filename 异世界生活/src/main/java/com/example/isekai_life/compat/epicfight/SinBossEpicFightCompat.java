@@ -1,6 +1,5 @@
 package com.example.isekai_life.compat.epicfight;
 
-import com.example.isekai_life.registry.ModEntities;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -12,7 +11,10 @@ import yesman.epicfight.model.armature.HumanoidArmature;
 
 /** Loaded only behind IsekaiLife's epicfight presence gate. */
 public final class SinBossEpicFightCompat {
-    /** 暴怒魔匠（M1）的骨架；M2~M4 的其他大罪 Boss 按同样方式在此追加常量。 */
+    /**
+     * 暴怒魔匠（M1）的骨架，仅供 {@code SinBossAnimations} 构造动画资源引用。
+     * 渲染已改由 GeckoLib 的 {@code WrathBossRenderer} 接管，不再绑定到实体。
+     */
     public static final AssetAccessor<HumanoidArmature> WRATH_ARMATURE = Armatures.getOrCreate(
             ResourceLocation.fromNamespaceAndPath("isekai_life", "entity/wrath_blacksmith"),
             HumanoidArmature::new);
@@ -29,8 +31,8 @@ public final class SinBossEpicFightCompat {
     }
 
     private static void patches(EntityPatchRegistryEvent event) {
-        event.getTypeEntry().put(ModEntities.WRATH_BOSS.get(), entity -> WrathBossPatch::new);
-        Armatures.registerEntityTypeArmature(ModEntities.WRATH_BOSS.get(), WRATH_ARMATURE);
-        // M2~M4: 新 Boss 的 Patch 与 Armature 绑定在此按行追加。
+        // 暴怒魔匠已改用 Blockbench/GeckoLib 独立建模，渲染由 WrathBossRenderer（GeoEntityRenderer）负责；
+        // 此处不再注册 WrathBossPatch / WRATH_ARMATURE，避免 EpicFight 补丁渲染器抢走 GeckoLib 渲染器。
+        // M4 的纯人形 Boss 若需 EpicFight 动作/渲染接管，再按需在此追加 Patch 与 Armature 注册。
     }
 }

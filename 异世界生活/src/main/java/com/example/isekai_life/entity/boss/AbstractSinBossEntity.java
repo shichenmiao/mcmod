@@ -34,6 +34,13 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.core.animation.AnimationController;
+import software.bernie.geckolib.core.animation.AnimationState;
+import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.core.object.PlayState;
 
 /**
  * 大罪 Boss 服务端底座：血条、阶段控制、动作状态机、架势条、防秒杀伤害钳制与地形保护。
@@ -55,7 +62,7 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@link #getSpecialProgress()} / {@link #getVisualVariant()}：同步包里的扩展字段</li>
  * </ul>
  */
-public abstract class AbstractSinBossEntity extends Monster {
+public abstract class AbstractSinBossEntity extends Monster implements GeoEntity {
 
     /** 架势条上限。 */
     public static final float MAX_POSTURE = 100.0F;
@@ -89,6 +96,10 @@ public abstract class AbstractSinBossEntity extends Monster {
     public static final EntityDataAccessor<Float> DATA_POSTURE =
             SynchedEntityData.defineId(AbstractSinBossEntity.class, EntityDataSerializers.FLOAT);
 
+    /** 客户端动画状态名："idle" / "walk" / "stagger" 或当前 actionId。 */
+    public static final EntityDataAccessor<String> DATA_ANIM_STATE =
+            SynchedEntityData.defineId(AbstractSinBossEntity.class, EntityDataSerializers.STRING);
+
     /** 不可破坏方块标签：#isekai_life:boss_indestructible。 */
     public static final TagKey<Block> BOSS_INDESTRUCTIBLE =
             TagKey.create(Registries.BLOCK, new ResourceLocation(IsekaiLife.MOD_ID, "boss_indestructible"));
@@ -96,6 +107,10 @@ public abstract class AbstractSinBossEntity extends Monster {
     protected final ServerBossEvent bossEvent;
     protected final BossPhaseController phaseController;
     protected final BossActionStateMachine stateMachine;
+
+    /** GeckoLib 动画实例缓存（大罪 Boss 通用渲染底座）。 */
+    private final software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache geoCache =
+            software.bernie.geckolib.util.GeckoLibUtil.createInstanceCache(this);
 
     /** 开场运镜只触发一次。 */
     private boolean introTriggered;
@@ -129,6 +144,7 @@ public abstract class AbstractSinBossEntity extends Monster {
     protected void defineSynchedData() {
         super.defineSynchedData();
         this.entityData.define(DATA_POSTURE, MAX_POSTURE);
+        this.entityData.define(DATA_ANIM_STATE, "idle");
     }
 
     // ==================================================================
@@ -137,6 +153,34 @@ public abstract class AbstractSinBossEntity extends Monster {
 
     public float getPosture() {
         return this.entityData.get(DATA_POSTURE);
+    }
+
+    /** 当前同步到客户端的 GeckoLib 动画状态名。 */
+    public String getAnimState() {
+        return this.entityData.get(DATA_ANIM_STATE);
+    }
+
+    /**
+     * 根据服务端动作状态机计算并同步动画状态名；仅在与当前值不同时写入，
+     * 让客户端 GeckoLib 通过 SynchedEntityData 及时拿到最新状态。
+     */
+    protected void updateSyncedAnimState() {
+        BossActionStateMachine.BossState state = this.stateMachine.getState();
+        String actionId = this.stateMachine.getActionId();
+        String next;
+        if (state == BossActionStateMachine.BossState.STAGGERED) {
+            next = "stagger";
+        } else if ((state == BossActionStateMachine.BossState.TELEGRAPH_WINDUP
+                || state == BossActionStateMachine.BossState.ACTIVE_STRIKE
+                || state == BossActionStateMachine.BossState.RECOVERY)
+                && actionId != null && !actionId.isEmpty()) {
+            next = actionId;
+        } else {
+            next = "idle";
+        }
+        if (!next.equals(this.getAnimState())) {
+            this.entityData.set(DATA_ANIM_STATE, next);
+        }
     }
 
     public int getPhase() {
@@ -167,6 +211,34 @@ public abstract class AbstractSinBossEntity extends Monster {
     /** 同步包里的视觉变体字段，子类按需覆写。 */
     public int getVisualVariant() {
         return 0;
+    }
+
+    // ==================================================================
+    // GeckoLib 渲染底座
+    // ==================================================================
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "main", 3, this::handleGeoAnimation));
+    }
+
+    private PlayState handleGeoAnimation(AnimationState<AbstractSinBossEntity> state) {
+        String anim = this.getAnimState();
+        if ("stagger".equals(anim)) {
+            return state.setAndContinue(RawAnimation.begin().thenPlayAndHold("stagger"));
+        }
+        if (anim != null && !anim.isEmpty() && !"idle".equals(anim)) {
+            return state.setAndContinue(RawAnimation.begin().thenPlay(anim));
+        }
+        if (state.isMoving()) {
+            return state.setAndContinue(RawAnimation.begin().thenLoop("walk"));
+        }
+        return state.setAndContinue(RawAnimation.begin().thenLoop("idle"));
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return this.geoCache;
     }
 
     // ==================================================================
@@ -420,6 +492,7 @@ public abstract class AbstractSinBossEntity extends Monster {
             this.stateMachine.transition(BossActionStateMachine.BossState.IDLE, "", 0);
             this.syncStateToTracking();
         }
+        this.updateSyncedAnimState();
     }
 
     @Override
@@ -496,6 +569,7 @@ public abstract class AbstractSinBossEntity extends Monster {
 
     /** 向附近玩家发送当前阶段 / 状态机 / 架势条状态。 */
     public void syncStateToTracking() {
+        this.updateSyncedAnimState();
         if (!(this.level() instanceof ServerLevel level)) {
             return;
         }
