@@ -44,8 +44,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Mod.EventBusSubscriber(modid = Tachiaddon.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class GreatswordChargeParry {
 
-    /** 蓄力斩会话有效期：45 tick，覆盖 1.25s 动画及其后的招式判定。 */
-    private static final int SESSION_DURATION_TICKS = 45;
+    /** 蓄力斩会话有效期：60 tick，覆盖 1.60s 动画与收招余量。 */
+    private static final int SESSION_DURATION_TICKS = 60;
 
     /** 玩家 UUID → 本次蓄力斩会话。 */
     private static final Map<UUID, SlashSession> SESSIONS = new ConcurrentHashMap<>();
@@ -72,6 +72,20 @@ public final class GreatswordChargeParry {
         if (player != null) {
             SESSIONS.remove(player.getUUID());
         }
+    }
+
+    /**
+     * 当前玩家蓄力斩会话的阶段：会话存在且未过期返回阶段（1..3），否则返回 1。
+     */
+    public static int activeStage(Player player) {
+        if (player == null) {
+            return 1;
+        }
+        SlashSession session = SESSIONS.get(player.getUUID());
+        if (session != null && player.level().getGameTime() <= session.expireAt()) {
+            return session.stage();
+        }
+        return 1;
     }
 
     @SubscribeEvent

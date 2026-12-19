@@ -1,4 +1,4 @@
-"""Rebuild Round 1, from the repository root:
+"""Rebuild Round 2, from the repository root:
   D:\\blender.exe --factory-startup -b --python tools/build_greatsword_flying_slash.py
 
 No external Python packages required (numpy ships with Blender). Template is read
@@ -20,7 +20,10 @@ EXPORTER = TEMPLATE.parent / 'mc-efm-export-blender3_IK/export_mc_json.py'
 ASSET = BASE / 'src/main/resources/assets/tachiaddon/animmodels/animations/biped'
 OUT = BASE / 'preview/greatsword_charge_slash'
 BLEND = BASE / 'preview/blend/greatsword_charge_slash.blend'
-FPS, END = 60, 75
+FPS, END = 60, 96
+BLADE_TIP = 1.525  # same schematic blade geometry used by render_preview
+def smooth(t):
+    t=max(0,min(1,t)); return t*t*(3-2*t)
 def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def mat(v): return Matrix([v[i:i+4] for i in range(0,16,4)])
 def flat(m): return [round(x,6) for row in m for x in row]
@@ -59,7 +62,6 @@ def main():
     probe={'template_fps':scene.render.fps,'forward':'+Y','up':'+Z','matrix':'row major, translation 3/7/11',
            'armature':rig.name,'bones':[{'name':b.name,'parent':b.parent.name if b.parent else None,'deform':b.use_deform,
            'constraints':[c.type for c in rig.pose.bones[b.name].constraints]} for b in bones]}
-    write(OUT/'template_probe.json',probe)
     bpy.context.view_layer.objects.active=rig
     rig.select_set(True)
     bpy.ops.object.mode_set(mode='EDIT')
@@ -81,35 +83,56 @@ def main():
     # blade angle from vertical toward forward, ankle forward/height relative hip.
     keys=[
       (0,0,.5413,-6,.20,-.10,-150,-.10,.04),
-      (8,0,.43,-14,.08,.18,-70,-.12,.04),
-      (10,.16,.57,5,.00,.27,-65,-.20,.08),
-      (18,1.70,1.40,35,-.12,.34,-62,-.48,.92),
-      (25,3.70,1.641302,45,-.10,.36,-55,-.50,1.15),
-      (28,3.94,1.52,43,.06,.30,-15,-.38,.92),
-      (32,4.12,1.02,48,.37,.04,65,-.16,.40),
-      (36,4.20,.52,48,.38,-.27,118,.12,.04),
-      (38,4.24,.40,42,.36,-.31,118,.14,.04),
-      (43,4.43,.43,38,.35,-.29,121,.13,.04),
-      (54,4.70,.50,25,.32,-.20,128,.04,.04),
-      (64,4.70,.66,10,.30,-.08,65,-.03,.04),
-      (75,4.70,.74,3,.28,-.04,25,-.05,.04)]
+      (10,0,.40,-12,.04,.22,-75,-.12,.04),
+      (22,2.75,1.48,17,-.08,.32,-65,-.30,.85),
+      (33,3.52,1.66,14,-.09,.35,-70,-.30,1.02),
+      (43,3.80,1.691302,12,-.10,.36,-75,-.30,1.06),
+      (47,3.93,1.55,25,.05,.30,-35,-.20,.83),
+      (51,4.10,.98,53,.36,-.02,55,.00,.32),
+      (55,4.20,.35,64,.38,-.38,110,.12,.035),
+      (57,4.24,.31,68,.36,-.38,110,.14,.035),
+      (63,4.48,.34,64,.36,-.36,110,.13,.035),
+      (75,4.70,.39,58,.34,-.34,110,.04,.035),
+      (85,4.70,.57,30,.30,-.20,85,-.03,.04),
+      (96,4.70,.74,3,.28,-.04,25,-.05,.04)]
     def params(f):
         for a,b in zip(keys,keys[1:]):
             if a[0]<=f<=b[0]:
                 t=(f-a[0])/(b[0]-a[0]); t=t*t*(3-2*t)
                 return [a[i]+(b[i]-a[i])*t for i in range(1,len(a))]
         return keys[-1][1:]
-    poses=[]; feet=[]
+    poses=[]; feet=[]; measurements=[]
     for f in range(END+1):
         travel,height,lean,gy,gz,angle,fy,fz=params(f)
         root=Vector((0,y0+travel,height)); w={}
         rotation=Matrix.Rotation(math.radians(-lean),4,'X')
         w['Root']=rotation@bones['Root'].matrix_local; w['Root'].translation=root
+        wind=smooth((f-7)/26)*(1-smooth((f-43)/12))
+        twist=-35*wind
         for n in ('Torso','Chest','Head','Shoulder_R','Shoulder_L'):
             w[n]=w[bones[n].parent.name]@rest[n]
+            if n in ('Torso','Chest'):
+                position=w[n].translation.copy()
+                part=16/35 if n=='Torso' else 19/35
+                w[n]=Matrix.Rotation(math.radians(twist*part),4,'Z')@Matrix.Rotation(math.radians(10*wind*part),4,'X')@w[n]
+                w[n].translation=position
         shoulder=(w['Chest']@rest['Head']).translation
-        grip=shoulder+Vector((.04,gy,gz))
-        blade=Vector((0,math.sin(math.radians(angle)),math.cos(math.radians(angle))))
+        grip=shoulder+Vector((.04+.19*wind,gy,gz))
+        blade=Vector((.45*wind,math.sin(math.radians(angle)),math.cos(math.radians(angle)))).normalized()
+        # Solve contact from the evaluated right wrist, not from a guessed angle.
+        # The lower front edge rests on Z=0.002 for every F55..F75 sample.
+        contact_weight=smooth((f-51)/4)*(1-smooth((f-75)/10))
+        if contact_weight>0:
+            start=(w['Shoulder_R']@rest['Arm_R']).translation
+            _,right_wrist=solve(start,grip,bones['Arm_R'].length,bones['Hand_R'].length,(1,-.35,-.2))
+            lo,hi=math.pi/2,math.pi*.95
+            for _ in range(35):
+                a=(lo+hi)/2
+                z=right_wrist.z+BLADE_TIP*math.cos(a)-.0325*math.sin(a)
+                if z>.002: lo=a
+                else: hi=a
+            blade=blade.lerp(Vector((0,math.sin(a),math.cos(a))),contact_weight).normalized()
+        stride=smooth((f-10)/12)*(1-smooth((f-43)/12))
         for side,sign in [('R',1),('L',-1)]:
             arm='Arm_'+side; hand='Hand_'+side; tool='Tool_'+side
             start=(w['Shoulder_'+side]@rest[arm]).translation
@@ -121,13 +144,15 @@ def main():
             thigh='Thigh_'+side; leg='Leg_'+side
             hip=(w['Root']@rest[thigh]).translation
             ankle=Vector((sign*.23,y0+travel+fy+sign*.14,fz))
-            knee,ankle=solve(hip,ankle,bones[thigh].length,bones[leg].length,(0,1,.15))
+            airborne=root+Vector((-.40,.18,-.22) if side=='L' else (.28,-.48,-.52))
+            ankle=ankle.lerp(airborne,stride)
+            knee,ankle=solve(hip,ankle,bones[thigh].length,bones[leg].length,(-.8,1,.9) if side=='L' else (.12,1,.05))
             w[thigh]=orient(hip,knee-hip); w[leg]=orient(knee,ankle-knee)
             w['Knee_'+side]=w[thigh]@rest['Knee_'+side]
         # Blend from the exact hold matrices over the compression stage.
         local={n:(w[bones[n].parent.name].inverted()@w[n] if bones[n].parent else w[n]) for n in names}
-        if f<8:
-            t=f/8; t=t*t*(3-2*t)
+        if f<10:
+            t=f/10; t=t*t*(3-2*t)
             local={n:mix(initial[n],local[n],t) for n in names}
         if f==0: local={n:m.copy() for n,m in initial.items()}
         scene.frame_set(f)
@@ -137,7 +162,8 @@ def main():
             target=(rig.pose.bones[parent.name].matrix@local[n]) if parent else local[n]
             pb.matrix=target
             bpy.context.view_layer.update()
-            for prop in ('location','rotation_quaternion','scale'): pb.keyframe_insert(prop,frame=f,group=n)
+            pb.scale=(1,1,1)
+            for prop in ('location','rotation_quaternion'): pb.keyframe_insert(prop,frame=f,group=n)
         bpy.context.view_layer.update()
         for side in ('R','L'):
             for ctrl,bn,tail in [('Hand','Hand',True),('Leg','Leg',True),('Elbow','Hand',False),('Knee','Leg',False)]:
@@ -146,8 +172,11 @@ def main():
                 pb.matrix=m; pb.keyframe_insert('location',frame=f,group=pb.name)
         poses.append({n:rig.pose.bones[n].matrix.copy() for n in names})
         feet.append(min(rig.pose.bones['Leg_'+s].tail.z for s in ('R','L')))
-    # Dense samples, linear between samples: no Bezier overshoot at impact.
-    action=rig.animation_data.action; action.name='Greatsword_Flying_Slash_60fps_BakedIK'
+        measurements.append({'frame':f,'twist_degrees':abs(twist),
+          'left_knee':list(rig.pose.bones['Leg_L'].head),'right_knee':list(rig.pose.bones['Leg_R'].head),
+          'left_ankle':list(rig.pose.bones['Leg_L'].tail),'right_ankle':list(rig.pose.bones['Leg_R'].tail)})
+    # Nonlinear motion is baked at 60 Hz; clamped handles keep Blender subframes smooth.
+    action=rig.animation_data.action; action.name='AN_Greatsword_Flying_Slash_R2_60fps_BakedIK'
     curves=[]
     for layer in action.layers:
         for strip in layer.strips:
@@ -155,7 +184,10 @@ def main():
                 bag=strip.channelbag(slot)
                 if bag: curves.extend(bag.fcurves)
     for fc in curves:
-        for k in fc.keyframe_points: k.interpolation='LINEAR'
+        for k in fc.keyframe_points:
+            k.interpolation='BEZIER'; k.handle_left_type='AUTO_CLAMPED'; k.handle_right_type='AUTO_CLAMPED'
+    nla=rig.animation_data.nla_tracks.new(); nla.name='Export action (muted while active action previews)'
+    nla.strips.new(action.name,0,action); nla.mute=True
     playback_error=0.0
     for f in range(END+1):
         scene.frame_set(f); bpy.context.view_layer.update()
@@ -169,7 +201,7 @@ def main():
           'transform':[flat(w[p.name].inverted()@w[n] if p else w[n]) for w in poses]})
     doc={'animation':tracks}
     for j in tracks:
-        assert len(j['time'])==len(j['transform'])==76
+        assert len(j['time'])==len(j['transform'])==END+1
         assert all(a<b for a,b in zip(j['time'],j['time'][1:]))
         assert all(math.isfinite(x) for m in j['transform'] for x in m)
     error=max(abs(x-y) for j in tracks for x,y in zip(j['transform'][0],flat(initial[j['name']])) )
@@ -177,21 +209,39 @@ def main():
     assert error<.001,error
     write(ASSET/'greatsword_charge_slash.json',doc)
     trail=json.loads((ASSET/'data/greatsword_charge_slash.json').read_text())
-    for entry in trail['trail_effects']: entry.update(start_time=round(25/FPS,6),end_time=.6)
+    for entry in trail['trail_effects']: entry.update(start_time=round(43/FPS,6),end_time=57/FPS)
     write(ASSET/'data/greatsword_charge_slash.json',trail)
-    for f,label in [(0,'HOLD MATCH'),(8,'COMPRESS'),(10,'TAKEOFF'),(25,'APEX / TRAIL ON'),(36,'IMPACT / TRAIL OFF'),(38,'RECOIL'),(54,'LIFT'),(75,'READY')]:
+    scene.timeline_markers.clear()
+    for f,label in [(0,'HOLD MATCH'),(10,'TAKEOFF'),(22,'HANG'),(43,'APEX / TRAIL ON'),(55,'IMPACT / GROUND CRACK'),(57,'TRAIL OFF'),(75,'LIFT'),(96,'READY')]:
         scene.timeline_markers.new(label,frame=f)
-    report={'joints':len(tracks),'samples_per_joint':76,'fps':FPS,'duration_seconds':END/FPS,
+    contact=[]
+    for f in range(55,76):
+        m=poses[f]['Tool_R']
+        tip=(m@Vector((0,-BLADE_TIP,0))).z
+        edge=min((m@Vector((x,-BLADE_TIP,z))).z for x in (-.10,.10) for z in (-.0325,.0325))
+        contact.append({'frame':f,'tip_center_z':tip,'front_edge_min_z':edge})
+    assert all(abs(c['front_edge_min_z']-.002)<.001 for c in contact),contact
+    apex=measurements[43]
+    assert apex['left_knee'][2]-apex['right_knee'][2]>.25
+    assert apex['left_ankle'][1]-apex['right_ankle'][1]>.5
+    right_axis=poses[43]['Chest'].col[0]
+    measured_twist=abs(math.degrees(math.atan2(right_axis.y,right_axis.x)))
+    limb_deltas={part:{axis:apex['left_'+part][i]-apex['right_'+part][i] for i,axis in enumerate(('x','forward_y','height_z'))} for part in ('knee','ankle')}
+    report={'joints':len(tracks),'samples_per_joint':END+1,'fps':FPS,'duration_seconds':END/FPS,
        'forward_travel_blocks':round(poses[-1]['Root'].translation.y-poses[0]['Root'].translation.y,6),
-       'flight_travel_at_apex':3.7,'landing_travel':4.2,'landing_slide':.5,
+       'flight_travel_at_apex':3.8,'landing_travel':4.2,'landing_slide':.5,
+       'impact_seconds':55/FPS,'peak_twist_degrees':max(m['twist_degrees'] for m in measurements),
+       'apex_limb_positions':apex,'contact_samples':contact,'template_inspection':probe,
+       'apex_left_minus_right':limb_deltas,'measured_chest_yaw_at_apex':measured_twist,
+       'average_forward_speed_blocks_per_second':{'F10_F22':2.75/(12/FPS),'F22_F43':1.05/(21/FPS),'F33_F43':.28/(10/FPS)},
        'root_rise_from_hold':round(max(w['Root'].translation.z for w in poses)-poses[0]['Root'].translation.z,6),
        'max_root_z':round(max(w['Root'].translation.z for w in poses),6),
        'max_both_ankles_clearance':round(max(feet),6),'first_frame_max_matrix_error':error,
        'baked_playback_max_matrix_error':playback_error,
-       'recommended_phase':{'start':0,'antic':.15,'preDelay':.416667,'contact':.6,'recovery':.9,'end':1.25},
+       'recommended_phase':{'start':0,'antic':10/FPS,'preDelay':43/FPS,'contact':57/FPS,'recovery':75/FPS,'end':96/FPS},
        'RAW_COORD_required':True,'template_sha256':hashes,'validation':'finite, monotonic, 20 matching joints; source hashes unchanged; no game runtime test'}
     render_preview(scene,rig,poses)
-    scene.frame_set(25); bpy.context.preferences.filepaths.save_version=0
+    scene.frame_set(43); bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(BLEND))
     bpy.ops.wm.open_mainfile(filepath=str(BLEND))
     saved_rig=next(o for o in bpy.context.scene.objects if o.type=='ARMATURE')
@@ -206,7 +256,7 @@ def main():
     report['saved_blend_vs_json_max_matrix_error']=saved_error
     assert all(digest(Path(p))==h for p,h in hashes.items())
     write(OUT/'validation.json',report)
-    print('FLYING_SLASH_OK',json.dumps(report))
+    print('FLYING_SLASH_OK',json.dumps({k:report[k] for k in ('joints','duration_seconds','apex_left_minus_right','measured_chest_yaw_at_apex','saved_blend_vs_json_max_matrix_error')}))
 
 def render_preview(scene,rig,poses):
     # The template's actual skinned character, plus a Tool_R-attached schematic
@@ -233,15 +283,15 @@ def render_preview(scene,rig,poses):
         for f,w in enumerate(poses):
             o.matrix_world=w['Tool_R']@local
             o.keyframe_insert('location',frame=f); o.keyframe_insert('rotation_euler',frame=f)
-    cube('Ground',(0,3,-.045),(14,16,.05),material('Floor',(.055,.075,.10)))
-    for y in range(-4,11): cube('1 block grid Y',(0,y,-.014),(12,.012,.008),grid)
-    for x in range(-6,7): cube('1 block grid X',(x,3,-.014),(.012,14,.008),grid)
+    cube('Ground',(0,3,-.025),(14,16,.05),material('Floor',(.055,.075,.10)))
+    for y in range(-4,11): cube('1 block grid Y',(0,y,.0005),(12,.012,.001),grid)
+    for x in range(-6,7): cube('1 block grid X',(x,3,.0005),(.012,14,.001),grid)
     bpy.ops.object.camera_add(); cam=bpy.context.object; scene.camera=cam; cam.data.type='ORTHO'; cam.data.ortho_scale=7.0
     bpy.ops.object.text_add(); label=bpy.context.object; label.name='Frame label'; label.data.size=.19
     label.data.materials.append(material('Label',(.95,.8,.4)))
     label.parent=cam; label.location=(-3.3,2.22,-6); label.rotation_euler=(0,0,0)
-    picks=[(0,'HOLD'),(8,'LOAD'),(18,'FLY'),(25,'APEX'),(32,'SLASH'),(38,'IMPACT'),(54,'SETTLE'),(75,'READY')]
-    for view in ('side','threequarter'):
+    picks=[(0,'HOLD'),(10,'LOAD'),(22,'FLY / HANG'),(43,'WINDUP'),(51,'SLASH'),(55,'IMPACT'),(75,'SETTLE'),(96,'READY')]
+    for view in ('side','threequarter','back'):
         panels=[]
         for f,title in picks:
             scene.frame_set(f)
@@ -249,7 +299,7 @@ def render_preview(scene,rig,poses):
             # labels expose the actual world displacement (no in-place posing).
             y=poses[f]['Root'].translation.y
             target=Vector((0,y+.1,1.45))
-            cam.location=target+Vector((9,0,.85) if view=='side' else (7,7,2.2))
+            cam.location=target+Vector({'side':(9,0,.85),'threequarter':(7,7,2.2),'back':(0,-9,3.4)}[view])
             cam.rotation_euler=(target-cam.location).to_track_quat('-Z','Y').to_euler()
             travel=y-poses[0]['Root'].translation.y
             label.data.body=f'{title}   F{f:02d}   {f/FPS:.3f}s\n+Y {travel:.2f} blocks | grid = 1 block'
