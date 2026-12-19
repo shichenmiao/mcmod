@@ -138,25 +138,28 @@ for i in range(9):
     ell('Harness stud',(x,-.282,z),(.012,.012,.012),'Chest',4)
 bpy.ops.mesh.primitive_torus_add(major_segments=20,minor_segments=6,location=(0,-.337,1.60),major_radius=.064,minor_radius=.013,rotation=(math.pi/2,0,0))
 finish(bpy.context.object,'Bronze nose ring','Head',4)
-# Sword basis derived at the grip in bind space. Local -Y extends down/out,
-# not along Tool_R's arbitrary bone axis. Skinning still follows Tool_R.
+# Sword basis derived at the grip in bind space:
+# Build blade vertically along +Z (pommel at -Z, blade tip at +Z) with a natural
+# slight forward/outward tilt so the greatsword is held upright in Rest/Idle/Walk
+# instead of sticking out horizontally. Skinning still follows Tool_R.
 grip=(TURN.inverted() @ rest['Tool_R']).translation
-tool=Matrix(((1,0,0,grip.x),(0,.96,.28,grip.y),(0,-.28,.96,grip.z),(0,0,0,1)))
+tilt=Euler((math.radians(12),math.radians(6),0),'XYZ').to_matrix().to_4x4()
+tool=Matrix.Translation(grip) @ tilt
 def weapon_box(name,p,s,tile):
     o=box(name,p,s,'Tool_R',tile)
     for v in o.data.vertices:v.co=tool @ v.co
-weapon_box('Greatsword grip',(0,0,0),(.075,.36,.075),2)
-weapon_box('Crossguard',(0,-.20,0),(.58,.09,.14),4)
-weapon_box('Black iron greatblade',(0,-.86,0),(.29,1.25,.10),1)
-weapon_box('Molten fuller',(0,-.86,-.057),(.055,1.20,.018),3)
-weapon_box('Molten fuller reverse',(0,-.86,.057),(.055,1.20,.018),3)
-weapon_box('Pommel',(0,.22,0),(.15,.16,.15),4)
+weapon_box('Greatsword grip',(0,0,0),(.075,.075,.36),2)
+weapon_box('Crossguard',(0,0,.20),(.58,.14,.09),4)
+weapon_box('Black iron greatblade',(0,0,.86),(.29,.10,1.25),1)
+weapon_box('Molten fuller',(0,-.057,.86),(.055,.018,1.20),3)
+weapon_box('Molten fuller reverse',(0,.057,.86),(.055,.018,1.20),3)
+weapon_box('Pommel',(0,0,-.22),(.15,.15,.16),4)
 for s in [-1,1]:
-    for k in range(3):weapon_box('Winged guard',(s*(.18+k*.065),-.20-k*.025,0),(.09,.12,.17),1)
-    for k in range(7):weapon_box('Serrated edge',(s*(.15+(k%2)*.025),-.34-k*.15,0),(.065,.11,.075),4)
-for k in range(6):weapon_box('Grip wrap',(0,-.13+k*.05,0),(.09,.018,.09),4)
-# Tapered sword tip.
-o=rod('Blade point',(0,-1.46,0),(0,-1.68,0),.14,0,'Tool_R',1)
+    for k in range(3):weapon_box('Winged guard',(s*(.18+k*.065),0,.20+k*.025),(.09,.17,.12),1)
+    for k in range(7):weapon_box('Serrated edge',(s*(.15+(k%2)*.025),0,.34+k*.15),(.065,.075,.11),4)
+for k in range(6):weapon_box('Grip wrap',(0,0,.13-k*.05),(.09,.09,.018),4)
+# Tapered sword tip along +Z.
+o=rod('Blade point',(0,0,1.46),(0,0,1.68),.14,0,'Tool_R',1)
 for v in o.data.vertices:v.co=tool @ v.co
 # Bake one rigid 180-degree basis change into every mesh and the bind hierarchy.
 for o in objects:
@@ -181,7 +184,7 @@ model.write_text(json.dumps(dict(vertices=vertices,armature=armature),separators
 # Author six actions in Blender, then sample the actual evaluated pose matrices.
 scene=bpy.context.scene;scene.render.fps=20
 def pose(t,kind,duration):
-    q=t/duration; angles={'Arm_R':(-18,0,-8),'Hand_R':(-28,0,0),'Arm_L':(-15,0,12),'Hand_L':(-22,0,0)};drop=0
+    q=t/duration; angles={'Arm_R':(-8,0,-6),'Hand_R':(-12,0,0),'Arm_L':(-12,0,10),'Hand_L':(-18,0,0)};drop=0
     if kind=='idle': angles['Chest']=(2*math.sin(q*2*math.pi),0,0)
     elif kind=='walk':
         a=math.sin(q*2*math.pi);angles.update(Thigh_R=(22*a,0,0),Thigh_L=(-22*a,0,0),Leg_R=(max(0,-a)*28,0,0),Leg_L=(max(0,a)*28,0,0));drop=.025*(math.cos(q*4*math.pi)-1)

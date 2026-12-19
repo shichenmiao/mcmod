@@ -78,7 +78,7 @@ public final class BewitchingVenomHandler {
     }
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e) {
         if (e.phase==TickEvent.Phase.END && e.player instanceof ServerPlayer p && p.tickCount%20==0 && p.isAlive()
-                && !p.isSpectator() && wearing(p)) mist(p,3,1);
+                && !p.isCreative() && !p.isSpectator() && wearing(p)) mist(p,3,1);
     }
     public static void activate(ServerPlayer p) {
         long now=p.level().getGameTime();

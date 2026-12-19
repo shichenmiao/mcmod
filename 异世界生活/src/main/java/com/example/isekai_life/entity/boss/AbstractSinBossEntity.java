@@ -78,6 +78,10 @@ public abstract class AbstractSinBossEntity extends Monster {
     /** 状态下发的距离半径（格）。 */
     private static final double STATE_SYNC_RANGE = 128.0D;
 
+    /** 非玩家伤害诊断日志（限频），用于快速定位整合包环境/第三方 Mod 意外扣血。 */
+    private static final org.slf4j.Logger BOSS_HURT_LOGGER =
+            org.slf4j.LoggerFactory.getLogger("isekai_life/sin_boss_hurt");
+
     /** 脱战重置阈值：连续 300 tick（15 秒）没有存活目标。 */
     private static final int OUT_OF_COMBAT_RESET_TICKS = 300;
 
@@ -98,6 +102,9 @@ public abstract class AbstractSinBossEntity extends Monster {
 
     /** 连续无存活目标的 tick 数（脱战计时，无需持久化）。 */
     private int outOfCombatTicks = 0;
+
+    /** 上次打印非玩家伤害诊断日志的 gameTime。 */
+    private long lastNonPlayerHurtLogTick = -100L;
 
     protected AbstractSinBossEntity(EntityType<? extends AbstractSinBossEntity> type, Level level) {
         this(type, level, new float[]{0.5F});
@@ -306,14 +313,16 @@ public abstract class AbstractSinBossEntity extends Monster {
         if (source == null || this.isDeadOrDying()) {
             return false;
         }
-        // 环境自损过滤：大体型 Boss 免疫窒息/溺水/仙人掌/甜浆果/岩浆块/冰冻，且绝不误伤自身。
+        // 环境自损过滤：大体型 Boss 免疫窒息/溺水/仙人掌/甜浆果/岩浆块/冰冻/实体挤压/普通摔落，且绝不误伤自身。
         if (source.getEntity() == this
                 || source.is(DamageTypes.IN_WALL)
                 || source.is(DamageTypes.DROWN)
                 || source.is(DamageTypes.CACTUS)
                 || source.is(DamageTypes.SWEET_BERRY_BUSH)
                 || source.is(DamageTypes.HOT_FLOOR)
-                || source.is(DamageTypes.FREEZE)) {
+                || source.is(DamageTypes.FREEZE)
+                || source.is(DamageTypes.CRAMMING)
+                || source.is(DamageTypes.FALL)) {
             return false;
         }
         if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
@@ -327,6 +336,19 @@ public abstract class AbstractSinBossEntity extends Monster {
         }
         boolean result = super.hurt(source, amount);
         if (result && !this.level().isClientSide) {
+            if (!(source.getEntity() instanceof ServerPlayer)) {
+                long now = this.level().getGameTime();
+                if (now - this.lastNonPlayerHurtLogTick >= 40L) {
+                    this.lastNonPlayerHurtLogTick = now;
+                    BOSS_HURT_LOGGER.info("[sin-boss-hurt] boss={} type={} amount={} attacker={} direct={} pos=({},{},{})",
+                            this.getType().getDescriptionId(),
+                            source.getMsgId(),
+                            amount,
+                            source.getEntity() == null ? "null" : source.getEntity().getType().getDescriptionId(),
+                            source.getDirectEntity() == null ? "null" : source.getDirectEntity().getType().getDescriptionId(),
+                            Math.round(this.getX()), Math.round(this.getY()), Math.round(this.getZ()));
+                }
+            }
             this.checkPhaseTransition();
         }
         return result;
