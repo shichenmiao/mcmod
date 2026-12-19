@@ -274,34 +274,34 @@ const bones = [
       cube([-14.5, 16.5, -4.2],[7.0, 1.0, 7.0],'bronze'),
     ],
   },
-  // ---- Black-Iron Molten Greatsword (strict child of right_forearm, locked in fist!) ----
+  // ---- Black-Iron Molten Greatsword (strict child of right_forearm, gripped in front of fist!) ----
   {
     name: 'greatsword',
     parent: 'right_forearm',
-    pivot: [-11, 14, -1],
+    pivot: [-11.2, 13.5, -3.6],
     cubes: [
-      // Grip centered right inside the fist [-11, 14, -1]
-      cube([-12.0, 11.2, -2.0], [2.0, 6.0, 2.0],  'leather'),
+      // Grip centered in front of the right fist [-11.2, 13.5, -3.6] so blade never clips forearm
+      cube([-12.2, 10.5, -4.6], [2.0, 6.2, 2.0],  'leather'),
       // Heavy bronze pommel below fist
-      cube([-12.5, 8.6, -2.5],  [3.0, 2.6, 3.0],  'bronze'),
+      cube([-12.7, 7.9, -5.1],  [3.0, 2.6, 3.0],  'bronze'),
       // Winged forged crossguard directly above fist
-      cube([-16.0, 17.2, -2.6], [10.0, 2.4, 3.2], 'iron'),
-      cube([-14.2, 16.8, -2.9], [6.4, 1.2, 3.8],  'bronze'),
+      cube([-16.2, 16.7, -5.2], [10.0, 2.4, 3.2], 'iron'),
+      cube([-14.4, 16.3, -5.5], [6.4, 1.2, 3.8],  'bronze'),
       // Massive vertical greatsword blade (+Y)
-      cube([-13.5, 19.6, -1.9], [5.0, 21.5, 1.8], 'blade'),
+      cube([-13.7, 19.1, -4.5], [5.0, 21.5, 1.8], 'blade'),
       // Glowing molten fuller on front & back of blade
-      cube([-11.7, 20.5, -2.3], [1.4, 19.0, 0.6], 'lava'),
-      cube([-11.7, 20.5, -0.3], [1.4, 19.0, 0.6], 'lava'),
+      cube([-11.9, 20.0, -4.9], [1.4, 19.0, 0.6], 'lava'),
+      cube([-11.9, 20.0, -2.9], [1.4, 19.0, 0.6], 'lava'),
       // Forged teeth / notches along blade edges
-      cube([-14.3, 22.0, -1.6], [1.0, 2.0, 1.2],  'bronze'),
-      cube([-14.3, 27.0, -1.6], [1.0, 2.0, 1.2],  'bronze'),
-      cube([-14.3, 32.0, -1.6], [1.0, 2.0, 1.2],  'bronze'),
-      cube([-8.7,  24.5, -1.6], [1.0, 2.0, 1.2],  'bronze'),
-      cube([-8.7,  29.5, -1.6], [1.0, 2.0, 1.2],  'bronze'),
-      cube([-8.7,  34.5, -1.6], [1.0, 2.0, 1.2],  'bronze'),
+      cube([-14.5, 21.5, -4.2], [1.0, 2.0, 1.2],  'bronze'),
+      cube([-14.5, 26.5, -4.2], [1.0, 2.0, 1.2],  'bronze'),
+      cube([-14.5, 31.5, -4.2], [1.0, 2.0, 1.2],  'bronze'),
+      cube([-8.9,  24.0, -4.2], [1.0, 2.0, 1.2],  'bronze'),
+      cube([-8.9,  29.0, -4.2], [1.0, 2.0, 1.2],  'bronze'),
+      cube([-8.9,  34.0, -4.2], [1.0, 2.0, 1.2],  'bronze'),
       // Tapered sword tip (+Y)
-      cube([-12.8, 41.1, -1.8], [3.6, 2.6, 1.6],  'blade'),
-      cube([-12.0, 43.7, -1.6], [2.0, 2.2, 1.2],  'blade'),
+      cube([-13.0, 40.6, -4.4], [3.6, 2.6, 1.6],  'blade'),
+      cube([-12.2, 43.2, -4.2], [2.0, 2.2, 1.2],  'blade'),
     ],
   },
   // ---- Left Arm & Forearm (+X) ----
@@ -373,23 +373,23 @@ const animJson = {
         },
         right_arm: {
           rotation: {
-            '0.0': [-12, 0, 8],
-            '1.2': [-15, 0, 10],
-            '2.4': [-12, 0, 8],
+            '0.0': [-18, 0, 14],
+            '1.2': [-22, 0, 16],
+            '2.4': [-18, 0, 14],
           },
         },
         right_forearm: {
           rotation: {
-            '0.0': [-18, 0, 0],
-            '1.2': [-22, 0, 0],
-            '2.4': [-18, 0, 0],
+            '0.0': [-24, 0, 0],
+            '1.2': [-28, 0, 0],
+            '2.4': [-24, 0, 0],
           },
         },
         greatsword: {
           rotation: {
-            '0.0': [12, 0, -6],
-            '1.2': [14, 0, -6],
-            '2.4': [12, 0, -6],
+            '0.0': [74, 0, -10],
+            '1.2': [78, 0, -10],
+            '2.4': [74, 0, -10],
           },
         },
         left_arm: {
@@ -445,23 +445,23 @@ const animJson = {
         },
         right_arm: {
           rotation: {
-            '0.0': [-16, 0, 10],
-            '0.5': [-8, 0, 10],
-            '1.0': [-16, 0, 10],
+            '0.0': [-20, 0, 14],
+            '0.5': [-12, 0, 14],
+            '1.0': [-20, 0, 14],
           },
         },
         right_forearm: {
           rotation: {
-            '0.0': [-22, 0, 0],
-            '0.5': [-16, 0, 0],
-            '1.0': [-22, 0, 0],
+            '0.0': [-26, 0, 0],
+            '0.5': [-20, 0, 0],
+            '1.0': [-26, 0, 0],
           },
         },
         greatsword: {
           rotation: {
-            '0.0': [14, 0, -6],
-            '0.5': [10, 0, -6],
-            '1.0': [14, 0, -6],
+            '0.0': [76, 0, -10],
+            '0.5': [68, 0, -10],
+            '1.0': [76, 0, -10],
           },
         },
         left_arm: {
