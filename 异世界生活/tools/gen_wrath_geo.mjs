@@ -274,34 +274,34 @@ const bones = [
       cube([-14.5, 16.5, -4.2],[7.0, 1.0, 7.0],'bronze'),
     ],
   },
-  // ---- Black-Iron Molten Greatsword (strict child of right_forearm, gripped in front of fist!) ----
+  // ---- Black-Iron Molten Greatsword (strict child of right_forearm, blade edge facing forward -Z!) ----
   {
     name: 'greatsword',
     parent: 'right_forearm',
-    pivot: [-11.2, 13.5, -3.6],
+    pivot: [-11.0, 13.8, -2.0],
     cubes: [
-      // Grip centered in front of the right fist [-11.2, 13.5, -3.6] so blade never clips forearm
-      cube([-12.2, 10.5, -4.6], [2.0, 6.2, 2.0],  'leather'),
+      // Grip nested cleanly inside the right fist [-11.0, 13.8, -2.0]
+      cube([-12.0, 10.8, -3.0], [2.0, 6.2, 2.0],  'leather'),
       // Heavy bronze pommel below fist
-      cube([-12.7, 7.9, -5.1],  [3.0, 2.6, 3.0],  'bronze'),
-      // Winged forged crossguard directly above fist
-      cube([-16.2, 16.7, -5.2], [10.0, 2.4, 3.2], 'iron'),
-      cube([-14.4, 16.3, -5.5], [6.4, 1.2, 3.8],  'bronze'),
-      // Massive vertical greatsword blade (+Y)
-      cube([-13.7, 19.1, -4.5], [5.0, 21.5, 1.8], 'blade'),
-      // Glowing molten fuller on front & back of blade
-      cube([-11.9, 20.0, -4.9], [1.4, 19.0, 0.6], 'lava'),
-      cube([-11.9, 20.0, -2.9], [1.4, 19.0, 0.6], 'lava'),
-      // Forged teeth / notches along blade edges
-      cube([-14.5, 21.5, -4.2], [1.0, 2.0, 1.2],  'bronze'),
-      cube([-14.5, 26.5, -4.2], [1.0, 2.0, 1.2],  'bronze'),
-      cube([-14.5, 31.5, -4.2], [1.0, 2.0, 1.2],  'bronze'),
-      cube([-8.9,  24.0, -4.2], [1.0, 2.0, 1.2],  'bronze'),
-      cube([-8.9,  29.0, -4.2], [1.0, 2.0, 1.2],  'bronze'),
-      cube([-8.9,  34.0, -4.2], [1.0, 2.0, 1.2],  'bronze'),
+      cube([-12.5, 8.2, -3.5],  [3.0, 2.6, 3.0],  'bronze'),
+      // Winged forged crossguard aligned so blade edge faces forward (-Z) and back (+Z)
+      cube([-12.6, 17.0, -7.0], [3.2, 2.4, 10.0], 'iron'),
+      cube([-12.9, 16.6, -5.2], [3.8, 1.2, 6.4],  'bronze'),
+      // Massive vertical greatsword blade (+Y) with sharp cutting edge along -Z / +Z
+      cube([-11.9, 19.4, -4.5], [1.8, 21.5, 5.0], 'blade'),
+      // Glowing molten fuller on left & right broad faces of blade
+      cube([-12.3, 20.3, -2.7], [0.6, 19.0, 1.4], 'lava'),
+      cube([-10.3, 20.3, -2.7], [0.6, 19.0, 1.4], 'lava'),
+      // Forged teeth / notches along front (-Z) & back (+Z) edges
+      cube([-11.6, 21.8, -5.3], [1.2, 2.0, 1.0],  'bronze'),
+      cube([-11.6, 26.8, -5.3], [1.2, 2.0, 1.0],  'bronze'),
+      cube([-11.6, 31.8, -5.3], [1.2, 2.0, 1.0],  'bronze'),
+      cube([-11.6, 24.3,  0.3], [1.2, 2.0, 1.0],  'bronze'),
+      cube([-11.6, 29.3,  0.3], [1.2, 2.0, 1.0],  'bronze'),
+      cube([-11.6, 34.3,  0.3], [1.2, 2.0, 1.0],  'bronze'),
       // Tapered sword tip (+Y)
-      cube([-13.0, 40.6, -4.4], [3.6, 2.6, 1.6],  'blade'),
-      cube([-12.2, 43.2, -4.2], [2.0, 2.2, 1.2],  'blade'),
+      cube([-11.8, 40.9, -3.8], [1.6, 2.6, 3.6],  'blade'),
+      cube([-11.6, 43.5, -3.0], [1.2, 2.2, 2.0],  'blade'),
     ],
   },
   // ---- Left Arm & Forearm (+X) ----
@@ -476,6 +476,104 @@ const animJson = {
             '0.0': [-14, 0, 0],
             '0.5': [-24, 0, 0],
             '1.0': [-14, 0, 0],
+          },
+        },
+      },
+    },
+
+    basic_slash_right: {
+      loop: false,
+      animation_length: 1.4,
+      bones: {
+        torso: {
+          rotation: {
+            '0.0': [2, 0, 0],
+            '0.55': [4, 32, 0],
+            '0.75': [14, -38, 0],
+            '1.05': [10, -24, 0],
+            '1.4': [2, 0, 0],
+          },
+        },
+        right_arm: {
+          rotation: {
+            '0.0': [-18, 0, 14],
+            '0.55': [-95, 18, 36],
+            '0.75': [-24, -42, 8],
+            '1.05': [-22, -24, 10],
+            '1.4': [-18, 0, 14],
+          },
+        },
+        right_forearm: {
+          rotation: {
+            '0.0': [-24, 0, 0],
+            '0.55': [-32, 0, 0],
+            '0.75': [-10, 0, 0],
+            '1.4': [-24, 0, 0],
+          },
+        },
+        greatsword: {
+          rotation: {
+            '0.0': [74, 0, -10],
+            '0.55': [30, 0, -12],
+            '0.75': [98, 0, 10],
+            '1.4': [74, 0, -10],
+          },
+        },
+        left_arm: {
+          rotation: {
+            '0.0': [-8, 0, -8],
+            '0.55': [-24, 18, -16],
+            '0.75': [18, -18, -14],
+            '1.4': [-8, 0, -8],
+          },
+        },
+      },
+    },
+
+    basic_slash_combo: {
+      loop: false,
+      animation_length: 1.5,
+      bones: {
+        torso: {
+          rotation: {
+            '0.0': [10, -30, 0],
+            '0.45': [8, -48, 0],
+            '0.65': [14, 42, 0],
+            '1.05': [8, 22, 0],
+            '1.5': [2, 0, 0],
+          },
+        },
+        right_arm: {
+          rotation: {
+            '0.0': [-24, -36, 8],
+            '0.45': [-46, -54, -8],
+            '0.65': [-58, 42, 48],
+            '1.05': [-36, 20, 26],
+            '1.5': [-18, 0, 14],
+          },
+        },
+        right_forearm: {
+          rotation: {
+            '0.0': [-14, 0, 0],
+            '0.45': [-26, 0, 0],
+            '0.65': [-12, 0, 0],
+            '1.5': [-24, 0, 0],
+          },
+        },
+        greatsword: {
+          rotation: {
+            '0.0': [92, 0, 12],
+            '0.45': [84, 0, 28],
+            '0.65': [88, 0, -24],
+            '1.5': [74, 0, -10],
+          },
+        },
+        left_arm: {
+          rotation: {
+            '0.0': [16, -16, -14],
+            '0.45': [22, -24, -18],
+            '0.65': [-26, 22, -16],
+            '1.5': [-8, 0, -8],
           },
         },
       },

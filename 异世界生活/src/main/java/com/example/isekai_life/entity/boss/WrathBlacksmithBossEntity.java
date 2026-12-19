@@ -81,6 +81,21 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
     public static final String STATE_HEAVY_SWEEP = "heavy_sweep";
     public static final String STATE_SWORD_PLANT_MAGMA = "sword_plant_magma";
     public static final String STATE_OVERHEAD_CLEAVE = "overhead_cleave";
+    public static final String STATE_BASIC_SLASH_RIGHT = "basic_slash_right";
+    public static final String STATE_BASIC_SLASH_COMBO = "basic_slash_combo";
+
+    /** 普通攻击·右斩：前摇 14 tick（0.7s），靠动作与音效提示弹反，无地面预警。 */
+    public static final int BASIC_SLASH_1_WINDUP = 14;
+    /** 普通攻击·右斩：收招 14 tick。 */
+    public static final int BASIC_SLASH_1_RECOVERY = 14;
+    /** 普通攻击·反手连斩：前摇 12 tick（0.6s）。 */
+    public static final int BASIC_SLASH_2_WINDUP = 12;
+    /** 普通攻击·反手连斩：收招 18 tick。 */
+    public static final int BASIC_SLASH_2_RECOVERY = 18;
+    /** 普通攻击：前方 110° 扇形。 */
+    public static final float BASIC_SLASH_ARC_DEG = 110.0F;
+    /** 普通攻击：扇形半径 4.0 格。 */
+    public static final float BASIC_SLASH_RADIUS = 4.0F;
 
     /** 重铁横扫：前摇 24 tick（1.2s）。 */
     public static final int HEAVY_SWEEP_WINDUP = 24;
@@ -153,6 +168,10 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
 
     private int attackCooldown = INITIAL_COOLDOWN_TICKS;
     private int pendingRecoveryTicks = 0;
+    /** 三大技能共享的独立冷却：普攻期间照常流转，避免开局直接放技能和技能连发。 */
+    private int skillCooldown = 80;
+    /** 普攻一段结束后是否无缝衔接反手连斩。 */
+    private boolean comboFollowupPending;
     private boolean wasStaggered;
 
     /** 纵劈前摇开始时锁定的朝向与起点。 */
@@ -297,6 +316,9 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
         if (this.attackCooldown > 0) {
             this.attackCooldown--;
         }
+        if (this.skillCooldown > 0) {
+            this.skillCooldown--;
+        }
 
         this.updateTargetAndQuote();
 
@@ -340,7 +362,7 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
     }
 
     private void updateNavigation(LivingEntity target) {
-        if (this.tickCount % 20 != 0) {
+        if (this.tickCount % 10 != 0) {
             return;
         }
         if (target == null || !target.isAlive()) {
@@ -352,7 +374,7 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
                 || state == BossState.RECOVERY || state == BossState.STAGGERED) {
             return;
         }
-        if (this.distanceToSqr(target) > 9.0D) {
+        if (this.distanceToSqr(target) > 6.25D) {
             this.getNavigation().moveTo(target, 1.0D);
         } else {
             this.getNavigation().stop();
@@ -397,9 +419,23 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
             }
             case ACTIVE_STRIKE: {
                 if (this.stateMachine.isDone()) {
-                    this.attackCooldown = this.pendingRecoveryTicks + ATTACK_GAP_TICKS;
-                    if (this.stateMachine.transition(BossState.RECOVERY, actionId, this.pendingRecoveryTicks)) {
-                        this.syncStateToTracking();
+                    boolean chainedCombo = false;
+                    if (STATE_BASIC_SLASH_RIGHT.equals(actionId)) {
+                        boolean followup = this.comboFollowupPending;
+                        this.comboFollowupPending = false;
+                        LivingEntity target = this.getTarget();
+                        if (followup && target != null && target.isAlive()
+                                && this.distanceToSqr(target) <= 5.0D * 5.0D) {
+                            // 无缝衔接二段反手连斩，跳过一段收招与招间空档。
+                            this.startAttack(STATE_BASIC_SLASH_COMBO, target);
+                            chainedCombo = true;
+                        }
+                    }
+                    if (!chainedCombo) {
+                        this.attackCooldown = this.pendingRecoveryTicks + ATTACK_GAP_TICKS;
+                        if (this.stateMachine.transition(BossState.RECOVERY, actionId, this.pendingRecoveryTicks)) {
+                            this.syncStateToTracking();
+                        }
                     }
                 }
                 break;
@@ -438,28 +474,62 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
         }
 
         String actionId;
-        if (distance <= 4.8D) {
-            actionId = this.getRandom().nextBoolean() ? STATE_HEAVY_SWEEP : STATE_OVERHEAD_CLEAVE;
+        if (distance <= 4.3D) {
+            if (this.skillCooldown <= 0 && this.getRandom().nextFloat() < 0.65F) {
+                actionId = this.getRandom().nextBoolean() ? STATE_HEAVY_SWEEP : STATE_OVERHEAD_CLEAVE;
+                this.resetSkillCooldown();
+            } else {
+                // 技能冷却中或未命中释放概率：用近身普攻拼刀，不重置技能冷却。
+                actionId = STATE_BASIC_SLASH_RIGHT;
+            }
         } else if (distance <= 10.5D) {
+            if (this.skillCooldown > 0) {
+                // 技能冷却中：不放技能，继续贴身追击准备普攻拼刀。
+                return;
+            }
             actionId = this.getRandom().nextBoolean() ? STATE_SWORD_PLANT_MAGMA : STATE_OVERHEAD_CLEAVE;
+            this.resetSkillCooldown();
         } else {
+            if (this.skillCooldown > 0) {
+                return;
+            }
             actionId = STATE_SWORD_PLANT_MAGMA;
+            this.resetSkillCooldown();
         }
         this.startAttack(actionId, target);
+    }
+
+    /** 重置三大技能的共享冷却：二阶段爆发期略短。 */
+    private void resetSkillCooldown() {
+        this.skillCooldown = this.isEnraged()
+                ? 85 + this.getRandom().nextInt(31)
+                : 110 + this.getRandom().nextInt(41);
     }
 
     private void startAttack(String actionId, LivingEntity target) {
         int windupTicks;
         int recoveryTicks;
+        boolean basicSlash;
         if (STATE_HEAVY_SWEEP.equals(actionId)) {
             windupTicks = HEAVY_SWEEP_WINDUP;
             recoveryTicks = HEAVY_SWEEP_RECOVERY;
+            basicSlash = false;
         } else if (STATE_SWORD_PLANT_MAGMA.equals(actionId)) {
             windupTicks = MAGMA_WINDUP;
             recoveryTicks = MAGMA_RECOVERY;
+            basicSlash = false;
         } else if (STATE_OVERHEAD_CLEAVE.equals(actionId)) {
             windupTicks = OVERHEAD_CLEAVE_WINDUP;
             recoveryTicks = OVERHEAD_CLEAVE_RECOVERY;
+            basicSlash = false;
+        } else if (STATE_BASIC_SLASH_RIGHT.equals(actionId)) {
+            windupTicks = BASIC_SLASH_1_WINDUP;
+            recoveryTicks = BASIC_SLASH_1_RECOVERY;
+            basicSlash = true;
+        } else if (STATE_BASIC_SLASH_COMBO.equals(actionId)) {
+            windupTicks = BASIC_SLASH_2_WINDUP;
+            recoveryTicks = BASIC_SLASH_2_RECOVERY;
+            basicSlash = true;
         } else {
             return;
         }
@@ -471,6 +541,10 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
         this.getNavigation().stop();
         this.pendingRecoveryTicks = recoveryTicks;
         this.pendingMagmaCircles.clear();
+        if (basicSlash) {
+            // 新一段普攻开始前清掉上一轮痕迹，防止被打断后误衔接二段。
+            this.comboFollowupPending = false;
+        }
 
         if (STATE_HEAVY_SWEEP.equals(actionId)) {
             // 重铁横扫：蓄力低吼 + 扇形预警（width = 总张角，length = 半径）。
@@ -492,6 +566,12 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
             this.playSound(SoundEvents.BLAZE_AMBIENT, 1.0F, 0.8F);
             this.playSound(SoundEvents.FIRECHARGE_USE, 0.8F, 0.75F);
             this.spawnMagmaCircles(target, windupTicks);
+        } else if (STATE_BASIC_SLASH_RIGHT.equals(actionId)) {
+            // 普攻一段：轻蓄力音效提示弹反，无地面红框。
+            this.playSound(SoundEvents.PLAYER_ATTACK_NODAMAGE, 0.9F, 0.75F);
+        } else if (STATE_BASIC_SLASH_COMBO.equals(actionId)) {
+            // 普攻二段·反手连斩：同样只靠动作与音效提示弹反。
+            this.playSound(SoundEvents.PLAYER_ATTACK_NODAMAGE, 0.9F, 0.95F);
         }
         this.syncStateToTracking();
     }
@@ -504,9 +584,78 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
             this.releaseSwordPlantMagma();
         } else if (STATE_OVERHEAD_CLEAVE.equals(actionId)) {
             this.releaseOverheadCleave();
+        } else if (STATE_BASIC_SLASH_RIGHT.equals(actionId)) {
+            this.releaseBasicSlash(false);
+        } else if (STATE_BASIC_SLASH_COMBO.equals(actionId)) {
+            this.releaseBasicSlash(true);
         }
         if (this.stateMachine.transition(BossState.ACTIVE_STRIKE, actionId, ACTIVE_STRIKE_TICKS)) {
             this.syncStateToTracking();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 普通攻击：一段右斩 + 概率衔接反手连斩
+    // ------------------------------------------------------------------
+
+    /**
+     * 普攻结算：前方 110°、半径 4.0 格扇形；无地面红框，靠前摇动作与音效提示弹反。
+     *
+     * @param isSecondHit true 为二段反手连斩（倍率 0.95），false 为一段右斩（倍率 0.85）
+     */
+    private void releaseBasicSlash(boolean isSecondHit) {
+        this.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, isSecondHit ? 1.15F : 0.9F);
+
+        float multiplier = this.heatTracker.damageMultiplier();
+        float damage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE)
+                * (isSecondHit ? 0.95F : 0.85F) * multiplier;
+        Vec3 dir = Vec3.directionFromRotation(0.0F, this.getYRot());
+        float halfAngleCos = (float) Math.cos(Math.toRadians(BASIC_SLASH_ARC_DEG * 0.5D));
+
+        AABB area = this.getBoundingBox().inflate(BASIC_SLASH_RADIUS + 1.0D, 3.5D, BASIC_SLASH_RADIUS + 1.0D);
+        for (LivingEntity entity : this.level().getEntitiesOfClass(LivingEntity.class, area, e -> this.canHit(e))) {
+            double dx = entity.getX() - this.getX();
+            double dz = entity.getZ() - this.getZ();
+            double distanceSqr = dx * dx + dz * dz;
+            if (distanceSqr > BASIC_SLASH_RADIUS * BASIC_SLASH_RADIUS || distanceSqr < 1.0E-4D) {
+                continue;
+            }
+            double dot = (dx * dir.x + dz * dir.z) / Math.sqrt(distanceSqr);
+            if (dot < halfAngleCos) {
+                continue;
+            }
+            if (Math.abs(entity.getY() - this.getY()) > 3.5D) {
+                continue;
+            }
+            // 走 meleeHit 统一处理完美格挡、炉心升温与招架回调。
+            this.meleeHit(entity, damage);
+        }
+
+        // 少量弧形挥砍 / 暴击粒子（纯表现），不广播地面预警。
+        if (this.level() instanceof ServerLevel serverLevel) {
+            Vec3 center = this.position().add(0.0D, 1.2D, 0.0D);
+            int segments = 6;
+            for (int i = 0; i <= segments; i++) {
+                double angle = this.getYRot() - BASIC_SLASH_ARC_DEG * 0.5D
+                        + BASIC_SLASH_ARC_DEG * (i / (double) segments);
+                Vec3 offset = Vec3.directionFromRotation(0.0F, (float) angle).scale(BASIC_SLASH_RADIUS * 0.85D);
+                Vec3 p = center.add(offset);
+                serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK, p.x, p.y, p.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+                serverLevel.sendParticles(ParticleTypes.CRIT, p.x, p.y, p.z, 1, 0.15D, 0.15D, 0.15D, 0.02D);
+            }
+        }
+
+        this.heatTracker.consumeOnStrike();
+        this.syncHeatStacksToClient();
+
+        // 一段斩后目标仍存活且贴近时，按阶段概率预约二连反手斩。
+        if (!isSecondHit) {
+            LivingEntity target = this.getTarget();
+            if (target != null && target.isAlive()
+                    && this.distanceToSqr(target) <= 4.8D * 4.8D
+                    && this.getRandom().nextFloat() < (this.isEnraged() ? 0.70F : 0.45F)) {
+                this.comboFollowupPending = true;
+            }
         }
     }
 
@@ -805,6 +954,8 @@ public class WrathBlacksmithBossEntity extends AbstractSinBossEntity {
         this.heatTracker.clear();
         this.lastPerfectParryTick.clear();
         this.attackCooldown = INITIAL_COOLDOWN_TICKS;
+        this.skillCooldown = 80;
+        this.comboFollowupPending = false;
         this.pendingRecoveryTicks = 0;
         this.wasStaggered = false;
         this.syncHeatStacksToClient();
