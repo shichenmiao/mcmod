@@ -24,6 +24,7 @@ public final class WrathBossRenderer extends GeoEntityRenderer<WrathBlacksmithBo
     public WrathBossRenderer(EntityRendererProvider.Context context) {
         super(context, new SinBossGeoModel<>("wrath_blacksmith"));
         this.shadowRadius = 0.85F;
+        this.addRenderLayer(new software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer<>(this));
     }
 
     /**
