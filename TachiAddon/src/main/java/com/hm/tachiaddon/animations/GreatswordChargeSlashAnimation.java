@@ -1,9 +1,14 @@
 package com.hm.tachiaddon.animations;
 
+import com.hm.tachiaddon.Tachiaddon;
 import com.hm.tachiaddon.compat.GreatswordChargeParry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import yesman.epicfight.api.animation.AnimationManager;
 import yesman.epicfight.api.animation.property.AnimationEvent;
@@ -15,8 +20,6 @@ import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.model.Armature;
 import yesman.epicfight.api.utils.LevelUtil;
 import yesman.epicfight.gameasset.ColliderPreset;
-
-import java.util.List;
 
 /**
  * 大剑蓄力斩重劈动作：专属「飞身重劈」动画（1.60s，Root 前冲 4.7 格、离地 1.15 格，砸地帧 F55 = 0.916667s）。
@@ -42,9 +45,10 @@ public class GreatswordChargeSlashAnimation extends DashAttackAnimation {
         this.addProperty(AnimationProperty.ActionAnimationProperty.COORD_SET_TICK,
                 (MoveCoordFunctions.MoveCoordSetter) null);
 
-        // 砸地帧 F55 = 0.916667s：正前方 1.5 格处触发地面开裂
-        this.addProperty(AnimationProperty.StaticAnimationProperty.TICK_EVENTS, List.of(
-                AnimationEvent.InTimeEvent.create(0.916667F, (AnimationEvent.E0) (entitypatch, animation, params) -> {
+        // 砸地帧 F55 = 55/60s：正前方 1.5 格处触发地面开裂
+        // 用 addEvents 而不是 addProperty：父类（或子动画）已注册 TICK_EVENTS 时追加而不覆盖
+        this.addEvents(AnimationProperty.StaticAnimationProperty.TICK_EVENTS,
+                AnimationEvent.InTimeEvent.create(55.0F / 60.0F, (AnimationEvent.E0) (entitypatch, animation, params) -> {
                     LivingEntity entity = entitypatch.getOriginal();
                     if (entity == null || entity.level().isClientSide()) {
                         return;
@@ -54,20 +58,73 @@ public class GreatswordChargeSlashAnimation extends DashAttackAnimation {
                     Vec3 look = entity.getLookAngle();
                     Vec3 horizontal = new Vec3(look.x, 0.0D, look.z);
                     Vec3 forward = horizontal.lengthSqr() < 1.0E-6D ? Vec3.ZERO : horizontal.normalize();
-                    Vec3 impactPos = entity.position().add(forward.scale(1.5D));
+                    // 不能直接用 entity.position().y：那是脚底所站的空气格（y=64），
+                    // circleSlamFracture 会 floor(y) 后检查该格能否传导冲击波，空气格直接返回 false 连包都不发。
+                    // 必须定位到脚下真正的地面实心方块，并让 floor(y) 精确命中它。
+                    Vec3 impactPos = findGroundImpactPos(entity, forward, 1.5D);
 
                     // 一蓄 2.5 格 / 二蓄 3.2 格 / 三蓄 3.9 格
                     int stage = entity instanceof Player player ? GreatswordChargeParry.activeStage(player) : 1;
                     double radius = 1.8D + stage * 0.7D;
 
                     // hurtEntities=false：保留方块炸裂弹飞、冲击波粒子与震地音效，避免与蓄力斩倍率重复串伤
-                    LevelUtil.circleSlamFracture(entity, entity.level(), impactPos, radius, false, false, false);
-                }, AnimationEvent.Side.SERVER)));
+                    boolean fractured = LevelUtil.circleSlamFracture(entity, entity.level(), impactPos, radius, false, false, false);
+                    Tachiaddon.LOGGER.info("[tachiaddon] greatsword charge fracture: stage={} pos={} radius={} ok={}",
+                            stage, impactPos, radius, fractured);
+                }, AnimationEvent.Side.SERVER));
+    }
+
+    /**
+     * 定位可承接地面开裂的地面实心方块：先扫正前方 {@code forwardDist} 格处的方块列，
+     * 若该处悬空未找到地面则回退到玩家正脚下再扫；仍未找到时兜底返回脚下下方 0.9 格处。
+     *
+     * @return 命中方块时返回 {@code (pos.getX(), pos.getY() + 0.1D, pos.getZ())}：
+     *         {@link LevelUtil#circleSlamFracture} 对 X/Z 做 {@code Math.round}、对 Y 做 {@code Math.floor}，
+     *         用精确方块坐标可保证取整后仍命中已校验实心的 {@code BlockPos}，
+     *         不会因小数 {@code >= 0.5} 被 {@code Math.round} 进位到旁边的空气格
+     */
+    private static Vec3 findGroundImpactPos(LivingEntity entity, Vec3 forward, double forwardDist) {
+        Level level = entity.level();
+        double targetX = entity.getX() + forward.x * forwardDist;
+        double targetZ = entity.getZ() + forward.z * forwardDist;
+        int baseY = Mth.floor(entity.getY());
+
+        // 先扫正前方目标点所在的方块列（从脚部高度起向下 4 格：dy = 0, -1, -2, -3）
+        Vec3 ground = scanGroundColumn(level, targetX, targetZ, baseY);
+        if (ground != null) {
+            return ground;
+        }
+
+        // 前方 1.5 格处悬空：回退到玩家正脚下，用同样的逻辑再扫一次
+        targetX = entity.getX();
+        targetZ = entity.getZ();
+        ground = scanGroundColumn(level, targetX, targetZ, baseY);
+        if (ground != null) {
+            return ground;
+        }
+
+        // 兜底：返回脚下下方 0.9 格处，不阻塞事件
+        return new Vec3(targetX, Math.floor(entity.getY()) - 0.9D, targetZ);
+    }
+
+    private static Vec3 scanGroundColumn(Level level, double targetX, double targetZ, int baseY) {
+        int blockX = Mth.floor(targetX);
+        int blockZ = Mth.floor(targetZ);
+        for (int dy = 0; dy >= -3; dy--) {
+            BlockPos pos = new BlockPos(blockX, baseY + dy, blockZ);
+            BlockState state = level.getBlockState(pos);
+            if (!state.isAir() && !state.getCollisionShape(level, pos).isEmpty()) {
+                // X/Z 用方块整数坐标（不是带小数的 targetX/targetZ）：round 不会进位到相邻空气格；
+                // y = pos.getY() + 0.1D 保证 floor(y) == pos.getY()
+                return new Vec3(pos.getX(), pos.getY() + 0.1D, pos.getZ());
+            }
+        }
+        return null;
     }
 
     public static AttackAnimation.Phase[] defaultPhases(Armature armature) {
         return new AttackAnimation.Phase[]{
-                new AttackAnimation.Phase(0.0F, 0.166667F, 0.716667F, 0.95F, 1.25F, Float.MAX_VALUE,
+                new AttackAnimation.Phase(0.0F, 10.0F / 60.0F, 43.0F / 60.0F, 57.0F / 60.0F, 75.0F / 60.0F, Float.MAX_VALUE,
                         InteractionHand.MAIN_HAND, armature.searchJointByName("Tool_R"), ColliderPreset.GREATSWORD)
         };
     }
