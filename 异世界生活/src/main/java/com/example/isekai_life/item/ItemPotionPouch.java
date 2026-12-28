@@ -83,10 +83,16 @@ public class ItemPotionPouch extends Item {
         var items=read(use.bag);
         if (use.index>=items.size() || !ItemStack.matches(items.get(use.index),use.dose)) return;
         var dose=items.get(use.index);
+        var sample=dose.copy();
+        sample.setCount(1);
         var result=dose.finishUsingItem(p.level(),p);
         if (!result.isEmpty() && !accepts(result)) {
-            p.getInventory().placeItemBackInInventory(result);
+            var remainingBottle=com.example.isekai_life.backpack.BackpackProfessionHandler.recycleEmptyBottle(p,result);
+            if (!remainingBottle.isEmpty()) p.getInventory().placeItemBackInInventory(remainingBottle);
             result=ItemStack.EMPTY;
+        }
+        if (result.isEmpty()) {
+            result=com.example.isekai_life.backpack.BackpackProfessionHandler.tryRefillPotionPouch(p,sample);
         }
         items.set(use.index,result);
         store(use.bag,items);
@@ -101,6 +107,8 @@ public class ItemPotionPouch extends Item {
         var items=read(bag);
         var dose=items.get(slot);
         if (!accepts(dose) || p.getCooldowns().isOnCooldown(dose.getItem())) return;
+        var sample=dose.copy();
+        sample.setCount(1);
         int cooldown=40;
         if (dose.getItem() instanceof ItemOilJar) {
             if (!BladeOilHelper.applyOilToMainHand(p,dose)) return;
@@ -114,6 +122,9 @@ public class ItemPotionPouch extends Item {
         }
         if (!pending.containsKey(p.getUUID()) && !p.isCreative()) {
             dose.shrink(1);
+            if (dose.isEmpty()) {
+                items.set(slot,com.example.isekai_life.backpack.BackpackProfessionHandler.tryRefillPotionPouch(p,sample));
+            }
             store(bag,items);
         }
         if (ProfessionData.has(p,Profession.WEAVER) && ProfessionTalentData.has(p,WeaverTalent.C1_DOUBLE_STITCH)) cooldown=36;

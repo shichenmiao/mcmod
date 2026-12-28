@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " M ",
+    "GBG",
+    " R "
+  ],
+  "key": {
+    "M": {
+      "item": "isekai_life:mage_thread"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "B": {
+      "item": "minecraft:emerald"
+    },
+    "R": {
+      "item": "minecraft:rabbit_foot"
+    }
+  },
+  "result": {
+    "item": "isekai_life:charm_lucky_cat_bell"
+  }
+}

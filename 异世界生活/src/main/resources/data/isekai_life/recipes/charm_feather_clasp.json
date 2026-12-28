@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "FIF",
+    "ASA",
+    " F "
+  ],
+  "key": {
+    "F": {
+      "item": "minecraft:feather"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "A": {
+      "item": "isekai_life:astral_silk"
+    },
+    "S": {
+      "item": "minecraft:phantom_membrane"
+    }
+  },
+  "result": {
+    "item": "isekai_life:charm_feather_clasp"
+  }
+}

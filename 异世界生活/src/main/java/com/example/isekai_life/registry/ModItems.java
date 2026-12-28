@@ -285,6 +285,68 @@ public final class ModItems {
     public static final RegistryObject<Item> WRATH_BOSS_SPAWN_EGG = ITEMS.register("wrath_boss_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.WRATH_BOSS, 0x3B1814, 0xFF5511, new Item.Properties()));
 
+    // ==================================================================
+    // 异世界行囊系统（10 款行囊 + 5 款功能插件 + 5 款行囊专属挂件）
+    // ==================================================================
+
+    public static final RegistryObject<Item> COARSE_BACKPACK = ITEMS.register("coarse_backpack",
+            () -> new com.example.isekai_life.backpack.ItemBackpack(com.example.isekai_life.backpack.BackpackKind.COARSE));
+    public static final RegistryObject<Item> MAGEWEAVE_BACKPACK = ITEMS.register("mageweave_backpack",
+            () -> new com.example.isekai_life.backpack.ItemBackpack(com.example.isekai_life.backpack.BackpackKind.MAGEWEAVE));
+    public static final RegistryObject<Item> ASTRAL_BACKPACK = ITEMS.register("astral_backpack",
+            () -> new com.example.isekai_life.backpack.ItemBackpack(com.example.isekai_life.backpack.BackpackKind.ASTRAL));
+    public static final RegistryObject<Item> DIMENSIONAL_BACKPACK = ITEMS.register("dimensional_backpack",
+            () -> new com.example.isekai_life.backpack.ItemBackpack(com.example.isekai_life.backpack.BackpackKind.DIMENSIONAL));
+    public static final RegistryObject<Item> MINER_BACKPACK = ITEMS.register("miner_backpack",
+            () -> new com.example.isekai_life.backpack.ItemBackpack(com.example.isekai_life.backpack.BackpackKind.MINER));
+    public static final RegistryObject<Item> ALCHEMIST_BACKPACK = ITEMS.register("alchemist_backpack",
+            () -> new com.example.isekai_life.backpack.ItemBackpack(com.example.isekai_life.backpack.BackpackKind.ALCHEMIST));
+    public static final RegistryObject<Item> FORGESMITH_BACKPACK = ITEMS.register("forgesmith_backpack",
+            () -> new com.example.isekai_life.backpack.ItemBackpack(com.example.isekai_life.backpack.BackpackKind.FORGESMITH));
+    public static final RegistryObject<Item> CHEF_BACKPACK = ITEMS.register("chef_backpack",
+            () -> new com.example.isekai_life.backpack.ItemBackpack(com.example.isekai_life.backpack.BackpackKind.CHEF));
+    public static final RegistryObject<Item> RUNESMITH_BACKPACK = ITEMS.register("runesmith_backpack",
+            () -> new com.example.isekai_life.backpack.ItemBackpack(com.example.isekai_life.backpack.BackpackKind.RUNESMITH));
+    public static final RegistryObject<Item> WEAVER_BACKPACK = ITEMS.register("weaver_backpack",
+            () -> new com.example.isekai_life.backpack.ItemBackpack(com.example.isekai_life.backpack.BackpackKind.WEAVER));
+
+    public static final RegistryObject<Item> PLUGIN_MAGNET = ITEMS.register("plugin_magnet",
+            () -> new com.example.isekai_life.backpack.ItemBackpackPlugin(com.example.isekai_life.backpack.BackpackPluginType.MAGNET));
+    public static final RegistryObject<Item> PLUGIN_FILTER = ITEMS.register("plugin_filter",
+            () -> new com.example.isekai_life.backpack.ItemBackpackPlugin(com.example.isekai_life.backpack.BackpackPluginType.FILTER));
+    public static final RegistryObject<Item> PLUGIN_REFILL = ITEMS.register("plugin_refill",
+            () -> new com.example.isekai_life.backpack.ItemBackpackPlugin(com.example.isekai_life.backpack.BackpackPluginType.REFILL));
+    public static final RegistryObject<Item> PLUGIN_STACK = ITEMS.register("plugin_stack",
+            () -> new com.example.isekai_life.backpack.ItemBackpackPlugin(com.example.isekai_life.backpack.BackpackPluginType.STACK));
+    public static final RegistryObject<Item> PLUGIN_VOID = ITEMS.register("plugin_void",
+            () -> new com.example.isekai_life.backpack.ItemBackpackPlugin(com.example.isekai_life.backpack.BackpackPluginType.VOID));
+
+    public static final RegistryObject<Item> CHARM_WIND_BELL = ITEMS.register("charm_wind_bell",
+            () -> new com.example.isekai_life.backpack.ItemBackpackCharm(com.example.isekai_life.backpack.BackpackCharmType.WIND_BELL));
+    public static final RegistryObject<Item> CHARM_MINER_LANTERN = ITEMS.register("charm_miner_lantern",
+            () -> new com.example.isekai_life.backpack.ItemBackpackCharm(com.example.isekai_life.backpack.BackpackCharmType.MINER_LANTERN));
+    public static final RegistryObject<Item> CHARM_LUCKY_CAT_BELL = ITEMS.register("charm_lucky_cat_bell",
+            () -> new com.example.isekai_life.backpack.ItemBackpackCharm(com.example.isekai_life.backpack.BackpackCharmType.LUCKY_CAT_BELL));
+    public static final RegistryObject<Item> CHARM_SENIOR_BADGE = ITEMS.register("charm_senior_badge",
+            () -> new com.example.isekai_life.backpack.ItemBackpackCharm(com.example.isekai_life.backpack.BackpackCharmType.SENIOR_BADGE));
+    public static final RegistryObject<Item> CHARM_FEATHER_CLASP = ITEMS.register("charm_feather_clasp",
+            () -> new com.example.isekai_life.backpack.ItemBackpackCharm(com.example.isekai_life.backpack.BackpackCharmType.FEATHER_CLASP));
+
+    public static Item backpackItem(com.example.isekai_life.backpack.BackpackKind kind) {
+        return switch (kind) {
+            case COARSE -> COARSE_BACKPACK.get();
+            case MAGEWEAVE -> MAGEWEAVE_BACKPACK.get();
+            case ASTRAL -> ASTRAL_BACKPACK.get();
+            case DIMENSIONAL -> DIMENSIONAL_BACKPACK.get();
+            case MINER -> MINER_BACKPACK.get();
+            case ALCHEMIST -> ALCHEMIST_BACKPACK.get();
+            case FORGESMITH -> FORGESMITH_BACKPACK.get();
+            case CHEF -> CHEF_BACKPACK.get();
+            case RUNESMITH -> RUNESMITH_BACKPACK.get();
+            case WEAVER -> WEAVER_BACKPACK.get();
+        };
+    }
+
     public static void register(IEventBus bus) {
         ITEMS.register(bus);
     }

@@ -1,0 +1,25 @@
+{
+  "type": "isekai_life:backpack_upgrade",
+  "pattern": [
+    "IGI",
+    "MBM",
+    "III"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "G": {
+      "item": "isekai_life:uncut_gem_blank"
+    },
+    "M": {
+      "item": "isekai_life:quenching_ore_marrow"
+    },
+    "B": {
+      "item": "isekai_life:astral_backpack"
+    }
+  },
+  "result": {
+    "item": "isekai_life:miner_backpack"
+  }
+}

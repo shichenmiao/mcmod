@@ -149,7 +149,7 @@ public class GuildMerchant {
     }
     private static boolean isAlchemistGood(String key) {
         return key != null && switch (key) {
-            case "oil_jar","flask","stabilizer","ring_base","bandage" -> true;
+            case "oil_jar","flask","stabilizer","ring_base","bandage","coarse_backpack" -> true;
             default -> false;
         };
     }
@@ -160,6 +160,7 @@ public class GuildMerchant {
             case "stabilizer" -> ModItems.CONCENTRATED_STABILIZER.get();
             case "ring_base" -> ModItems.RING_BASE.get();
             case "bandage" -> ModItems.MEDICAL_BANDAGE_PACK.get();
+            case "coarse_backpack" -> ModItems.COARSE_BACKPACK.get();
             default -> throw new IllegalArgumentException("炼金商品无效");
         };
     }
@@ -170,6 +171,7 @@ public class GuildMerchant {
             case "stabilizer" -> 240;
             case "ring_base" -> 180;
             case "bandage" -> 90;
+            case "coarse_backpack" -> 120;
             default -> throw new IllegalArgumentException("炼金商品无效");
         };
     }

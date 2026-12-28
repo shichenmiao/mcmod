@@ -154,6 +154,10 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
                 &&ProfessionTalentData.has(p,MinerTalent.T4_VEIN_MERCHANT)) {
             reward*=2;
         }
+        reward = com.example.isekai_life.backpack.BackpackRules.applySeniorBadgeBonus(
+                reward,
+                com.example.isekai_life.backpack.BackpackCharmHandler.isActive(
+                        p, com.example.isekai_life.backpack.BackpackCharmType.SENIOR_BADGE));
         IsekaiCurrency.reward(p,reward);
         if(commissionId.startsWith("deliver_feast_")&&ProfessionData.has(p,Profession.CHEF)) {
             ProfessionData.addXp(p,20);

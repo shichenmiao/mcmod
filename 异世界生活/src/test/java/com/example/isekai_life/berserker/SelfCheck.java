@@ -80,6 +80,8 @@ public final class SelfCheck {
         failures += com.example.isekai_life.skill.BossProgressionChecks.run();
         // P3-2 Boss 过场拉镜：时长钳制、角度最短弧、缓出插值的边界。
         failures += com.example.isekai_life.skill.CameraTransitionChecks.run();
+        // 异世界行囊系统：10 款行囊、5 插件、5 挂件、127 安全扩容、灵墨分流与资源完整性。
+        failures += com.example.isekai_life.backpack.BackpackChecks.run();
         System.exit(failures == 0 ? 0 : 1);
     }
 }

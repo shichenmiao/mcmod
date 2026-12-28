@@ -1,0 +1,28 @@
+{
+  "type": "isekai_life:backpack_upgrade",
+  "pattern": [
+    "WAW",
+    "MBM",
+    "ASA"
+  ],
+  "key": {
+    "W": {
+      "item": "isekai_life:shadow_weave"
+    },
+    "A": {
+      "item": "isekai_life:astral_silk"
+    },
+    "M": {
+      "item": "isekai_life:mage_thread"
+    },
+    "B": {
+      "item": "isekai_life:astral_backpack"
+    },
+    "S": {
+      "item": "minecraft:amethyst_shard"
+    }
+  },
+  "result": {
+    "item": "isekai_life:weaver_backpack"
+  }
+}

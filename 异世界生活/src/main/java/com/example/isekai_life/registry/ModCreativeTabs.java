@@ -100,6 +100,27 @@ public final class ModCreativeTabs {
                         // 七宗罪 Boss：暴怒 · 焚炉魔匠的掉落物与刷怪蛋
                         output.accept(ModItems.WRATH_HEART_EMBER.get());
                         output.accept(ModItems.WRATH_BOSS_SPAWN_EGG.get());
+                        // 异世界行囊系统：10 款行囊 + 5 款功能插件 + 5 款专属挂件
+                        output.accept(ModItems.COARSE_BACKPACK.get());
+                        output.accept(ModItems.MAGEWEAVE_BACKPACK.get());
+                        output.accept(ModItems.ASTRAL_BACKPACK.get());
+                        output.accept(ModItems.DIMENSIONAL_BACKPACK.get());
+                        output.accept(ModItems.MINER_BACKPACK.get());
+                        output.accept(ModItems.ALCHEMIST_BACKPACK.get());
+                        output.accept(ModItems.FORGESMITH_BACKPACK.get());
+                        output.accept(ModItems.CHEF_BACKPACK.get());
+                        output.accept(ModItems.RUNESMITH_BACKPACK.get());
+                        output.accept(ModItems.WEAVER_BACKPACK.get());
+                        output.accept(ModItems.PLUGIN_MAGNET.get());
+                        output.accept(ModItems.PLUGIN_FILTER.get());
+                        output.accept(ModItems.PLUGIN_REFILL.get());
+                        output.accept(ModItems.PLUGIN_STACK.get());
+                        output.accept(ModItems.PLUGIN_VOID.get());
+                        output.accept(ModItems.CHARM_WIND_BELL.get());
+                        output.accept(ModItems.CHARM_MINER_LANTERN.get());
+                        output.accept(ModItems.CHARM_LUCKY_CAT_BELL.get());
+                        output.accept(ModItems.CHARM_SENIOR_BADGE.get());
+                        output.accept(ModItems.CHARM_FEATHER_CLASP.get());
                     })
                     .build());
 

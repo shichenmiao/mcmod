@@ -1,0 +1,25 @@
+{
+  "type": "isekai_life:backpack_upgrade",
+  "pattern": [
+    "VSV",
+    "GBG",
+    "VSV"
+  ],
+  "key": {
+    "V": {
+      "item": "minecraft:glass_bottle"
+    },
+    "S": {
+      "item": "isekai_life:concentrated_stabilizer"
+    },
+    "G": {
+      "item": "isekai_life:monster_gland"
+    },
+    "B": {
+      "item": "isekai_life:astral_backpack"
+    }
+  },
+  "result": {
+    "item": "isekai_life:alchemist_backpack"
+  }
+}

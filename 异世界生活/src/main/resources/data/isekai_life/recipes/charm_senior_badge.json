@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " A ",
+    "GCG",
+    " G "
+  ],
+  "key": {
+    "A": {
+      "item": "isekai_life:astral_silk"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "C": {
+      "item": "isekai_life:guild_charm"
+    }
+  },
+  "result": {
+    "item": "isekai_life:charm_senior_badge"
+  }
+}

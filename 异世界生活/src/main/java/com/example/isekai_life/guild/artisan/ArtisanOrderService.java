@@ -20,7 +20,9 @@ public final class ArtisanOrderService {
             new Job("星纹戒指底座",RING_BASE,Items.GOLD_INGOT,4,2,2),
             new Job("基础药水袋 · 6 格",POTION_POUCH,Items.LEATHER,6,1,1),
             new Job("灵质刻凿",AETHER_CHISEL,Items.IRON_INGOT,3,1,1),
-            new Job("铭文手札",INSCRIPTION_TOME,Items.BOOK,2,2,2));
+            new Job("铭文手札",INSCRIPTION_TOME,Items.BOOK,2,2,2),
+            new Job("魔纹行囊 · 27 格",MAGEWEAVE_BACKPACK,Items.LEATHER,8,2,1),
+            new Job("星辉行囊 · 36 格",ASTRAL_BACKPACK,Items.AMETHYST_SHARD,8,4,2));
     public static boolean ready(CompoundTag order,long now,int completed){
         return !order.isEmpty() && (now>=order.getLong("due") || completed>order.getInt("completed"));
     }

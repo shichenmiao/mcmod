@@ -19,8 +19,10 @@ public final class ItemGuildCharm extends Item {
         if (e.phase!=TickEvent.Phase.END || p.level().isClientSide || p.tickCount%10!=0) return;
         var attr=p.getAttribute(Attributes.ARMOR);
         if (attr==null) return;
+        var pack=com.example.isekai_life.backpack.ItemBackpack.equipped(p);
         boolean held=p.getOffhandItem().is(ModItems.GUILD_CHARM.get()) ||
-                p.getInventory().items.stream().anyMatch(s->s.is(ModItems.GUILD_CHARM.get()));
+                p.getInventory().items.stream().anyMatch(s->s.is(ModItems.GUILD_CHARM.get())) ||
+                (!pack.isEmpty() && com.example.isekai_life.backpack.BackpackData.hasCharmItem(pack,ModItems.GUILD_CHARM.get()));
         if (held && !attr.hasModifier(ARMOR)) attr.addTransientModifier(ARMOR);
         if (!held && attr.hasModifier(ARMOR)) attr.removeModifier(ARMOR);
     }

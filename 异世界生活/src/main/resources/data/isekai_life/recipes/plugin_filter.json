@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MTM",
+    "PHP",
+    " M "
+  ],
+  "key": {
+    "M": {
+      "item": "isekai_life:mage_thread"
+    },
+    "T": {
+      "item": "minecraft:paper"
+    },
+    "P": {
+      "item": "isekai_life:ground_mineral_powder"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    }
+  },
+  "result": {
+    "item": "isekai_life:plugin_filter"
+  }
+}

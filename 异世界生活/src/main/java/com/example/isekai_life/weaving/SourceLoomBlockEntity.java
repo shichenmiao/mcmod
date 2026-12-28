@@ -41,6 +41,9 @@ public class SourceLoomBlockEntity extends BlockEntity {
             copy.getOrCreateTag().putInt("PouchTier",ItemPotionPouch.size(input)/6+1);
             return copy;
         }
+        if (input.getItem() instanceof com.example.isekai_life.backpack.ItemBackpack bp && bp.kind().loomNext()!=null) {
+            return com.example.isekai_life.backpack.BackpackData.upgrade(input,backpackItem(bp.kind().loomNext()));
+        }
         return ItemStack.EMPTY;
     }
 
@@ -57,7 +60,7 @@ public class SourceLoomBlockEntity extends BlockEntity {
         var out=cloak?alternate(in):result(in);
         if (out.isEmpty()) return false;
         if (!in.is(Items.STRING) && !ProfessionData.has(p,Profession.WEAVER)) {
-            p.displayClientMessage(net.minecraft.network.chat.Component.literal("需要编织工才能制作高阶织物或升级药袋"),false);
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal("需要编织工才能制作高阶织物或升级药袋与行囊"),false);
             return false;
         }
         int tier=Math.min(5,1+ProfessionData.level(p)/10);

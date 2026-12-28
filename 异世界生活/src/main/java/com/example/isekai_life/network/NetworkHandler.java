@@ -46,7 +46,7 @@ public final class NetworkHandler {
      * SyncBossStateMachinePacket、预警区 BossTelegraphZonePacket、QTE 挣脱 BossQteEscapePacket
      * [S2C+C2S]、精神控制 BossMindControlClientPacket、处决演出 BossExecutionCutscenePacket）。</p>
      */
-    private static final String PROTOCOL = "29";
+    private static final String PROTOCOL = "30";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))
@@ -294,6 +294,12 @@ public final class NetworkHandler {
                 BossExecutionCutscenePacket::encode,
                 BossExecutionCutscenePacket::decode,
                 BossExecutionCutscenePacket::handle);
+
+        // ---- 异世界行囊系统（v30 新增，PROTOCOL 已同步改成 "30"）----
+        register(OpenBackpackPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                OpenBackpackPacket::encode,
+                OpenBackpackPacket::decode,
+                OpenBackpackPacket::handle);
     }
 
     private static <T> void register(Class<T> type, int id, NetworkDirection direction,

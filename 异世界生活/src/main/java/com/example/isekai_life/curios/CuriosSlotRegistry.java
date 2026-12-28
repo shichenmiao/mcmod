@@ -16,6 +16,12 @@ public final class CuriosSlotRegistry {
                 .map(r->r.stack()).orElse(ItemStack.EMPTY);
     }
 
+    public static ItemStack findPack(LivingEntity e) {
+        return CuriosApi.getCuriosInventory(e).resolve()
+                .flatMap(h->h.findFirstCurio(stack->stack.getItem() instanceof com.example.isekai_life.backpack.ItemBackpack))
+                .map(r->r.stack()).orElse(ItemStack.EMPTY);
+    }
+
     public static void rings(LivingEntity e,java.util.function.Consumer<ItemStack> use) {
         CuriosApi.getCuriosInventory(e).ifPresent(h->h.findCurios(
             stack->stack.is(com.example.isekai_life.registry.ModItems.ALCHEMY_RING.get())).forEach(r->use.accept(r.stack())));

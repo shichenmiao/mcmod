@@ -14,6 +14,8 @@ public final class RunicRecipe extends ShapelessRecipe {
     public static final DeferredRegister<RecipeSerializer<?>> RECIPES =
             DeferredRegister.create(ForgeRegistries.RECIPE_SERIALIZERS, "isekai_life");
     public static final RegistryObject<Serializer> TYPE = RECIPES.register("runesmith", Serializer::new);
+    public static final RegistryObject<com.example.isekai_life.backpack.BackpackUpgradeRecipe.Serializer> BACKPACK_UPGRADE =
+            RECIPES.register("backpack_upgrade", com.example.isekai_life.backpack.BackpackUpgradeRecipe.Serializer::new);
 
     public static void unlock(net.minecraft.server.level.ServerPlayer player, boolean active) {
         var recipes = new java.util.ArrayList<Recipe<?>>();

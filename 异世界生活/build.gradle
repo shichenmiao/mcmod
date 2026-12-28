@@ -65,18 +65,20 @@ repositories {
     mavenCentral()
 }
 
+def testModsDir = new File('D:/mc/史诗战斗/versions/测试/mods')
+
 // 「史诗战斗：重生」的 jar：只给 Mixin 注解处理器校验 @Mixin(targets=...) 用（compileOnly）。
 // 跟着测试实例的路径走；换了整合包版本时改这一行即可。路径不存在时下面的依赖会跳过，
 // 但 ResurrectionExecuteMixin 会因此编译失败——那种情况按提示把 jar 放到这个路径。
-def resurrectionJar = file('D:/mc/史诗战斗/versions/测试/mods/EpicFight-Resurrection-forge1.20.1-0.20.12.2.jar')
+def resurrectionJar = new File(testModsDir, 'EpicFight-Resurrection-forge1.20.1-0.20.12.2.jar')
 
 // 「CombatEvolution」的 jar：同样只给 mixin AP 校验用（它的处决通道我们走反射）。
-def combatEvolutionJar = file('D:/mc/史诗战斗/versions/测试/mods/CombatEvolution-2.3.6-Forge-1.20.1.jar')
+def combatEvolutionJar = new File(testModsDir, 'CombatEvolution-2.3.6-Forge-1.20.1.jar')
 
 // 「新生魔艺」的 jar：牧师两条流派直接订阅它的事件（EffectResolveEvent / SpellDamageEvent），
 // 所以需要 compileOnly 的编译期依赖。运行时不打包、不硬依赖：没装那个模组时
 // ArsNouveauListener 根本不会被加载（IsekaiLife 里先判 ModList）。路径不存在时跳过。
-def arsNouveauJar = file('D:/mc/史诗战斗/versions/测试/mods/ars_nouveau-1.20.1-4.12.7-all.jar')
+def arsNouveauJar = new File(testModsDir, 'ars_nouveau-1.20.1-4.12.7-all.jar')
 
 // 「匠魂」+ 「Mantle」的 jar：锻造师副职业要读写 ToolStack / ModifierId（compat/ForgesmithQuench），
 // 并且铸造台的熟练度采集是 mixin（mixin/common/CastingXpMixin）。两者都只要编译期存在。
@@ -85,13 +87,15 @@ def arsNouveauJar = file('D:/mc/史诗战斗/versions/测试/mods/ars_nouveau-1.
 // 写死文件名会在下次更新时让 mixin AP 报「target 找不到」。
 // ⚠ Mantle 也要一起加：TConstruct 的类签名里到处是 mantle 类型，缺它 javac 解析 ToolStack 会报
 // "cannot access slimeknights.mantle..."。
-def tinkersJar = fileTree(dir: 'D:/mc/史诗战斗/versions/测试/mods', include: ['TConstruct-*.jar'])
-def mantleJar = fileTree(dir: 'D:/mc/史诗战斗/versions/测试/mods', include: ['Mantle-*.jar'])
+def tinkersJar = testModsDir.isDirectory() ? fileTree(dir: testModsDir, include: ['TConstruct-*.jar']) : files()
+def mantleJar = testModsDir.isDirectory() ? fileTree(dir: testModsDir, include: ['Mantle-*.jar']) : files()
 
 dependencies {
     // EpicfightDd is an addon; the installed core supplies the yesman API.
-    compileOnly fileTree(dir: 'D:/mc/史诗战斗/versions/测试/mods', include: ['EpicfightDd-*.jar'])
-    compileOnly fileTree(dir: 'D:/mc/史诗战斗/versions/测试/mods', include: ['epic-fight-20.*-mc1.20.1-forge.jar'])
+    if (testModsDir.isDirectory()) {
+        compileOnly fileTree(dir: testModsDir, include: ['EpicfightDd-*.jar'])
+        compileOnly fileTree(dir: testModsDir, include: ['epic-fight-20.*-mc1.20.1-forge.jar'])
+    }
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
     // ⚠ 这行不能删：MixinGradle 0.7.38 在 ForgeGradle 6 + Gradle 8 下不会自动挂 mixin 的
@@ -125,9 +129,11 @@ dependencies {
 
     // 匠魂 / Mantle：只编译期。运行时由整合包提供（缺装时锻造师整条链路由
     // ProfessionModGate 挡在外面，不会加载 compat 类，见 IsekaiLife）。
-    compileOnly fileTree(dir: 'D:/mc/史诗战斗/versions/测试/mods', include: ['curios-forge-*.jar'])
-    compileOnly fileTree(dir: 'D:/mc/史诗战斗/versions/测试/mods', include: ['jei-1.20.1-forge-*.jar'])
-    compileOnly fileTree(dir: 'D:/mc/史诗战斗/versions/测试/mods', include: ['geckolib-forge-*.jar'])
+    if (testModsDir.isDirectory()) {
+        compileOnly fileTree(dir: testModsDir, include: ['curios-forge-*.jar'])
+        compileOnly fileTree(dir: testModsDir, include: ['jei-1.20.1-forge-*.jar'])
+        compileOnly fileTree(dir: testModsDir, include: ['geckolib-forge-*.jar'])
+    }
     compileOnly tinkersJar
     compileOnly mantleJar
 

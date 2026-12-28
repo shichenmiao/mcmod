@@ -1,0 +1,28 @@
+{
+  "type": "isekai_life:backpack_upgrade",
+  "pattern": [
+    "WEW",
+    "OBO",
+    "WAW"
+  ],
+  "key": {
+    "W": {
+      "item": "isekai_life:shadow_weave"
+    },
+    "E": {
+      "item": "minecraft:ender_pearl"
+    },
+    "O": {
+      "item": "minecraft:obsidian"
+    },
+    "B": {
+      "item": "isekai_life:astral_backpack"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    }
+  },
+  "result": {
+    "item": "isekai_life:dimensional_backpack"
+  }
+}

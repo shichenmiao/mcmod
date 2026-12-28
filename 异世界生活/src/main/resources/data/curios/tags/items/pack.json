@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "isekai_life:coarse_backpack",
+    "isekai_life:mageweave_backpack",
+    "isekai_life:astral_backpack",
+    "isekai_life:dimensional_backpack",
+    "isekai_life:miner_backpack",
+    "isekai_life:alchemist_backpack",
+    "isekai_life:forgesmith_backpack",
+    "isekai_life:chef_backpack",
+    "isekai_life:runesmith_backpack",
+    "isekai_life:weaver_backpack"
+  ]
+}

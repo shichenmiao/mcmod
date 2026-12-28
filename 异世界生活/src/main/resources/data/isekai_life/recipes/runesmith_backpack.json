@@ -1,0 +1,25 @@
+{
+  "type": "isekai_life:backpack_upgrade",
+  "pattern": [
+    "RTR",
+    "LBL",
+    "RRR"
+  ],
+  "key": {
+    "R": {
+      "item": "isekai_life:rune_gem"
+    },
+    "T": {
+      "item": "isekai_life:inscription_tome"
+    },
+    "L": {
+      "item": "minecraft:lapis_block"
+    },
+    "B": {
+      "item": "isekai_life:astral_backpack"
+    }
+  },
+  "result": {
+    "item": "isekai_life:runesmith_backpack"
+  }
+}

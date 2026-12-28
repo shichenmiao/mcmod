@@ -10,4 +10,6 @@ public final class WorkMenus {
             ()->IForgeMenuType.create((id,inv,b)->new PotionPouchMenu(id,inv,b.readInt(),b.readItem())));
     public static final RegistryObject<MenuType<SourceLoomMenu>> LOOM=ALL.register("source_loom",
             ()->IForgeMenuType.create((id,inv,b)->new SourceLoomMenu(id,inv,b.readBlockPos())));
+    public static final RegistryObject<MenuType<BackpackMenu>> BACKPACK=ALL.register("backpack",
+            ()->IForgeMenuType.create((id,inv,b)->new BackpackMenu(id,inv,b.readInt(),b.readItem(),b.readBoolean())));
 }

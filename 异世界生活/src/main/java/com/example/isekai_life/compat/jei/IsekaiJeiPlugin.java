@@ -44,9 +44,11 @@ public final class IsekaiJeiPlugin implements IModPlugin {
         for(int tier=1;tier<=2;tier++) {
             var pouch=new ItemStack(ModItems.POTION_POUCH.get());pouch.getOrCreateTag().putInt("PouchTier",tier);inputs.add(pouch);
         }
+        inputs.add(new ItemStack(ModItems.COARSE_BACKPACK.get()));
+        inputs.add(new ItemStack(ModItems.MAGEWEAVE_BACKPACK.get()));
         for(var input:inputs) for(var output:List.of(SourceLoomBlockEntity.result(input),SourceLoomBlockEntity.alternate(input))) {
             if(!output.isEmpty()) loom.add(new WorkshopRecipe(List.of(input),output,
-                    "常规消耗 100 魔源；无新生魔艺时用 2 青金石供能。高阶需编织工；披风分支在织机中选择。节源天赋可降低消耗。"));
+                    "常规消耗 100 魔源；无新生魔艺时用 2 青金石供能。高阶需编织工；披风分支在织机中选择，药袋与行囊升级均完整保留内部物品。"));
         }
         r.addRecipes(LOOM,loom);
         List<WorkshopRecipe> brew=new ArrayList<>();
@@ -73,7 +75,12 @@ public final class IsekaiJeiPlugin implements IModPlugin {
         }
         r.addRecipes(BREW,brew);
         info(r,"炼药锅：加水、加热，依次投入药力剂和药效剂；增强剂调整效果，完成后用玻璃瓶或专用空容器分装。按 U 查看本页投料与容器说明。",ModItems.BREWING_CAULDRON.get(),ModItems.POTION_LADLE.get());
-        info(r,"魔源织机：放入线或织物，选择编织或披风分支。需要魔源；未安装新生魔艺时消耗青金石。高阶织物及药袋升级需要编织工。",ModItems.SOURCE_LOOM.get(),ModItems.MAGE_THREAD.get(),ModItems.ASTRAL_SILK.get(),ModItems.SHADOW_WEAVE.get(),ModItems.POTION_POUCH.get());
+        info(r,"魔源织机：放入线或织物，选择编织或披风分支。需要魔源；未安装新生魔艺时消耗青金石。高阶织物、药袋及行囊升级需要编织工。",ModItems.SOURCE_LOOM.get(),ModItems.MAGE_THREAD.get(),ModItems.ASTRAL_SILK.get(),ModItems.SHADOW_WEAVE.get(),ModItems.POTION_POUCH.get());
+        info(r,"异世界行囊：佩戴于独立 Curios 行囊槽（pack），按 B 键或手持右键打开。粗布行囊可在魔源织机依次无损升级为魔纹行囊、星辉行囊，再在工作台分支进化为 54 格次元折跃行囊或 6 款副职业专属行囊。右侧侧翼可安装功能插件及挂扣饰品（兼容永效炼金戒指与旅人护符）。",
+                ModItems.COARSE_BACKPACK.get(),ModItems.MAGEWEAVE_BACKPACK.get(),ModItems.ASTRAL_BACKPACK.get(),ModItems.DIMENSIONAL_BACKPACK.get(),
+                ModItems.MINER_BACKPACK.get(),ModItems.ALCHEMIST_BACKPACK.get(),ModItems.FORGESMITH_BACKPACK.get(),ModItems.CHEF_BACKPACK.get(),ModItems.RUNESMITH_BACKPACK.get(),ModItems.WEAVER_BACKPACK.get(),
+                ModItems.PLUGIN_MAGNET.get(),ModItems.PLUGIN_FILTER.get(),ModItems.PLUGIN_REFILL.get(),ModItems.PLUGIN_STACK.get(),ModItems.PLUGIN_VOID.get(),
+                ModItems.CHARM_WIND_BELL.get(),ModItems.CHARM_MINER_LANTERN.get(),ModItems.CHARM_LUCKY_CAT_BELL.get(),ModItems.CHARM_SENIOR_BADGE.get(),ModItems.CHARM_FEATHER_CLASP.get());
         info(r,"灵质铭刻：在附魔台放入单件武器或铭文载体与刻凿。每格敲击三次消耗一个刻凿，完整挖出图案获得词条；部件铭刻页可镶嵌。匠魂工具可获得兼容的匠魂强化。原生词条可拖入背包中的手札或空符文宝石，宝石再嵌入工具宝石孔。手持手札点击讲台研究自研词条，书架提供共鸣。",Items.ENCHANTING_TABLE,Items.LECTERN,ModItems.AETHER_CHISEL.get(),ModItems.INSCRIPTION_TOME.get(),ModItems.INSCRIPTION_CODEX.get(),ModItems.INSCRIPTION_GRIMOIRE.get(),ModItems.RUNE_GEM.get());
         info(r,"公会设施：使用公会基石建立公会据点，委托板用于查看、接取和提交公会委托；按界面要求提交材料或完成目标领取报酬。",ModItems.CORNERSTONE.get(),ModItems.GUILD_BOARD.get());
         info(r,"七宗罪饰品：装备至兼容的饰品槽后生效，各自拥有特殊收益与代价。具体触发条件、冷却和效果见物品提示；装备前留意职业及槽位限制。",ModItems.ENDLESS_HUNGER.get(),ModItems.FURNACE_OF_WRATH.get(),ModItems.GAMBLER_ABYSS.get(),ModItems.NINE_LIVES_CAT_TAIL.get(),ModItems.CROWN_OF_PERMAFROST.get(),ModItems.BEWITCHING_VENOM.get(),ModItems.TRUE_DELUSION.get());

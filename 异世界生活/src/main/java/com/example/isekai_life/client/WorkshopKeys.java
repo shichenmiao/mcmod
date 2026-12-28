@@ -22,6 +22,7 @@ public class WorkshopKeys {
     private static KeyMapping key(String name,int code){return new KeyMapping("key.isekai_life."+name,code,"key.categories.isekai_life");}
     private static final KeyMapping[] skills={key("head",GLFW.GLFW_KEY_J),key("mirage",GLFW.GLFW_KEY_K),key("sight",GLFW.GLFW_KEY_N)};
     public static final KeyMapping WHEEL=key("pouch",GLFW.GLFW_KEY_G);
+    public static final KeyMapping BACKPACK=key("backpack",GLFW.GLFW_KEY_B);
     private static int dream;
     public static void hold(FrozenShotPacket packet) {
         var l=Minecraft.getInstance().level;
@@ -38,6 +39,7 @@ public class WorkshopKeys {
         @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){
             for (var k:skills) e.register(k);
             e.register(WHEEL);
+            e.register(BACKPACK);
         }
         @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers e){
             e.registerEntityRenderer(ModEntities.MIRAGE.get(),MirageDecoyRenderer::new);
@@ -48,6 +50,7 @@ public class WorkshopKeys {
             e.enqueueWork(()->{
                 MenuScreens.register(WorkMenus.POUCH.get(),PotionPouchScreen::new);
                 MenuScreens.register(WorkMenus.LOOM.get(),SourceLoomScreen::new);
+                MenuScreens.register(WorkMenus.BACKPACK.get(),BackpackScreen::new);
                 NineLivesCatRenderer.setup();
                 if (ModList.get().isLoaded("curios")) com.example.isekai_life.client.renderer.PermafrostCrownRenderer.install();
             });
@@ -60,6 +63,7 @@ public class WorkshopKeys {
         if (dream>0 && !mc.isPaused()) dream--;
         if (mc.screen!=null) return;
         for (int i=0;i<skills.length;i++) while(skills[i].consumeClick()) NetworkHandler.sendToServer(new WorkshopActionPacket(i));
+        while (BACKPACK.consumeClick()) NetworkHandler.sendToServer(new OpenBackpackPacket());
         if (WHEEL.consumeClick()){
             if (mc.player.isShiftKeyDown()) NetworkHandler.sendToServer(new C2SUsePouchSlotPacket(-1));
             else if (!com.example.isekai_life.item.ItemPotionPouch.equipped(mc.player).isEmpty()) mc.setScreen(new AlchemyWheelScreen());

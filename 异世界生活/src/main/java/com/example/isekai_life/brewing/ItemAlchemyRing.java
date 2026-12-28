@@ -125,7 +125,7 @@ public class ItemAlchemyRing extends Item {
         applyActiveRingEffects(player);
     }
 
-    /** 检查并赋予玩家当前携带的全部戒指效果（每 20 tick 刷新）。 */
+    /** 检查并赋予玩家当前携带的全部戒指效果（含 Curios 戒指槽及已佩戴行囊的饰品挂扣槽，每 20 tick 刷新）。 */
     public static void applyActiveRingEffects(Player player) {
         if (player == null) {
             return;
@@ -133,6 +133,13 @@ public class ItemAlchemyRing extends Item {
         if (ModList.get().isLoaded("curios")) {
             com.example.isekai_life.curios.CuriosSlotRegistry.rings(player,stack->applyFromStack(player,stack));
         } else applyFromStack(player,com.example.isekai_life.curios.sins.CuriosLookup.worn(player,ModItems.ALCHEMY_RING.get()));
+
+        ItemStack pack = com.example.isekai_life.backpack.ItemBackpack.equipped(player);
+        if (!pack.isEmpty()) {
+            for (ItemStack charm : com.example.isekai_life.backpack.BackpackData.readCharms(pack)) {
+                applyFromStack(player, charm);
+            }
+        }
     }
 
     private static void applyFromStack(Player player, ItemStack stack) {
