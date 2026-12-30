@@ -67,4 +67,90 @@ final class GuildUiTheme {
                     !active?0xff8994a2:hot?0xffffffff:primary||tab?0xffffe1a1:0xffeee3ce);
         }
     }
+
+    static final int GREEN=0xff89efba, BLUE=0xff89c8ed, MUTED=0xffabc1ce, PAPER=0xfff4e9d4;
+    static void line(GuiGraphics g,String text,int x,int y,int width,int color){
+        if(width<=0)return;
+        var font=Minecraft.getInstance().font;
+        String shown=font.width(text)<=width?text:font.plainSubstrByWidth(text,Math.max(0,width-7))+"…";
+        g.drawString(font,shown,x,y,color);
+    }
+    static void chip(GuiGraphics g,int x,int y,int width,String title,int color,boolean hot){
+        int shade=color==GREEN?0xff205846:color==GOLD?0xff694625:color==MUTED?0xff304153:0xff224561;
+        card(g,x,y,width,18,hot?0xfffaf1cf:color,hot?0xff407583:shade,INK);
+        g.drawCenteredString(Minecraft.getInstance().font,title,x+width/2,y+5,hot?PAPER:color);
+    }
+
+    // Positions are in content pixels. Painting and picking use the same scroll offset.
+    static final class Flow {
+        interface Painter { void draw(GuiGraphics g,int x,int y,int width,boolean hot); }
+        record Tile(int x,int y,int w,int h,String hint,Painter paint){}
+        record Hit(int x,int y,int w,int h,Runnable click){}
+        final java.util.List<Tile> tiles=new java.util.ArrayList<>();
+        final java.util.List<Hit> hits=new java.util.ArrayList<>();
+        final int x,y,w,h;
+        int end,scroll;
+        double target;
+        long last;
+        Flow(int x,int y,int width,int height){
+            this.x=x+3;this.y=y+3;w=width-10;h=Math.max(1,height-6);
+        }
+        int add(int height,String hint,Painter paint){
+            int a=end;
+            tiles.add(new Tile(0,a,w,height,hint,paint));
+            end+=height+3;
+            return a;
+        }
+        void action(int dx,int dy,int width,String label,int tint,Runnable job){
+            hits.add(new Hit(dx,dy,width,18,job));
+            tiles.add(new Tile(dx,dy,width,18,"",(g,a,b,d,hot)->chip(g,a,b,d,label,tint,hot)));
+        }
+        int limit(){return Math.max(0,end-3-h);}
+        void restore(int value){scroll=Math.max(0,Math.min(limit(),value));target=scroll;}
+        boolean inside(double a,double b){return a>=x&&a<x+w&&b>=y&&b<y+h;}
+        boolean wheel(double a,double b,double delta){
+            if(a<x-3||a>=x+w+7||b<y-3||b>=y+h+3||limit()==0)return false;
+            target=Math.max(0,Math.min(limit(),target-delta*28));
+            return true;
+        }
+        boolean click(double a,double b){
+            if(!inside(a,b))return false;
+            a-=x;b+=scroll-y;
+            for(var r:hits)if(a>=r.x&&a<r.x+r.w&&b>=r.y&&b<r.y+r.h){
+                Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                        net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK,1.0f));
+                r.click.run();
+                return true;
+            }
+            return false;
+        }
+        String draw(GuiGraphics g,int mx,int my){
+            long now=net.minecraft.Util.getMillis();
+            double k=1-Math.exp(-(now-last)/55.0);
+            last=now;
+            if(scroll!=Math.round(target)){
+                int step=(int)Math.round((target-scroll)*k);
+                scroll+=step==0?Integer.signum((int)Math.round(target)-scroll):step;
+            }
+            slot(g,x-3,y-3,w+10,h+6,false);
+            String tip="";
+            g.enableScissor(x,y,x+w,y+h);
+            try{
+                for(var t:tiles){
+                    int a=x+t.x,b=y+t.y-scroll;
+                    if(b>=y+h||b+t.h<=y)continue;
+                    boolean over=inside(mx,my)&&mx>=a&&mx<a+t.w&&my>=b&&my<b+t.h;
+                    t.paint.draw(g,a,b,t.w,over);
+                    if(over&&!t.hint.isBlank())tip=t.hint;
+                }
+            }finally{g.disableScissor();}
+            if(limit()>0){
+                int a=x+w+2,len=Math.min(h,Math.max(9,h*h/(end-3))),b=y+(h-len)*scroll/limit();
+                g.fill(a,y,a+3,y+h,0xff423b32);
+                g.fillGradient(a,b,a+3,b+len,GOLD,EDGE);
+                g.fill(a,b,a+3,b+1,PAPER);
+            }
+            return tip;
+        }
+    }
 }

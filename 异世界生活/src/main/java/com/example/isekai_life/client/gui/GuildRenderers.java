@@ -93,29 +93,35 @@ public class GuildRenderers {
     public static final class CoinAmountInput {
         final int x,y,w;
         final EditBox box;
+        final boolean compact;
         final Button deposit,withdraw,currency;
         int type;
         final Consumer<AbstractWidget> add;
         final Consumer<String> send;
         public CoinAmountInput(int x,int y,int w,Consumer<String> send,Consumer<AbstractWidget> add){
+            this(x,y,w,send,add,false);
+        }
+        CoinAmountInput(int x,int y,int w,Consumer<String> send,Consumer<AbstractWidget> add,boolean compact){
+            this.compact=compact;
+            int input=compact?31:37,quick=compact?51:78,main=compact?71:100;
             this.x=x;this.y=y;this.w=w;this.send=send;this.add=add;
-            currency=button(0,37,54,"铜币 ▸",()->type=(type+1)%4);
-            button(56,37,19,"-",()->set(amount()-1));
-            box=new EditBox(Minecraft.getInstance().font,x+79,y+42,w-149,11,Component.literal("硬币数量"));
+            currency=button(0,input,54,"铜币 ▸",()->type=(type+1)%4);
+            button(56,input,19,"-",()->set(amount()-1));
+            box=new EditBox(Minecraft.getInstance().font,x+79,y+input+5,w-149,11,Component.literal("硬币数量"));
             box.setBordered(false);
             box.setMaxLength(10);
             box.setFilter(s->s.matches("[0-9]{0,10}")&&(s.isEmpty()||Long.parseLong(s)<=Integer.MAX_VALUE));
             box.setValue("1");
             add.accept(box);
-            button(w-66,37,19,"+",()->set(amount()+1));
-            button(w-45,37,45,"MAX",()->set(WalletView.count(type)));
+            button(w-66,input,19,"+",()->set(amount()+1));
+            button(w-45,input,45,"MAX",()->set(WalletView.count(type)));
             int q=w/4;
-            button(0,78,q-1,"全部存入",()->send.accept("depositAll"));
-            button(q,78,q-1,"取出一半",()->set(max()/2));
-            button(2*q,78,q-1,"最大可取",()->set(max()));
-            button(3*q,78,w-3*q,"零钱整兑",()->send.accept("convert"));
-            deposit=button(0,100,w/2-1,"确认存入",()->run("deposit"));
-            withdraw=button(w/2+1,100,w/2-1,"确认取出",()->run("withdraw"));
+            button(0,quick,q-1,"全部存入",()->send.accept("depositAll"));
+            button(q,quick,q-1,"取出一半",()->set(max()/2));
+            button(2*q,quick,q-1,"最大可取",()->set(max()));
+            button(3*q,quick,w-3*q,"零钱整兑",()->send.accept("convert"));
+            deposit=button(0,main,w/2-1,"确认存入",()->run("deposit"));
+            withdraw=button(w/2+1,main,w/2-1,"确认取出",()->run("withdraw"));
             deposit.setTooltip(Tooltip.create(Component.literal("存入所选硬币，数量须在持有范围内")));
             withdraw.setTooltip(Tooltip.create(Component.literal("按所选币种取出，金额须在存款范围内")));
         }
@@ -135,17 +141,17 @@ public class GuildRenderers {
             withdraw.active=amount()>0&&amount()<=max();
             for(int i=0;i<2;i++){
                 int a=x+i*(w/2+1),color=i==0?GOLD:TEAL;
-                card(g,a,y,w/2-1,31,color,i==0?0xff52402e:0xff18494e,INK);
-                jewels(g,a,y,w/2-1,31,color);
+                card(g,a,y,w/2-1,compact?29:31,color,i==0?0xff52402e:0xff18494e,INK);
+                jewels(g,a,y,w/2-1,compact?29:31,color);
                 g.fill(a+5,y+14,a+w/2-6,y+15,i==0?0xff83653d:0xff357472);
             }
-            slot(g,x+76,y+37,w-143,18,box.isFocused());
-            card(g,x,y+57,w,17,0xff364960,INK,0xff15293b);
+            slot(g,x+76,y+(compact?31:37),w-143,18,box.isFocused());
+            if(!compact)card(g,x,y+57,w,17,0xff364960,INK,0xff15293b);
             g.drawString(f,"公会账户存款",x+5,y+4,0xffcf72);
             g.drawString(f,f.plainSubstrByWidth(format(balance),w/2-8),x+5,y+17,0xffffff);
             g.drawString(f,"实体硬币",x+w/2+5,y+4,0x8be3cb);
             g.drawString(f,f.plainSubstrByWidth(WalletView.breakdown(),w/2-8),x+w/2+5,y+17,0xffffff);
-            g.drawCenteredString(f,"= "+format(amount()*unit(type))+"   ·   持有 "+WalletView.count(type)+" 枚",x+w/2,y+61,0xabe5d8);
+            if(!compact)g.drawCenteredString(f,"= "+format(amount()*unit(type))+"   ·   持有 "+WalletView.count(type)+" 枚",x+w/2,y+61,0xabe5d8);
             if(my>=y&&my<y+31&&mx>=x&&mx<x+w)g.renderTooltip(f,Component.literal(mx<x+w/2?balance+" 铜":WalletView.breakdown()),mx,my);
         }
     }

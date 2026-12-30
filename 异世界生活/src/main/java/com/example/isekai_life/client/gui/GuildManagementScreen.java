@@ -1,82 +1,126 @@
 package com.example.isekai_life.client.gui;
+
 import com.example.isekai_life.guild.npc.DeskPacket;
+import com.example.isekai_life.guild.slot.HallSlotManager;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.*;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import java.util.*;
-
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraftforge.registries.ForgeRegistries;
+import java.util.*;
+import java.util.regex.Pattern;
+import static com.example.isekai_life.client.gui.GuildUiTheme.*;
 
 public class GuildManagementScreen extends ReceptionistScreen {
-    String filter="";
-    int start;
-    record Entry(ItemStack item,int count){}
-    List<Entry> items=new ArrayList<>();
-    List<Integer> recipes=new ArrayList<>();
+    private static final Pattern BUILD=Pattern.compile("槽 (\\d+)\\s+(新建|升级|改建) · (.+) (Lv\\..+)");
+    private static final List<net.minecraft.world.item.Item> ICONS=List.of(Items.ANVIL,Items.BREWING_STAND,
+            Items.BREAD,Items.AMETHYST_SHARD,Items.BOOK,Items.CHEST,Items.TARGET,Items.WHEAT,Items.MAP);
+    private String filter="",selected="";
     GuildManagementScreen(DeskPacket packet){super(packet);}
-    void search(String value){
-        filter=value;
-        start=0;
-        items.clear();recipes.clear();
-        for(int i=0;i<data.rows().size();i++){
-            String label=data.rows().get(i),cmd=data.actions().get(i);
-            if(cmd.startsWith("craft ")){
-                if((label+cmd).contains(filter))recipes.add(i);
-            }else if(label.matches("[^ ]+ [0-9]+")){
-                String[] a=label.split(" ");
-                var item=ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse(a[0]));
-                if(item==null)continue;
-                var stack=new ItemStack(item);
-                if((label+stack.getHoverName().getString()).contains(filter))items.add(new Entry(stack,Integer.parseInt(a[1])));
+
+    void heading(GuiGraphics g){
+        line(g,"协会管理  /  "+data.greeting(),left+10,top+9,w-20,GOLD);
+        hint(left+8,top+6,w-16,16,data.greeting());
+        line(g,"锻钢 "+data.outfit()+"%",left+10,top+25,64,TEAL);
+        bar(g,left+77,top+25,w-88,data.outfit());
+    }
+    void manage(){
+        // Construction replaces the normal page rows, including the warehouse.
+        if(data.page()==3&&data.actions().stream().allMatch(a->a.isEmpty()||a.startsWith("craft "))
+                &&!data.rows().contains("刷新施工状态")){
+            var box=addRenderableWidget(new EditBox(font,left+9,body+1,w-18,16,Component.literal("检索")));
+            box.setHint(Component.literal("搜索物品或配方"));
+            box.setValue(filter);
+            box.setResponder(this::search);
+            search(filter);
+            return;
+        }
+        Set<String> slots=new TreeSet<>();
+        if(data.page()==1)for(String key:data.actions()){
+            String[] parts=key.split(" ");
+            if(parts.length==3&&parts[0].equals("slot"))slots.add(parts[1]);
+        }
+        if(!slots.contains(selected))selected="";
+        if(!slots.isEmpty()){
+            int x=left+7;
+            filterButton(x,"");
+            for(String id:slots)filterButton(x+=52,id);
+        }
+        viewport(body+(slots.isEmpty()?0:21));
+        empty("暂无可用项目","扩建大厅或建设对应设施后再来查看");
+        for(int i=0;i<pairedRows();i++){
+            String key=cmd(i),raw=row(i),text=raw.split("[|]",2)[0];
+            var m=BUILD.matcher(text);
+            if(key.startsWith("slot ")&&m.matches()){
+                if(!selected.isEmpty()&&!selected.equals(m.group(1)))continue;
+                int index=HallSlotManager.TYPES.indexOf(key.substring(key.lastIndexOf(' ')+1));
+                var stack=new ItemStack(index>=0&&index<ICONS.size()?ICONS.get(index):Items.BRICKS);
+                int a=flow.add(32,raw.replace('|','\n'),(g,x,y,d,hot)->{
+                    paper(g,x,y,d,32,hot);
+                    slot(g,x+5,y+6,20,20,false);
+                    g.renderItem(stack,x+7,y+8);
+                    line(g,"槽 "+m.group(1)+"  ·  "+m.group(3),x+31,y+5,d-98,PAPER);
+                    line(g,m.group(4),x+31,y+18,d-98,GOLD);
+                });
+                action(flow.w-59,a+7,54,m.group(2),m.group(2).equals("改建")?GOLD:TEAL,key);
+            }else{
+                String[] fields=text.split(" · |   ",2);
+                String verb=switch(key.split(" ",2)[0]){
+                    case "bag"->"捐赠";case "warehouse"->"转入";case "hall"->"扩建";
+                    case "dorm"->"升级";case "release"->"释放";case "accept"->"批准";
+                    case "promote"->"任命";case "demote"->"撤销";case "cancel"->"撤销";
+                    case "clear"->"清理";case "quota"->"切换";case "home"->"安排";
+                    case "dismiss"->"解散";case "follow"->"同行";case "respec"->"重置";
+                    case "harvest","ranch"->"领取";case "warp"->"传送";case "train","dojo"->"训练";
+                    case ""->text.equals("刷新施工状态")?"刷新":"";
+                    default->"办理";
+                };
+                entry(fields[0],fields.length>1?fields[1]:"",verb,key,raw.replace('|','\n'));
             }
         }
+        footer="协会管理  ·  "+flow.tiles.stream().filter(t->t.h()>18).count()+" 项  ·  滚轮浏览";
     }
-    protected void init(){
-        super.init();
-        if(data.page()!=3)return;
-        clearWidgets();
-        top=(height-210)/2;
-        button(left+8,top+7,50,"‹ 管理",()->send(0,""));
-        var box=addRenderableWidget(new EditBox(font,left+66,top+8,w-80,16,Component.literal("检索")));
-        box.setHint(Component.literal("搜索物品或配方"));
-        box.setValue(filter);
-        box.setResponder(this::search);
-        search(filter);
-        button(left+8,top+184,50,"上一页",()->start=Math.max(0,start-1));
-        button(left+w-58,top+184,50,"下一页",()->{if((start+1)*54<items.size()||(start+1)*6<recipes.size())start++;});
+    private void filterButton(int x,String id){
+        button(x,body,49,(selected.equals(id)?"§6":"")+(id.isEmpty()?"全部":"槽 "+id),()->{
+            selected=id;flow=null;rebuildWidgets();
+        });
     }
-    public boolean mouseClicked(double x,double y,int b){
-        if(data.page()==3&&x>=left+183&&x<left+w-6&&y>=top+48&&y<top+174){
-            int i=start*6+(int)((y-top-48)/21);
-            if(i<recipes.size())send(3,data.actions().get(recipes.get(i)));
-            return true;
+    private void search(String value){
+        filter=value;
+        viewport(body+21);
+        int items=0,recipes=0,columns=flow.w/40;
+        List<Integer> craft=new ArrayList<>();
+        for(int i=0;i<pairedRows();i++){
+            String raw=row(i),key=cmd(i);
+            if(key.startsWith("craft ")){
+                if((raw+key).contains(value))craft.add(i);
+                continue;
+            }
+            String[] pair=raw.split(" ",2);
+            if(pair.length!=2||!pair[1].matches("[0-9]+"))continue;
+            var id=ResourceLocation.tryParse(pair[0]);
+            if(id==null)continue;
+            var item=ForgeRegistries.ITEMS.getValue(id);
+            if(item==null)continue;
+            var stack=new ItemStack(item);
+            String name=stack.getHoverName().getString();
+            if(!(raw+name).contains(value))continue;
+            int a=items%columns*40,b=items/columns*23;
+            flow.tiles.add(new Flow.Tile(a,b,38,21,name+" ×"+pair[1],(g,x,y,d,hot)->{
+                slot(g,x,y,d,21,hot);
+                g.renderItem(stack,x+2,y+2);
+                line(g,pair[1],x+19,y+6,18,PAPER);
+            }));
+            items++;
+            flow.end=b+24;
         }
-        return super.mouseClicked(x,y,b);
-    }
-    protected void panel(GuiGraphics g){
-        if(data.page()!=3){super.panel(g);return;}
-        GuildUiTheme.frame(g,left,top,w,210);
-        GuildUiTheme.slot(g,left+63,top+6,w-74,20,false);
-        g.fill(left+176,top+31,left+177,top+175,GuildUiTheme.EDGE);
-        g.drawString(font,"全库 · "+items.size()+" 种",left+9,top+33,0xffd383);
-        g.drawString(font,"快捷合成 · "+recipes.size(),left+183,top+33,0xffd383);
-        for(int i=0;i<54;i++){
-            int x=left+9+i%9*18,y=top+48+i/9*21;
-            GuildUiTheme.slot(g,x-1,y-1,18,20,mouseX>=x&&mouseX<x+17&&mouseY>=y&&mouseY<y+20);
-            if(start*54+i>=items.size())continue;
-            var entry=items.get(start*54+i);
-            g.renderItem(entry.item,x,y);
-            g.renderItemDecorations(font,entry.item,x,y+3,""+entry.count);
+        for(int i:craft){
+            entry(row(i),"快捷合成","合成",cmd(i),row(i));
+            recipes++;
         }
-        for(int i=0;i<6&&start*6+i<recipes.size();i++){
-            int y=top+48+i*21;
-            boolean hot=mouseX>=left+183&&mouseX<left+w-6&&mouseY>=y&&mouseY<y+21;
-            GuildUiTheme.card(g,left+183,y,w-189,19,hot?GuildUiTheme.TEAL:GuildUiTheme.EDGE,
-                    hot?0xff346264:0xff203754,GuildUiTheme.INK);
-            g.drawString(font,font.plainSubstrByWidth("＋ "+data.rows().get(recipes.get(start*6+i)),w-196),left+186,y+5,0xffffff);
-        }
-        g.drawCenteredString(font,"第 "+(start+1)+" 页",width/2,top+189,0xffffff);
+        empty("未找到物品或配方","请检查仓库库存或更换关键词");
+        footer="库存 "+items+" 种  ·  快捷合成 "+recipes+" 项";
     }
 }
