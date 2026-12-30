@@ -5,6 +5,11 @@ import com.example.isekai_life.client.gui.GuildBoardScreen;
 import com.example.isekai_life.guild.npc.BoardFocusPacket;
 import com.example.isekai_life.skill.CameraTransitionMath;
 import com.mojang.math.Axis;
+import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.LightTexture;
+import org.joml.Matrix4f;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -12,7 +17,8 @@ import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderHandEvent;
@@ -38,6 +44,7 @@ public final class ClientBoardFocusHandler {
     private static float rise, startRise, breath, gripX, gripY;
     private static int ticks;
     private static double phaseStart, tearStart = Double.NEGATIVE_INFINITY;
+    private static float tearFrame = Float.POSITIVE_INFINITY;
     private static Method setter = findSetter();
 
     private ClientBoardFocusHandler() {}
@@ -62,6 +69,7 @@ public final class ClientBoardFocusHandler {
         ticks = 0;
         phaseStart = Minecraft.getInstance().getFrameTime();
         tearStart = Double.NEGATIVE_INFINITY;
+        tearFrame = Float.POSITIVE_INFINITY;
         state = State.ENTERING;
         return true;
     }
@@ -108,6 +116,8 @@ public final class ClientBoardFocusHandler {
         Minecraft mc = Minecraft.getInstance();
         if (state == State.IDLE || unsafe(mc.player, origin)) return;
         Camera camera = event.getCamera();
+        // Sample once so the two arm passes and paper see the same phase.
+        tearFrame = (float) ((animationTime() - tearStart) / TEAR_TICKS);
         double time = ticks + event.getPartialTick();
         boolean leaving = state == State.EXITING;
         double t = Mth.clamp((time - phaseStart) / (leaving ? EXIT_TICKS : ENTER_TICKS), 0, 1);
@@ -155,18 +165,26 @@ public final class ClientBoardFocusHandler {
         return System.nanoTime() / 50_000_000.0;
     }
 
-    public static void triggerTearAnimation(float screenNormX, float screenNormY) {
+    public static void triggerTearAnimation(float screenPxX, float screenPxY) {
         if (state != State.ACTIVE && state != State.ENTERING) return;
-        Minecraft mc = Minecraft.getInstance();
-        float halfHeight = -RIGHT.z() * (float) Math.tan(Math.toRadians(mc.options.fov().get() * 0.5));
-        gripX = (2 * screenNormX - 1) * halfHeight * mc.getWindow().getGuiScaledWidth()
-                / Math.max(1, mc.getWindow().getGuiScaledHeight());
-        gripY = (1 - 2 * screenNormY) * halfHeight;
+        gripX = screenPxX;
+        gripY = screenPxY;
         tearStart = animationTime();
+        tearFrame = 0;
     }
 
     public static float tearProgress() {
-        return (float) (animationTime() - tearStart) / TEAR_TICKS;
+        return tearFrame;
+    }
+
+    public static float pullProgress() {
+        return Mth.clamp((tearFrame - GRIP_END) / (1 - GRIP_END), 0, 1);
+    }
+
+    public static float tugOffset() {
+        if (tearFrame < REACH_END || tearFrame >= GRIP_END) return 0;
+        float t = (tearFrame - REACH_END) / (GRIP_END - REACH_END);
+        return TUG_PIXELS * Mth.sin(t * Mth.TWO_PI);
     }
 
     private static float smooth(float value) {
@@ -176,38 +194,83 @@ public final class ClientBoardFocusHandler {
 
     @SubscribeEvent
     public static void hands(RenderHandEvent event) {
+        if (state != State.IDLE && Minecraft.getInstance().options.getCameraType().isFirstPerson())
+            event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void exitOverlay(RenderGuiOverlayEvent.Post event) {
+        if (state != State.EXITING || !VanillaGuiOverlay.HOTBAR.id().equals(event.getOverlay().id())) return;
+        if (Minecraft.getInstance().screen instanceof GuildBoardScreen screen && screen.isBoardMode()) return;
+        renderRestingHands(event.getGuiGraphics(), event.getWindow().getGuiScaledWidth(),
+                event.getWindow().getGuiScaledHeight(), event.getPartialTick());
+    }
+
+    public static void renderRestingHands(GuiGraphics g, int w, int h, float partialTick) {
+        renderBoardHands(g, w, h, partialTick, false);
+    }
+
+    public static void renderForegroundTearHand(GuiGraphics g, int w, int h, float partialTick) {
+        renderBoardHands(g, w, h, partialTick, true);
+    }
+
+    public static void renderBoardHands(GuiGraphics g, int w, int h, boolean foregroundRightOnly) {
+        renderBoardHands(g, w, h, Minecraft.getInstance().getFrameTime(), foregroundRightOnly);
+    }
+
+    private static void renderBoardHands(GuiGraphics g, int w, int h, float partialTick, boolean foreground) {
         Minecraft mc = Minecraft.getInstance();
         if (state == State.IDLE || !mc.options.getCameraType().isFirstPerson() || unsafe(mc.player, origin)) return;
-        event.setCanceled(true);
-        if (event.getHand() != InteractionHand.MAIN_HAND) return;
-        if (mc.getEntityRenderDispatcher().getRenderer(mc.player) instanceof PlayerRenderer renderer) {
-            arm(event, renderer, mc.player, LEFT, false);
-            arm(event, renderer, mc.player, RIGHT, true);
+        boolean gripping = state != State.EXITING && tearFrame < 1;
+        if (foreground && !gripping) return;
+        var dispatcher = mc.getEntityRenderDispatcher();
+        if (!(dispatcher.getRenderer(mc.player) instanceof PlayerRenderer renderer)) return;
+        int light = dispatcher.getPackedLightCoords(mc.player, partialTick);
+        int packed = LightTexture.pack(Math.max(12, LightTexture.block(light)), LightTexture.sky(light));
+        g.flush();
+        Lighting.setupForEntityInInventory();
+        RenderSystem.enableDepthTest();
+        try {
+            if (!foreground) arm(g, renderer, mc.player, LEFT, w, h, REST_Z, packed);
+            if (foreground == gripping)
+                arm(g, renderer, mc.player, RIGHT, w, h, foreground ? GRIP_Z : REST_Z, packed);
+        } finally {
+            try {
+                g.bufferSource().endBatch();
+            } finally {
+                Lighting.setupFor3DItems();
+            }
         }
     }
 
-    private static void arm(RenderHandEvent event, PlayerRenderer renderer, LocalPlayer player, Arm pose, boolean right) {
-        float x = pose.x(), y = pose.y() + HAND_BREATH * breath, roll = pose.roll();
-        float t = tearProgress();
-        if (right && t < 1 + RETURN_TICKS / TEAR_TICKS) {
-            float reach = smooth(t / REACH_END) * (1 - smooth((t - 1) * TEAR_TICKS / RETURN_TICKS));
-            float pull = Mth.clamp((t - GRIP_END) / (1 - GRIP_END), 0, 1);
-            x = Mth.lerp(reach, x, gripX);
-            y = Mth.lerp(reach, y, gripY - PULL_DISTANCE * pull * pull);
-            roll += GRIP_ROLL * reach;
+    private static void arm(GuiGraphics g, PlayerRenderer renderer, LocalPlayer player,
+                            Arm pose, int w, int h, float z, int light) {
+        boolean right = pose == RIGHT;
+        float x = w * pose.x(), y = h * (pose.y() + HAND_BREATH * breath);
+        float roll = pose.roll();
+        if (right && tearFrame < 1 + RETURN_TICKS / TEAR_TICKS) {
+            float reach = smooth(tearFrame / REACH_END)
+                    * (1 - smooth((tearFrame - 1) * TEAR_TICKS / RETURN_TICKS));
+            float pull = pullProgress(), tug = tugOffset();
+            x = Mth.lerp(reach, x, gripX + tug);
+            y = Mth.lerp(reach, y, gripY - Math.abs(tug) + PULL_DISTANCE * h * pull * pull);
+            roll -= GRIP_ROLL * reach;
         }
-        var stack = event.getPoseStack();
+        float scale = h * GUI_ARM_SCALE;
+        var stack = g.pose();
         stack.pushPose();
         try {
-            stack.translate(x, y - (1 - rise) * HAND_DROP, pose.z());
-            stack.mulPose(Axis.YP.rotationDegrees(pose.yaw()));
-            stack.mulPose(Axis.XP.rotationDegrees(pose.pitch()));
+            stack.translate(x, y + (1 - rise) * h * HAND_DROP, z);
+            // InventoryScreen mirrors depth for the Y-down GUI projection, leaving normals
+            // to the rotations. Bound depth independently so layers never cross on tall GUIs.
+            stack.mulPoseMatrix(new Matrix4f().scaling(scale, scale, -Math.min(scale, 100F)));
             stack.mulPose(Axis.ZP.rotationDegrees(roll));
-            stack.scale(ARM_SCALE, ARM_SCALE, ARM_SCALE);
-            // PlayerModel arm tips are at ±6,12 in model pixels.
-            stack.translate((right ? 6 : -6) / 16F, -12 / 16F, 0);
-            if (right) renderer.renderRightHand(stack, event.getMultiBufferSource(), event.getPackedLight(), player);
-            else renderer.renderLeftHand(stack, event.getMultiBufferSource(), event.getPackedLight(), player);
+            stack.mulPose(Axis.XP.rotationDegrees(pose.pitch() - (1 - rise) * DROP_PITCH));
+            stack.mulPose(Axis.YP.rotationDegrees(pose.yaw()));
+            // Anchor at the arm pivot X and the distal end (2 + 10 pixels).
+            stack.translate((right ? 5 : -5) / 16F, -12 / 16F, 0);
+            if (right) renderer.renderRightHand(stack, g.bufferSource(), light, player);
+            else renderer.renderLeftHand(stack, g.bufferSource(), light, player);
         } finally {
             stack.popPose();
         }

@@ -228,8 +228,7 @@ public class GuildBoardScreen extends ReceptionistScreen {
     private void startTear() {
         view = View.TEARING;
         Box box = enlarged();
-        ClientBoardFocusHandler.triggerTearAnimation((box.x + box.w * 0.46F) / width,
-                (box.y - box.h * 0.22F) / height);
+        ClientBoardFocusHandler.triggerTearAnimation(box.x + box.w * GRIP_X, box.y + box.h * GRIP_Y);
         sound(SoundEvents.ITEM_FRAME_REMOVE_ITEM, 0.55F, 1.15F);
         sound(SoundEvents.BOOK_PAGE_TURN, 0.72F, 0.83F);
     }
@@ -293,7 +292,7 @@ public class GuildBoardScreen extends ReceptionistScreen {
         return true;
     }
 
-    private void renderBoard(GuiGraphics g, int mx, int my) {
+    private void renderBoard(GuiGraphics g, int mx, int my, float partialTick) {
         if (minecraft.player == null) return;
         double now = ClientBoardFocusHandler.animationTime();
         float dt = lastFrame == 0 ? 0 : (float) (now - lastFrame);
@@ -304,7 +303,10 @@ public class GuildBoardScreen extends ReceptionistScreen {
             if (returning && inspect == 0) browse();
         }
         float opacity = ClientBoardFocusHandler.paperOpacity();
-        if (opacity == 0) return;
+        if (opacity == 0) {
+            ClientBoardFocusHandler.renderRestingHands(g, width, height, partialTick);
+            return;
+        }
         Sheet next = view == View.BROWSING ? hit(mx, my) : null;
         if (next != null && next != hovered) sound(SoundEvents.BOOK_PAGE_TURN, 0.32F, 1.25F);
         hovered = next;
@@ -326,15 +328,33 @@ public class GuildBoardScreen extends ReceptionistScreen {
             g.pose().popPose();
             g.setColor(1, 1, 1, 1);
         }
+        ClientBoardFocusHandler.renderRestingHands(g, width, height, partialTick);
+        g.pose().pushPose();
+        try {
+            g.pose().translate(0, 0, SHEET_Z);
+            renderBoardFront(g, mx, my, blend, opacity);
+        } finally {
+            g.pose().popPose();
+        }
+        if (view == View.TEARING)
+            ClientBoardFocusHandler.renderForegroundTearHand(g, width, height, partialTick);
+    }
+
+    private void renderBoardFront(GuiGraphics g, int mx, int my, float blend, float opacity) {
         if (selected != null) {
             Box from = pinned(selected), to = enlarged();
-            float t = view == View.TEARING ? ClientBoardFocusHandler.tearProgress() : 0;
-            float pull = Mth.clamp((t - GRIP_END) / (1 - GRIP_END), 0, 1);
-            float jitter = t < GRIP_END ? TUG_PIXELS * Mth.sin(t * 68) : 0;
-            Box box = new Box(Mth.lerp(blend, from.x, to.x) + jitter,
-                    Mth.lerp(blend, from.y, to.y) + pull * pull * height - Math.abs(jitter),
+            float pull = view == View.TEARING ? ClientBoardFocusHandler.pullProgress() : 0;
+            float jitter = view == View.TEARING ? ClientBoardFocusHandler.tugOffset() : 0;
+            // Rotate about the gripped point: translate the sheet center by r - R(angle)r.
+            float angle = pull * TEAR_TILT;
+            double radians = Math.toRadians(angle);
+            float sin = (float) Math.sin(radians), delta = 1 - (float) Math.cos(radians);
+            float dx = delta * to.w * GRIP_X + sin * to.h * GRIP_Y;
+            float dy = delta * to.h * GRIP_Y - sin * to.w * GRIP_X;
+            Box box = new Box(Mth.lerp(blend, from.x, to.x) + jitter + dx,
+                    Mth.lerp(blend, from.y, to.y) + pull * pull * height * PULL_DISTANCE - Math.abs(jitter) + dy,
                     Mth.lerp(blend, from.w, to.w), Mth.lerp(blend, from.h, to.h),
-                    from.angle * (1 - blend) + pull * TEAR_TILT);
+                    from.angle * (1 - blend) + angle);
             drawSheet(g, selected, box, blend, opacity * (1 - pull * pull), mx, my);
         } else {
             tag(g, 6, height - 23, 62, 18, "发布悬赏", true, mx, my);
@@ -512,7 +532,7 @@ public class GuildBoardScreen extends ReceptionistScreen {
     }
     @Override public void render(GuiGraphics g,int x,int y,float dt) {
         if (isBoardMode()) {
-            renderBoard(g, x, y);
+            renderBoard(g, x, y, dt);
             return;
         }
         super.render(g,x,y,dt);

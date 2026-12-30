@@ -5,10 +5,14 @@ import com.example.isekai_life.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -151,7 +155,7 @@ public class CommissionParchmentItem extends Item {
         int reward = tag.getInt("reward");
         int chisels = tag.getInt("chisels");
         tooltip.add(Component.literal("评级 " + rank).withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.literal("目标 " + GuildLabels.label(target) + "  " + progress + "/" + count)
+        tooltip.add(Component.literal("目标 " + resolveTargetName(target) + "  " + progress + "/" + count)
                 .withStyle(ChatFormatting.YELLOW));
         tooltip.add(Component.literal("赏金 " + reward + " 铜" + (chisels > 0 ? " + 刻凿×" + chisels : ""))
                 .withStyle(ChatFormatting.GREEN));
@@ -162,5 +166,24 @@ public class CommissionParchmentItem extends Item {
         } else {
             tooltip.add(Component.literal("已盖章 · 进行中").withStyle(ChatFormatting.GRAY));
         }
+    }
+
+    /** 将目标注册名（如 minecraft:wheat、minecraft:zombie）解析为本地化显示名。 */
+    private static String resolveTargetName(String target) {
+        if (target == null || target.isEmpty()) {
+            return "";
+        }
+        ResourceLocation rl = ResourceLocation.tryParse(target);
+        if (rl != null) {
+            Item item = ForgeRegistries.ITEMS.getValue(rl);
+            if (item != null && item != Items.AIR) {
+                return item.getDescription().getString();
+            }
+            EntityType<?> entityType = ForgeRegistries.ENTITY_TYPES.getValue(rl);
+            if (entityType != null) {
+                return entityType.getDescription().getString();
+            }
+        }
+        return GuildLabels.label(target);
     }
 }
