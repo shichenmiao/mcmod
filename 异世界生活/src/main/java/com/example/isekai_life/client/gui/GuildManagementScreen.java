@@ -57,12 +57,14 @@ public class GuildManagementScreen extends ReceptionistScreen {
     }
     protected void panel(GuiGraphics g){
         if(data.page()!=3){super.panel(g);return;}
-        g.fill(left,top,left+w,top+210,0xff162939);
+        GuildUiTheme.frame(g,left,top,w,210);
+        GuildUiTheme.slot(g,left+63,top+6,w-74,20,false);
+        g.fill(left+176,top+31,left+177,top+175,GuildUiTheme.EDGE);
         g.drawString(font,"全库 · "+items.size()+" 种",left+9,top+33,0xffd383);
         g.drawString(font,"快捷合成 · "+recipes.size(),left+183,top+33,0xffd383);
         for(int i=0;i<54;i++){
             int x=left+9+i%9*18,y=top+48+i/9*21;
-            g.fill(x,y,x+17,y+20,0xff354957);
+            GuildUiTheme.slot(g,x-1,y-1,18,20,mouseX>=x&&mouseX<x+17&&mouseY>=y&&mouseY<y+20);
             if(start*54+i>=items.size())continue;
             var entry=items.get(start*54+i);
             g.renderItem(entry.item,x,y);
@@ -70,7 +72,9 @@ public class GuildManagementScreen extends ReceptionistScreen {
         }
         for(int i=0;i<6&&start*6+i<recipes.size();i++){
             int y=top+48+i*21;
-            g.fill(left+183,y,left+w-6,y+19,0xff426455);
+            boolean hot=mouseX>=left+183&&mouseX<left+w-6&&mouseY>=y&&mouseY<y+21;
+            GuildUiTheme.card(g,left+183,y,w-189,19,hot?GuildUiTheme.TEAL:GuildUiTheme.EDGE,
+                    hot?0xff346264:0xff203754,GuildUiTheme.INK);
             g.drawString(font,font.plainSubstrByWidth("＋ "+data.rows().get(recipes.get(start*6+i)),w-196),left+186,y+5,0xffffff);
         }
         g.drawCenteredString(font,"第 "+(start+1)+" 页",width/2,top+189,0xffffff);

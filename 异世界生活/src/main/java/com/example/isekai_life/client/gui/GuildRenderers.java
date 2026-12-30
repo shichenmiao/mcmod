@@ -1,4 +1,5 @@
 package com.example.isekai_life.client.gui;
+import static com.example.isekai_life.client.gui.GuildUiTheme.*;
 import com.example.isekai_life.guild.npc.GuildReceptionistEntity;
 import com.example.isekai_life.guild.companion.CompanionEntity;
 import net.minecraft.client.model.HumanoidModel;
@@ -61,7 +62,11 @@ public class GuildRenderers {
     public static final class RankBadge {
         public static void draw(GuiGraphics g,int x,int y,String rank){
             int c=switch(rank){case "S","A"->0xffedb855;case "B","C"->0xff8adacf;default->0xffb6bed0;};
-            g.fill(x,y,x+14,y+14,c);g.fill(x+1,y+2,x+13,y+13,0xff243040);
+            card(g,x,y,15,12,c,0xff344965,INK);
+            g.fill(x+2,y+11,x+13,y+13,c);
+            g.fill(x+4,y+13,x+11,y+15,c);
+            g.fill(x+6,y+15,x+9,y+16,c);
+            g.fill(x+3,y+1,x+12,y+2,0x80fff2bd);
             g.drawCenteredString(Minecraft.getInstance().font,rank,x+7,y+3,c);
         }
     }
@@ -76,7 +81,11 @@ public class GuildRenderers {
         public void draw(GuiGraphics g,int x,int y){
             for(String line:lines){
                 boolean ok=line.startsWith("+");
-                g.drawString(Minecraft.getInstance().font,(ok?"✔ ":"✘ ")+line.substring(1),x,y,ok?0x83e8af:0xff8974);
+                int tint=ok?0xff83e8af:0xffff8974;
+                int width=Minecraft.getInstance().font.width(line.substring(1))+24;
+                card(g,x-2,y-2,width,12,0xff344459,ok?0xff153939:0xff422630,INK);
+                g.fill(x-2,y-2,x,y+10,tint);
+                g.drawString(Minecraft.getInstance().font,(ok?"✔ ":"✘ ")+line.substring(1),x+2,y,tint);
                 y+=12;
             }
         }
@@ -92,7 +101,8 @@ public class GuildRenderers {
             this.x=x;this.y=y;this.w=w;this.send=send;this.add=add;
             currency=button(0,37,54,"铜币 ▸",()->type=(type+1)%4);
             button(56,37,19,"-",()->set(amount()-1));
-            box=new EditBox(Minecraft.getInstance().font,x+79,y+38,w-149,16,Component.literal("硬币数量"));
+            box=new EditBox(Minecraft.getInstance().font,x+79,y+42,w-149,11,Component.literal("硬币数量"));
+            box.setBordered(false);
             box.setMaxLength(10);
             box.setFilter(s->s.matches("[0-9]{0,10}")&&(s.isEmpty()||Long.parseLong(s)<=Integer.MAX_VALUE));
             box.setValue("1");
@@ -106,9 +116,11 @@ public class GuildRenderers {
             button(3*q,78,w-3*q,"零钱整兑",()->send.accept("convert"));
             deposit=button(0,100,w/2-1,"确认存入",()->run("deposit"));
             withdraw=button(w/2+1,100,w/2-1,"确认取出",()->run("withdraw"));
+            deposit.setTooltip(Tooltip.create(Component.literal("存入所选硬币，数量须在持有范围内")));
+            withdraw.setTooltip(Tooltip.create(Component.literal("按所选币种取出，金额须在存款范围内")));
         }
         private Button button(int dx,int dy,int width,String label,Runnable click){
-            var b=Button.builder(Component.literal(label),unused->click.run()).bounds(x+dx,y+dy,width,18).build();
+            var b=new GoldButton(x+dx,y+dy,width,label,label.startsWith("确认")?Style.PRIMARY:Style.NORMAL,click);
             add.accept(b);return b;
         }
         private void run(String cmd){send.accept(cmd+" "+IDS.get(type)+" "+amount());}
@@ -121,8 +133,14 @@ public class GuildRenderers {
             currency.setMessage(Component.literal(new String[]{"铜","银","金","白金"}[type]+"币 ▸"));
             deposit.active=amount()>0&&amount()<=WalletView.count(type);
             withdraw.active=amount()>0&&amount()<=max();
-            g.fill(x,y,x+w/2-1,y+31,0xff303c51);
-            g.fill(x+w/2+1,y,x+w,y+31,0xff234346);
+            for(int i=0;i<2;i++){
+                int a=x+i*(w/2+1),color=i==0?GOLD:TEAL;
+                card(g,a,y,w/2-1,31,color,i==0?0xff52402e:0xff18494e,INK);
+                jewels(g,a,y,w/2-1,31,color);
+                g.fill(a+5,y+14,a+w/2-6,y+15,i==0?0xff83653d:0xff357472);
+            }
+            slot(g,x+76,y+37,w-143,18,box.isFocused());
+            card(g,x,y+57,w,17,0xff364960,INK,0xff15293b);
             g.drawString(f,"公会账户存款",x+5,y+4,0xffcf72);
             g.drawString(f,f.plainSubstrByWidth(format(balance),w/2-8),x+5,y+17,0xffffff);
             g.drawString(f,"实体硬币",x+w/2+5,y+4,0x8be3cb);
