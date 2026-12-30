@@ -15,6 +15,7 @@ import static com.example.isekai_life.guild.Guild.*;
 
 import com.example.isekai_life.network.NetworkHandler;
 import com.example.isekai_life.guild.quest.GuildQuestManager;
+import com.example.isekai_life.guild.quest.CommissionTemplateManager;
 import com.example.isekai_life.guild.dispatch.DispatchService;
 import com.example.isekai_life.profession.ProfessionData;
 import com.example.isekai_life.data.PlayerData;
@@ -149,6 +150,46 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
         }
         NetworkHandler.sendToPlayer(p,new DeskPacket(-1,page,1,"摘取后请到前台登记，盖章后开始计数。",rows,actions));
     }
+    /** 校验 origin 所在的 2×2 木板是否仍存在且玩家在大厅附近（兼容 active_board 指向任意一块木板）。 */
+    private static boolean nearAnyBoardPart(ServerPlayer p,BlockPos origin,Direction face) {
+        var h=GuildHallSavedData.get(p).find(p.getUUID());
+        if(h==null||!local(p,h)||h.contains("construction"))return false;
+        for(int i=0;i<4;i++){
+            BlockPos part=origin.relative(face.getCounterClockWise(),i%2).above(i/2);
+            if(p.level().getBlockState(part).is(ModBlocks.BOARD.get())&&p.blockPosition().closerThan(part,7))return true;
+        }
+        return false;
+    }
+    /**
+     * 计算 2×2 木板正面精确中心并下发 BoardFocusPacket。
+     * 正面中心 = origin 中心 + 沿逆时针 0.5（水平中点）+ 沿 Y 0.5（垂直中点）+ 沿朝向反方向 0.3125（贴近木板正面）。
+     */
+    public static void boardFocus(ServerPlayer p,BlockPos origin,Direction face,boolean initialOpen) {
+        if(p==null)return;
+        if(origin==null||face==null||!(nearBoard(p)||nearAnyBoardPart(p,origin,face))){
+            say(p,"请在本会委托板前操作");
+            return;
+        }
+        Direction side=face.getCounterClockWise();
+        Direction inward=face.getOpposite();
+        double centerX=origin.getX()+0.5+side.getStepX()*0.5+inward.getStepX()*0.3125;
+        double centerY=origin.getY()+0.5+0.5;
+        double centerZ=origin.getZ()+0.5+side.getStepZ()*0.5+inward.getStepZ()*0.3125;
+        var pool=CommissionTemplateManager.board(p);
+        var keys=new ArrayList<>(pool.getAllKeys());
+        keys.sort(Comparator.comparingInt(k->{try{return Integer.parseInt(k);}catch(NumberFormatException ex){return Integer.MAX_VALUE;}}));
+        var entries=new ArrayList<BoardFocusPacket.Entry>();
+        for(String boardKey:keys){
+            if(!pool.contains(boardKey,10))continue;
+            var card=pool.getCompound(boardKey);
+            String commissionId=card.getString("id");
+            String rank=card.getString("rank");
+            entries.add(new BoardFocusPacket.Entry(boardKey,commissionId,GuildLabels.label(commissionId),rank,
+                    card.getInt("count"),card.getInt("reward"),card.getInt("chisels"),GuildQuestManager.eligible(p,rank)));
+        }
+        NetworkHandler.sendToPlayer(p,new BoardFocusPacket(origin.asLong(),centerX,centerY,centerZ,
+                face.get2DDataValue(),entries,initialOpen));
+    }
     static void publishList(ServerPlayer p,int entity){
         var h=GuildHallSavedData.get(p).find(p.getUUID());
         if(h==null)return;
@@ -193,6 +234,18 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
             if(entity==-2&&p!=null){Management.open(p,page,action);return;}
             if(entity==-1&&p!=null&&page>=0&&page<=1&&nearBoard(p)){
                 if(action.startsWith("take ")||action.startsWith("post "))Guild.run(p,action);
+                if(page==0){
+                    BlockPos active=BlockPos.of(p.getPersistentData().getLong("isekai:active_board"));
+                    var state=p.level().getBlockState(active);
+                    if(state.is(ModBlocks.BOARD.get())){
+                        Direction face=state.getValue(com.example.isekai_life.guild.block.GuildBoardBlock.FACING);
+                        BlockPos origin=active.relative(face.getClockWise(),
+                                state.getValue(com.example.isekai_life.guild.block.GuildBoardBlock.RIGHT)?1:0)
+                            .below(state.getValue(com.example.isekai_life.guild.block.GuildBoardBlock.TOP)?1:0);
+                        boardFocus(p,origin,face,!action.startsWith("take "));
+                    } else board(p,page);
+                    return;
+                }
                 board(p,page);
                 return;
             }

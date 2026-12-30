@@ -110,6 +110,9 @@ public final class ModItems {
     public static final RegistryObject<Item> RARE_CATALYST = ITEMS.register("rare_catalyst", () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> GUILD_SCROLL = ITEMS.register("guild_scroll",com.example.isekai_life.guild.dormitory.DormitoryService.Scroll::new);
     public static final RegistryObject<Item> GUILD_BOARD = ITEMS.register("guild_board", () -> new net.minecraft.world.item.BlockItem(ModBlocks.BOARD.get(), new Item.Properties()));
+    /** 委托羊皮纸：从委托板摘取后握在手里的实体委托凭证（NBT 根键 isekai_commission）。 */
+    public static final RegistryObject<Item> COMMISSION_PARCHMENT = ITEMS.register("commission_parchment",
+            () -> new com.example.isekai_life.guild.quest.CommissionParchmentItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> CORNERSTONE = ITEMS.register("guild_cornerstone", com.example.isekai_life.guild.block.GuildCornerstoneBlock.StoneItem::new);
     public static final RegistryObject<Item> FORGE_STEEL_INGOT = ITEMS.register("forge_steel_ingot",
             () -> new Item(new Item.Properties().rarity(Rarity.RARE)));

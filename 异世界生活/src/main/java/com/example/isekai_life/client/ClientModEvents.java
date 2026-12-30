@@ -1,6 +1,7 @@
 package com.example.isekai_life.client;
 
 import com.example.isekai_life.IsekaiLife;
+import com.example.isekai_life.guild.quest.CommissionParchmentItem;
 import com.example.isekai_life.client.render.BrewingCauldronRenderer;
 import com.example.isekai_life.client.render.ThrownDaggerRenderer;
 import com.example.isekai_life.registry.ModBlockEntities;
@@ -38,7 +39,14 @@ public final class ClientModEvents {
      */
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(SkillEditorOverlapHider::register);
+        event.enqueueWork(() -> {
+            SkillEditorOverlapHider.register();
+            // 委托羊皮纸模型覆写谓词：已盖章（ACTIVE）返回 1.0F，未盖章返回 0.0F。
+            net.minecraft.client.renderer.item.ItemProperties.register(
+                    ModItems.COMMISSION_PARCHMENT.get(),
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("isekai_life", "stamped"),
+                    (stack, level, entity, seed) -> CommissionParchmentItem.isStamped(stack) ? 1.0F : 0.0F);
+        });
     }
 
     /**

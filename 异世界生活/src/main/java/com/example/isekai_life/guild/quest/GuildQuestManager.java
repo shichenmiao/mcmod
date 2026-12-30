@@ -56,8 +56,12 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
         if(!(e.getEntity() instanceof ServerPlayer p)||e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND)return;
         var s=p.level().getBlockState(e.getPos());
         if(s.is(ModBlocks.BOARD.get())) {
-            p.getPersistentData().putLong("isekai:active_board",e.getPos().asLong());
-            com.example.isekai_life.guild.npc.DeskPacket.board(p,0);
+            Direction face=s.getValue(com.example.isekai_life.guild.block.GuildBoardBlock.FACING);
+            BlockPos origin=e.getPos()
+                    .relative(face.getClockWise(),s.getValue(com.example.isekai_life.guild.block.GuildBoardBlock.RIGHT)?1:0)
+                    .below(s.getValue(com.example.isekai_life.guild.block.GuildBoardBlock.TOP)?1:0);
+            p.getPersistentData().putLong("isekai:active_board",origin.asLong());
+            com.example.isekai_life.guild.npc.DeskPacket.boardFocus(p,origin,face,true);
             e.setCanceled(true);
         }
         if(s.is(ModBlocks.ANCHOR.get())) com.example.isekai_life.guild.npc.Management.open(p,1,"");
@@ -110,6 +114,7 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
                 }
             }
         }
+        syncParchments(p);
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void death(LivingDeathEvent e) {
@@ -178,6 +183,47 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
         d.putInt("reputation",d.getInt("reputation")+10);
         progress(p,"complete","F");
     }
+    /** 把玩家背包（含副手）中所有委托羊皮纸与服务端 orders 的最新进度/状态对齐。 */
+    public static void syncParchments(ServerPlayer p) {
+        if(p==null)return;
+        var orders=person(p).getCompound("orders");
+        if(orders.isEmpty())return;
+        for(ItemStack stack:p.getInventory().items) syncParchment(orders,stack);
+        for(ItemStack stack:p.getInventory().offhand) syncParchment(orders,stack);
+    }
+    private static void syncParchment(CompoundTag orders,ItemStack stack) {
+        if(!(stack.getItem() instanceof CommissionParchmentItem))return;
+        String orderKey=CommissionParchmentItem.getOrderKey(stack);
+        if(orderKey.isEmpty()||!orders.contains(orderKey,10))return;
+        CommissionParchmentItem.syncFromCard(stack,orderKey,orders.getCompound(orderKey));
+    }
+    /** 前台单张盖章：UNREGISTERED -> ACTIVE。返回是否成功。供 NPC 直接递纸调用。 */
+    public static boolean stampSingle(ServerPlayer p,CompoundTag h,String orderKey) {
+        if(p==null||h==null||orderKey==null||orderKey.isEmpty())return false;
+        var d=person(p);
+        if(!d.contains("orders",10))return false;
+        var orders=d.getCompound("orders");
+        if(!orders.contains(orderKey,10))return false;
+        var card=orders.getCompound(orderKey);
+        if(!"UNREGISTERED".equals(card.getString("state")))return false;
+        card.putString("state","ACTIVE");
+        GuildHallSavedData.get(p).setDirty();
+        return true;
+    }
+    /** 前台单张结算：ACTIVE 且进度达标时发奖并移除订单。返回是否成功。供 NPC 直接递纸调用。 */
+    public static boolean finishSingle(ServerPlayer p,CompoundTag h,String orderKey) {
+        if(p==null||h==null||orderKey==null||orderKey.isEmpty())return false;
+        var d=person(p);
+        if(!d.contains("orders",10))return false;
+        var orders=d.getCompound("orders");
+        if(!orders.contains(orderKey,10))return false;
+        var card=orders.getCompound(orderKey);
+        if(!"ACTIVE".equals(card.getString("state")))return false;
+        if(card.getInt("progress")<card.getInt("count"))return false;
+        complete(p,orders,orderKey,card);
+        GuildHallSavedData.get(p).setDirty();
+        return true;
+    }
     public static void action(ServerPlayer p,CompoundTag h,String[] a) {
         var d=person(p);
         var orders=child(d,"orders");
@@ -196,10 +242,12 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
             b.remove(a[1]);
             int i=1;
             while(orders.contains(""+i))i++;
-            orders.put(""+i,card);
+            String orderKey=""+i;
+            orders.put(orderKey,card);
             h.remove("reclaimPlan");
             GuildHallSavedData.get(p).setDirty();
-            say(p,"前台登记 /isekai_guild stamp "+i);
+            give(p,CommissionParchmentItem.create(orderKey,card));
+            say(p,"已摘取委托羊皮纸，请交给前台莉雅盖章。");
             return;
         }
         require(p.blockPosition().closerThan(com.example.isekai_life.guild.builder.GuildBlueprintManager.at(h,0,1,7),6),"请到前台办理");
@@ -218,5 +266,6 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
         }
         require(changed>0,"没有符合条件的委托");
         say(p,"办理成功 ×"+changed);
+        syncParchments(p);
     }
 }

@@ -1,8 +1,18 @@
 package com.example.isekai_life.client.gui;
 
+import com.example.isekai_life.client.ClientBoardFocusHandler;
+import com.example.isekai_life.client.ClientCameraTransitionHandler;
+import com.example.isekai_life.guild.npc.BoardFocusPacket;
+import com.example.isekai_life.guild.npc.BoardFocusPacket.Entry;
+import com.mojang.math.Axis;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
+import org.lwjgl.glfw.GLFW;
 import com.example.isekai_life.guild.npc.DeskPacket;
 import com.example.isekai_life.guild.GuildLabels;
 import com.example.isekai_life.guild.dispatch.DispatchService;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.network.chat.Component;
@@ -11,6 +21,8 @@ import net.minecraft.world.item.*;
 import net.minecraftforge.registries.ForgeRegistries;
 import java.util.*;
 import com.example.isekai_life.guild.dispatch.BountyRules;
+
+import static com.example.isekai_life.client.BoardAnimConfig.*;
 
 public class GuildBoardScreen extends ReceptionistScreen {
     private GuildRenderers.ScrollCardList list;
@@ -110,6 +122,318 @@ public class GuildBoardScreen extends ReceptionistScreen {
         super(packet);
         candidates=packet.greeting().isEmpty()?List.of():Arrays.asList(packet.greeting().split(","));
     }
+    private enum View { BROWSING, INSPECTING, TEARING }
+
+    private static final class Sheet {
+        final Entry entry;
+        final float tilt, dx, dy;
+        float hover;
+
+        Sheet(Entry entry) {
+            this.entry = entry;
+            Random random = new Random(31L * entry.boardKey().hashCode() * 65537L);
+            tilt = (2 * random.nextFloat() - 1) * MAX_TILT;
+            dx = random.nextFloat() * 4 - 2;
+            dy = random.nextFloat() * 3 - 1.5F;
+        }
+    }
+
+    private record Box(float x, float y, float w, float h, float angle) {
+        boolean contains(double mx, double my) {
+            double a = Math.toRadians(angle), dx = mx - x, dy = my - y;
+            return Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) <= w / 2
+                    && Math.abs(dy * Math.cos(a) - dx * Math.sin(a)) <= h / 2;
+        }
+    }
+
+    private BoardFocusPacket board;
+    private final List<Sheet> sheets = new ArrayList<>();
+    private View view = View.BROWSING;
+    private Sheet selected, hovered, pendingTake;
+    private boolean returning;
+    private float inspect;
+    private double lastFrame;
+
+    public boolean isBoardMode() { return board != null; }
+
+    public static void openBoard(BoardFocusPacket packet) {
+        Minecraft mc = Minecraft.getInstance();
+        if (packet == null || mc.player == null) return;
+        if (!packet.initialOpen()) {
+            if (mc.screen instanceof GuildBoardScreen screen && screen.isBoardMode()
+                    && screen.board.boardOriginPos() == packet.boardOriginPos()) screen.refresh(packet);
+            return;
+        }
+        var screen = new GuildBoardScreen(new DeskPacket(-1, 0, 1, "", List.of(), List.of()));
+        screen.refresh(packet);
+        // Replacing an older board calls its removed() before the new focus takes ownership.
+        mc.setScreen(screen);
+        if (!ClientBoardFocusHandler.beginFocus(packet)) mc.setScreen(null);
+    }
+
+    private void refresh(BoardFocusPacket packet) {
+        board = packet;
+        List<Sheet> old = List.copyOf(sheets);
+        sheets.clear();
+        if (packet.entries() != null) {
+            for (Entry entry : packet.entries()) {
+                sheets.add(old.stream().filter(s -> s.entry.equals(entry)).findFirst()
+                        .orElseGet(() -> new Sheet(entry)));
+            }
+        }
+        pendingTake = null;
+        if (!sheets.contains(hovered)) hovered = null;
+        if (!sheets.contains(selected)) browse();
+    }
+
+    private void browse() {
+        selected = null;
+        view = View.BROWSING;
+        returning = false;
+        inspect = 0;
+    }
+
+    private Box pinned(Sheet sheet) {
+        int n = sheets.size(), i = sheets.indexOf(sheet);
+        int cols = n <= 2 ? n : n <= 4 ? 2 : 3;
+        int rows = (n + cols - 1) / cols;
+        int row = i / cols, inRow = Math.min(cols, n - row * cols);
+        float stepX = Math.min(132, Math.min(width - 28, height * 1.17F) / cols);
+        float stepY = Math.min(101, (height - 53F) / rows);
+        float x = width / 2F + (i % cols - (inRow - 1) / 2F) * stepX;
+        float y = height / 2F - 4 + (row - (rows - 1) / 2F) * stepY;
+        float scale = Mth.lerp(sheet.hover, 1F, HOVER_SCALE);
+        return new Box(x + sheet.dx, y + sheet.dy - sheet.hover * HOVER_LIFT,
+                (stepX - 9) * scale, (stepY - 8) * scale, sheet.tilt * (1 - sheet.hover));
+    }
+
+    private Box enlarged() {
+        float scale = Math.min(1.45F, Math.min((width - 32) / 224F, (height - 44) / 174F));
+        return new Box(width / 2F, height / 2F - 5, 224 * scale, 174 * scale, 0);
+    }
+
+    private Sheet hit(double x, double y) {
+        if (hovered != null && (pinned(hovered).contains(x, y)
+                || pinned(hovered).contains(x, y - HOVER_LIFT * hovered.hover))) return hovered;
+        for (Sheet sheet : sheets) {
+            if (sheet != pendingTake && pinned(sheet).contains(x, y)) return sheet;
+        }
+        return null;
+    }
+
+    private void sound(SoundEvent sound, float volume, float pitch) {
+        if (minecraft.player != null) minecraft.player.playSound(sound, volume, pitch);
+    }
+
+    private void startTear() {
+        view = View.TEARING;
+        Box box = enlarged();
+        ClientBoardFocusHandler.triggerTearAnimation((box.x + box.w * 0.46F) / width,
+                (box.y - box.h * 0.22F) / height);
+        sound(SoundEvents.ITEM_FRAME_REMOVE_ITEM, 0.55F, 1.15F);
+        sound(SoundEvents.BOOK_PAGE_TURN, 0.72F, 0.83F);
+    }
+
+    private void finishTear() {
+        if (view != View.TEARING || ClientBoardFocusHandler.tearProgress() < 1
+                || minecraft.player == null || minecraft.player.hurtTime > 0
+                || !minecraft.player.isAlive() || ClientCameraTransitionHandler.isActive()) return;
+        pendingTake = selected;
+        browse();
+        send(0, "take " + pendingTake.entry.boardKey());
+    }
+
+    @Override public void tick() {
+        super.tick();
+        if (isBoardMode()) finishTear();
+    }
+
+    @Override public boolean keyPressed(int key, int scan, int modifiers) {
+        if (isBoardMode() && key == GLFW.GLFW_KEY_ESCAPE) {
+            if (view == View.INSPECTING) returning = true;
+            else if (view == View.BROWSING) onClose();
+            return true;
+        }
+        return super.keyPressed(key, scan, modifiers);
+    }
+
+    @Override public void onClose() {
+        if (isBoardMode()) ClientBoardFocusHandler.beginExit();
+        super.onClose();
+    }
+
+    @Override public void removed() {
+        if (isBoardMode()) ClientBoardFocusHandler.beginExit();
+        super.removed();
+    }
+
+    private boolean boardClick(double x, double y, int button) {
+        if (button != 0 || view == View.TEARING || ClientBoardFocusHandler.paperOpacity() == 0) return true;
+        if (view == View.INSPECTING) {
+            Box box = enlarged();
+            double u = (x - box.x) * 224 / box.w, v = (y - box.y) * 174 / box.h;
+            if (!box.contains(x, y)) returning = true;
+            else if (inspect == 1 && !returning && v >= 52 && v <= 72) {
+                if (u >= 5 && u <= 95) returning = true;
+                if (u >= -95 && u <= -5 && selected.entry.eligible() && pendingTake == null) startTear();
+            }
+            return true;
+        }
+        if (y >= height - 23 && y < height - 5) {
+            if (x >= 6 && x < 68) send(1, "");
+            else if (x >= 72 && x < 134) send(6, "artisan");
+            else if (x >= width - 48 && x < width - 6) onClose();
+            return true;
+        }
+        selected = hit(x, y);
+        if (selected != null) {
+            view = View.INSPECTING;
+            hovered = null;
+        }
+        return true;
+    }
+
+    private void renderBoard(GuiGraphics g, int mx, int my) {
+        if (minecraft.player == null) return;
+        double now = ClientBoardFocusHandler.animationTime();
+        float dt = lastFrame == 0 ? 0 : (float) (now - lastFrame);
+        lastFrame = now;
+        finishTear();
+        if (view == View.INSPECTING) {
+            inspect = Mth.clamp(inspect + (returning ? -dt : dt) / INSPECT_TICKS, 0, 1);
+            if (returning && inspect == 0) browse();
+        }
+        float opacity = ClientBoardFocusHandler.paperOpacity();
+        if (opacity == 0) return;
+        Sheet next = view == View.BROWSING ? hit(mx, my) : null;
+        if (next != null && next != hovered) sound(SoundEvents.BOOK_PAGE_TURN, 0.32F, 1.25F);
+        hovered = next;
+        float blend = inspect * inspect * (3 - 2 * inspect);
+        float damping = (float) -Math.expm1(-HOVER_RATE * dt);
+        for (Sheet sheet : sheets) {
+            if (sheet == selected || sheet == pendingTake) continue;
+            sheet.hover += ((sheet == hovered ? 1 : 0) - sheet.hover) * damping;
+            if (sheet != hovered) drawSheet(g, sheet, pinned(sheet), 0, opacity * (1 - blend * 0.56F), mx, my);
+        }
+        if (hovered != null) drawSheet(g, hovered, pinned(hovered), 0, opacity, mx, my);
+        if (sheets.isEmpty()) {
+            g.setColor(1, 1, 1, opacity);
+            g.pose().pushPose();
+            g.pose().translate(width / 2F, height / 2F, 0);
+            g.pose().mulPose(Axis.ZP.rotationDegrees(-2));
+            paper(g, 84, 24, true, 0);
+            centered(g, "今日委托板空空如也", 0, -3, 0x603c24);
+            g.pose().popPose();
+            g.setColor(1, 1, 1, 1);
+        }
+        if (selected != null) {
+            Box from = pinned(selected), to = enlarged();
+            float t = view == View.TEARING ? ClientBoardFocusHandler.tearProgress() : 0;
+            float pull = Mth.clamp((t - GRIP_END) / (1 - GRIP_END), 0, 1);
+            float jitter = t < GRIP_END ? TUG_PIXELS * Mth.sin(t * 68) : 0;
+            Box box = new Box(Mth.lerp(blend, from.x, to.x) + jitter,
+                    Mth.lerp(blend, from.y, to.y) + pull * pull * height - Math.abs(jitter),
+                    Mth.lerp(blend, from.w, to.w), Mth.lerp(blend, from.h, to.h),
+                    from.angle * (1 - blend) + pull * TEAR_TILT);
+            drawSheet(g, selected, box, blend, opacity * (1 - pull * pull), mx, my);
+        } else {
+            tag(g, 6, height - 23, 62, 18, "发布悬赏", true, mx, my);
+            tag(g, 72, height - 23, 62, 18, "职业代工", true, mx, my);
+            tag(g, width - 48, height - 23, 42, 18, "离开", true, mx, my);
+        }
+    }
+
+    private void drawSheet(GuiGraphics g, Sheet sheet, Box box, float blend, float alpha, int mx, int my) {
+        var pose = g.pose();
+        pose.pushPose();
+        try {
+            pose.translate(box.x, box.y, 0);
+            pose.mulPose(Axis.ZP.rotationDegrees(box.angle));
+            if (alpha < 1) g.setColor(1, 1, 1, alpha);
+            int hw = Math.round(box.w / 2), hh = Math.round(box.h / 2);
+            Entry e = sheet.entry;
+            boolean pinned = sheet != selected || view != View.TEARING
+                    || ClientBoardFocusHandler.tearProgress() < GRIP_END;
+            paper(g, hw, hh, pinned, Math.max(blend, sheet.hover));
+            if (blend < 0.5F) {
+                if (!e.eligible()) g.fill(-hw, -hh, hw, hh, 0x55463b36);
+                int ink = e.eligible() ? 0x492914 : 0x514941;
+                GuildRenderers.RankBadge.draw(g, -hw + 5, -hh + 5, e.rank());
+                if (!e.eligible()) {
+                    g.fill(hw - 28, -hh + 5, hw - 4, -hh + 17, 0xff554944);
+                    centered(g, "锁定", hw - 16, -hh + 7, 0xffe6bd);
+                }
+                String title = e.title();
+                if (font.width(title) > 2 * hw - 12)
+                    title = font.plainSubstrByWidth(title, 2 * hw - 12 - font.width("…")) + "…";
+                centered(g, title, 0, -3, ink);
+                g.fill(-hw + 9, hh - 19, hw - 9, hh - 18, 0x60865429);
+                fitted(g, "×" + e.count() + "   " + e.reward() + " 铜", hh - 14, 2 * hw - 12, ink);
+            } else {
+                pose.scale(box.w / 224, box.h / 174, 1);
+                GuildRenderers.RankBadge.draw(g, -98, -73, e.rank());
+                centered(g, "冒险者协会 · 每日委托", 0, -66, 0x81522e);
+                g.fill(-93, -51, 93, -50, 0xffb78748);
+                fitted(g, e.title(), -40, 190, 0x492414);
+                centered(g, "目标数量  × " + e.count(), 0, -19, 0x634025);
+                fitted(g, "报酬  " + e.reward() + " 铜" + (e.chisels() > 0 ? "  + 刻凿 × " + e.chisels() : ""),
+                        -4, 190, 0x883d19);
+                g.fill(-81, 12, 81, 13, 0x80865429);
+                centered(g, "扯下后请交予公会前台莉雅盖章", 0, 20, 0x795135);
+                boolean enabled = e.eligible() && pendingTake == null;
+                if (!enabled) centered(g, e.eligible() ? "正在等待公会确认" : "阶级不足 · 需要 " + e.rank() + " 级",
+                        0, 36, 0x962d23);
+                int x = (int) Math.floor((mx - box.x) * 224 / box.w);
+                int y = (int) Math.floor((my - box.y) * 174 / box.h);
+                tag(g, -95, 52, 90, 20, "扯下委托单", enabled, x, y);
+                tag(g, 5, 52, 90, 20, "放回板面", true, x, y);
+            }
+        } finally {
+            if (alpha < 1) g.setColor(1, 1, 1, 1);
+            pose.popPose();
+        }
+    }
+
+    private void paper(GuiGraphics g, int w, int h, boolean pin, float lift) {
+        int spread = 1 + Math.round(lift * 3);
+        for (int i = spread; i >= 0; i--)
+            g.fill(-w - i + 1, -h + 2 + spread - i, w + i + 1, h + 2 + spread + i, 0x24170702);
+        g.fill(-w, -h, w, h, 0xff85502b);
+        g.fillGradient(-w + 1, -h + 1, w - 1, h - 1, 0xffffedbf, 0xffe5bd7e);
+        g.renderOutline(-w + 3, -h + 3, w * 2 - 6, h * 2 - 6, 0x70ac733b);
+        for (int i = 0; i < 9; i++) {
+            g.fill(w - 10 + i, h - 1 - i, w, h - i, 0xffac7036);
+            g.fill(w - 9 + i, h - 2 - i, w - 1, h - 1 - i, 0xffffe8ad);
+        }
+        if (pin) {
+            g.fill(-2, -h + 2, 4, -h + 9, 0x80482214);
+            g.fill(-3, -h, 3, -h + 7, 0xff622417);
+            g.fill(-2, -h, 2, -h + 5, 0xffb33623);
+            g.fill(-2, -h + 1, 0, -h + 3, 0xffffd49c);
+        }
+    }
+
+    private void centered(GuiGraphics g, String text, int x, int y, int color) {
+        g.drawString(font, text, x - font.width(text) / 2, y, color, false);
+    }
+
+    private void fitted(GuiGraphics g, String text, int y, int limit, int color) {
+        float scale = Math.min(1F, limit / (float) Math.max(1, font.width(text)));
+        g.pose().pushPose();
+        g.pose().translate(0, y, 0);
+        g.pose().scale(scale, scale, 1);
+        centered(g, text, 0, 0, color);
+        g.pose().popPose();
+    }
+
+    private void tag(GuiGraphics g, int x, int y, int w, int h, String label, boolean enabled, int mx, int my) {
+        boolean hot = enabled && mx >= x && mx < x + w && my >= y && my < y + h;
+        g.fill(x, y, x + w, y + h, 0xff361f13);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, !enabled ? 0xff706459 : hot ? 0xff97542a : 0xff60381f);
+        g.fill(x + 2, y + 1, x + w - 2, y + 2, hot ? 0xffffd587 : 0xffb58651);
+        centered(g, label, x + w / 2, y + (h - 8) / 2, enabled ? 0xffe4ad : 0xc6b8a8);
+    }
+
     private boolean posting(){return data.page()!=0;}
     private String[] offer(int i){return data.rows().get(i).split("[|]");}
     private ItemStack gear(){return slot<0||minecraft.player==null?ItemStack.EMPTY:minecraft.player.getInventory().getItem(slot);}
@@ -123,6 +447,7 @@ public class GuildBoardScreen extends ReceptionistScreen {
         submit.active=false;
     }
     protected void init(){
+        if (isBoardMode()) return;
         w=Math.min(452,width-12);
         left=(width-w)/2;
         top=(height-228)/2;
@@ -165,6 +490,7 @@ public class GuildBoardScreen extends ReceptionistScreen {
         submit=addRenderableWidget(Button.builder(Component.empty(),b->confirm()).bounds(right,top+200,span,19).build());
     }
     public boolean mouseScrolled(double x,double y,double delta){
+        if (isBoardMode()) return true;
         if(list.wheel(x,y,delta,count()))return true;
         if(posting()&&x>=right&&y>=top+72&&y<top+106){
             crewStart=Math.max(0,Math.min(candidates.size()-3,crewStart-(int)Math.signum(delta)));
@@ -173,6 +499,7 @@ public class GuildBoardScreen extends ReceptionistScreen {
         return super.mouseScrolled(x,y,delta);
     }
     public boolean mouseClicked(double x,double y,int b){
+        if (isBoardMode()) return boardClick(x, y, b);
         if(b==0&&list.click(x,y,count())) { if(custom) changeAmount(0); return true; }
         if(picking&&b==0&&x>=right&&x<right+162&&y>=top+50&&y<top+122&&minecraft.player!=null){
             int i=(int)((x-right)/18)+9*(int)((y-top-50)/18);
@@ -184,6 +511,10 @@ public class GuildBoardScreen extends ReceptionistScreen {
         return super.mouseClicked(x,y,b);
     }
     @Override public void render(GuiGraphics g,int x,int y,float dt) {
+        if (isBoardMode()) {
+            renderBoard(g, x, y);
+            return;
+        }
         super.render(g,x,y,dt);
         if (custom && list.contains(x,y)) {
             int i=(y-list.y+list.scroll)/list.row;

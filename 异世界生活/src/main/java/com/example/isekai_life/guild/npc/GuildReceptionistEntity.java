@@ -20,6 +20,8 @@ import net.minecraft.world.*;
 import net.minecraft.network.syncher.*;
 import net.minecraftforge.event.TickEvent;
 import com.example.isekai_life.network.NetworkHandler;
+import com.example.isekai_life.guild.quest.CommissionParchmentItem;
+import com.example.isekai_life.guild.quest.GuildQuestManager;
 import static com.example.isekai_life.guild.builder.GuildBlueprintManager.at;
 
 @Mod.EventBusSubscriber(modid="isekai_life")
@@ -79,8 +81,55 @@ public class GuildReceptionistEntity extends PathfinderMob {
         }
     }
     public InteractionResult mobInteract(Player player,InteractionHand hand) {
+        if(hand==InteractionHand.MAIN_HAND){
+            ItemStack stack=player.getMainHandItem();
+            if(stack.getItem() instanceof CommissionParchmentItem&&CommissionParchmentItem.hasCommission(stack)){
+                if(player instanceof ServerPlayer p)handleParchment(p,stack);
+                return InteractionResult.sidedSuccess(level().isClientSide);
+            }
+        }
         if(player instanceof ServerPlayer p) DeskPacket.open(p,this,0);
         return InteractionResult.sidedSuccess(level().isClientSide);
+    }
+    /** 前台直接递纸：按羊皮纸 orderKey 查 orders，依次处理盖章 / 进度提示 / 交付结算。 */
+    private void handleParchment(ServerPlayer p,ItemStack stack) {
+        var h=DeskPacket.permitted(p,this);
+        if(h==null){say(p,"仅限本会成员在完工后办理");return;}
+        String orderKey=CommissionParchmentItem.getOrderKey(stack);
+        var orders=person(p).getCompound("orders");
+        if(orderKey.isEmpty()||!orders.contains(orderKey,10)){
+            say(p,"这份委托单已失效或已结清");
+            stack.shrink(1);
+            return;
+        }
+        var card=orders.getCompound(orderKey);
+        String state=card.getString("state");
+        if("UNREGISTERED".equals(state)){
+            if(GuildQuestManager.stampSingle(p,h,orderKey)){
+                CommissionParchmentItem.syncFromCard(stack,orderKey,orders.getCompound(orderKey));
+                p.serverLevel().broadcastEntityEvent(this,(byte)61);
+                this.playSound(net.minecraft.sounds.SoundEvents.ANVIL_USE,.45f,1.4f);
+                p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.TOTEM_OF_UNDYING,
+                        this.getX(),this.getY()+1,this.getZ(),15,.3,.2,.3,.05);
+                say(p,"莉雅在委托书上盖下了公会火漆印，委托已生效！");
+            }else say(p,"盖章失败，请稍后再试");
+        }else if("ACTIVE".equals(state)){
+            int progress=card.getInt("progress");
+            int count=card.getInt("count");
+            if(progress>=count){
+                try{
+                    if(GuildQuestManager.finishSingle(p,h,orderKey)){
+                        stack.shrink(1);
+                        this.playSound(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP,.7f,1.0f);
+                        p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER,
+                                this.getX(),this.getY()+1,this.getZ(),20,.3,.2,.3,.05);
+                        say(p,"委托交付完成！报酬已发放。");
+                    }else say(p,"交付失败，请稍后再试");
+                }catch(ArithmeticException overflow){
+                    say(p,"余额已满，请取款后再来交付");
+                }
+            }else say(p,"莉雅翻看了一下委托书：当前进度 "+progress+"/"+count+"，完成后再来交付吧。");
+        }else say(p,"这份委托单已失效或已结清");
     }
     @Mod.EventBusSubscriber(modid="isekai_life",bus=Mod.EventBusSubscriber.Bus.MOD)
     public static class Attributes {

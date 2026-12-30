@@ -1,5 +1,6 @@
 package com.example.isekai_life.network;
 import com.example.isekai_life.guild.npc.DeskPacket;
+import com.example.isekai_life.guild.npc.BoardFocusPacket;
 
 import com.example.isekai_life.IsekaiLife;
 import net.minecraft.resources.ResourceLocation;
@@ -38,9 +39,10 @@ public final class NetworkHandler {
      * 同一版本里 SyncSkillTreePacket 也追加了 {@code unlockedBossMarks} 字段）；
      * <b>29 = B-01 大罪 Boss 底座</b>（开场运镜 BossIntroCameraPacket、状态同步
      * SyncBossStateMachinePacket、预警区 BossTelegraphZonePacket、QTE 挣脱 BossQteEscapePacket
-     * [S2C+C2S]、精神控制 BossMindControlClientPacket、处决演出 BossExecutionCutscenePacket）。</p>
+     * [S2C+C2S]、精神控制 BossMindControlClientPacket、处决演出 BossExecutionCutscenePacket）；
+     * <b>31 = 沉浸式委托板</b>（委托板聚焦包 BoardFocusPacket，S2C）。</p>
      */
-    private static final String PROTOCOL = "30";
+    private static final String PROTOCOL = "31";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))
@@ -259,6 +261,13 @@ public final class NetworkHandler {
                 OpenBackpackPacket::encode,
                 OpenBackpackPacket::decode,
                 OpenBackpackPacket::handle);
+
+        // ---- 沉浸式委托板（v31 新增，PROTOCOL 已同步改成 "31"）----
+        // 服务端把板面锚点、正面中心与条目列表下发给客户端，客户端先做兼容界面桥接。
+        register(BoardFocusPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                BoardFocusPacket::encode,
+                BoardFocusPacket::decode,
+                BoardFocusPacket::handle);
     }
 
     private static <T> void register(Class<T> type, int id, NetworkDirection direction,

@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "isekai_life:item/commission_parchment"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "isekai_life:stamped": 1.0
+      },
+      "model": "isekai_life:item/commission_parchment_stamped"
+    }
+  ]
+}

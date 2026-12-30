@@ -50,6 +50,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.STARTER.get());
                         output.accept(ModItems.CORNERSTONE.get());
                         output.accept(ModItems.GUILD_BOARD.get());
+                        output.accept(ModItems.COMMISSION_PARCHMENT.get());
                         output.accept(ModItems.GUILD_SCROLL.get());
                         output.accept(ModItems.GUILD_BLADE.get());
                         output.accept(ModItems.GUILD_CHARM.get());
