@@ -366,7 +366,8 @@ public final class RunicEnchantScreen extends AbstractContainerScreen<RunicEncha
                 String allowed=Arrays.stream(PartType.values()).filter(row.entry.parts()::contains)
                         .map(p->Component.translatable("isekai.part."+p).getString()).collect(java.util.stream.Collectors.joining("/"));
                 tip=Component.literal(row.origin<0?"武器原生":"背包格 "+(row.origin+1)).append(" · "+(jewel?"通用孔":allowed))
-                        .append(AffixCatalog.find(row.entry.affixId())==AffixCatalog.TEMPER?" · 仅匠魂":"");
+                        .append(AffixCatalog.find(row.entry.affixId())==AffixCatalog.TEMPER
+                                || row.entry.affixId().startsWith("tcon:")?" · 仅匠魂":"");
             }
         }
         u.scroll(listLeft+95,41,89,scroll,6,list.size());

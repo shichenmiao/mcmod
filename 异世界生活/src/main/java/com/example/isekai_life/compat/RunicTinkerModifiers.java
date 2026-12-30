@@ -142,10 +142,20 @@ public final class RunicTinkerModifiers implements AffixProvider {
             stack.is(TagKey.create(Registries.ITEM, new ResourceLocation("tconstruct", "modifiable/" + part))));
     }
     @Override public List<AffixInstance> pool(ItemStack stack) {
-        if (!(stack.getItem() instanceof IModifiable)) return List.of();
+        if (stack == null || stack.isEmpty()) return List.of();
+        boolean modifiable = stack.getItem() instanceof IModifiable;
+        if (!modifiable && WeaponAffixHelper.capacity(stack) <= 0) return List.of();
         var entries = discovered();
         var keys = entries == null ? FALLBACK.keySet().stream().map(name -> "tcon:tconstruct:" + name).sorted().toList()
                 : entries.keySet().stream().map(key -> "tcon:" + key).sorted().toList();
+        if (!modifiable) {
+            var carrierPool = new ArrayList<AffixInstance>();
+            for (String key : keys) {
+                var entry = at(key, 1, 0);
+                if (entry != null) carrierPool.add(entry);
+            }
+            return List.copyOf(carrierPool);
+        }
         var candidates = new ArrayList<AffixInstance>();
         var tool = ToolStack.from(stack.copy());
         for (String key : keys) {
