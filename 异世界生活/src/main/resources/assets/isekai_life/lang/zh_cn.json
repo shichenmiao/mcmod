@@ -994,6 +994,7 @@
   "isekai.backpack.tooltip.charm_tag": "行囊专属挂件 · 可挂于行囊挂扣槽或护符槽",
   "isekai.backpack.wing.plugins": "插件",
   "isekai.backpack.wing.charms": "挂扣",
+  "isekai.backpack.wing.source": "魔源 %s",
   "isekai.backpack.btn.sort": "整理",
   "isekai.backpack.btn.withdraw_xp": "提取",
   "isekai.backpack.filter.match": "拾取：同类优先",

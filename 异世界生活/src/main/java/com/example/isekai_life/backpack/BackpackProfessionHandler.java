@@ -153,10 +153,13 @@ public final class BackpackProfessionHandler {
                 if (inst != null && inst.getEffect().getCategory() == MobEffectCategory.BENEFICIAL) {
                     MobEffectInstance active = player.getEffect(inst.getEffect());
                     if (active != null && !active.isInfiniteDuration()) {
-                        int boosted = BackpackRules.scaleChefStampDuration(active.getDuration(), true);
-                        player.addEffect(new MobEffectInstance(
-                                active.getEffect(), boosted, active.getAmplifier(),
-                                active.isAmbient(), active.isVisible(), active.showIcon()));
+                        int extra = Math.max(0, BackpackRules.scaleChefStampDuration(inst.getDuration(), true) - inst.getDuration());
+                        if (extra > 0) {
+                            int boosted = Math.min(36000, active.getDuration() + extra);
+                            player.addEffect(new MobEffectInstance(
+                                    active.getEffect(), boosted, active.getAmplifier(),
+                                    active.isAmbient(), active.isVisible(), active.showIcon()));
+                        }
                     }
                 }
             }
@@ -318,7 +321,10 @@ public final class BackpackProfessionHandler {
         player.eat(player.level(), singleFood.copy());
 
         // 若料理有碗等容器返还物（如蘑菇煲 -> 碗），回收到食盒或背包
-        Item craftingRemaining = slotStack.getItem().getCraftingRemainingItem();
+        Item craftingRemaining = singleFood.getItem().getCraftingRemainingItem();
+        if (craftingRemaining == null && singleFood.getItem() instanceof net.minecraft.world.item.BowlFoodItem) {
+            craftingRemaining = Items.BOWL;
+        }
         if (craftingRemaining != null) {
             ItemStack bowl = new ItemStack(craftingRemaining);
             BackpackData.writeMain(pack, main);
@@ -357,9 +363,10 @@ public final class BackpackProfessionHandler {
     }
 
     private static void tickForgesmithMaintenance(ServerPlayer player, ItemStack pack) {
-        if (!ProfessionModGate.isLoaded("tconstruct") || !BackpackCharmHandler.isOutOfCombat(player)) {
+        if (!BackpackCharmHandler.isOutOfCombat(player)) {
             return;
         }
+        boolean hasTinker = ProfessionModGate.isLoaded("tconstruct");
         List<ItemStack> candidates = new ArrayList<>(6);
         candidates.add(player.getMainHandItem());
         candidates.add(player.getOffhandItem());
@@ -371,7 +378,7 @@ public final class BackpackProfessionHandler {
             if (gear.isEmpty()) {
                 continue;
             }
-            if (com.example.isekai_life.compat.BackpackTinkerCompat.isDamagedTinkerTool(gear)) {
+            if (hasTinker && com.example.isekai_life.compat.BackpackTinkerCompat.isDamagedTinkerTool(gear)) {
                 targetTool = gear;
                 isTinker = true;
                 break;

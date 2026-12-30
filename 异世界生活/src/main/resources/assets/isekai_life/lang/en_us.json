@@ -994,6 +994,7 @@
   "isekai.backpack.tooltip.charm_tag": "Backpack Charm · Fits pack charm hooks or Curios charm slot",
   "isekai.backpack.wing.plugins": "Mods",
   "isekai.backpack.wing.charms": "Hooks",
+  "isekai.backpack.wing.source": "Src %s",
   "isekai.backpack.btn.sort": "Sort",
   "isekai.backpack.btn.withdraw_xp": "Claim",
   "isekai.backpack.filter.match": "Pickup: Match Pack",

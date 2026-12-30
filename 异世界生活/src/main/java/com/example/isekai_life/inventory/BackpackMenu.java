@@ -411,6 +411,23 @@ public class BackpackMenu extends AbstractContainerMenu {
                 || clickType == ClickType.CLONE) {
             return;
         }
+        // 处理大堆叠槽（或炼金箱 8 瓶药水槽）的 Q / Ctrl+Q 丢弃，防止把超原版上限的单个 ItemStack 丢到地上
+        if (slotId >= 0 && slotId < this.mainCount && clickType == ClickType.THROW && (button == 0 || button == 1)) {
+            Slot slot = this.slots.get(slotId);
+            ItemStack inSlot = slot.getItem();
+            if (!inSlot.isEmpty() && slot.mayPickup(player)) {
+                int maxVanilla = Math.max(1, inSlot.getMaxStackSize());
+                if (inSlot.getCount() > maxVanilla) {
+                    int dropCount = button == 0 ? 1 : maxVanilla;
+                    ItemStack dropped = slot.remove(dropCount);
+                    slot.setChanged();
+                    if (!player.level().isClientSide && !dropped.isEmpty()) {
+                        player.drop(dropped, true);
+                    }
+                    return;
+                }
+            }
+        }
         // 专门处理大堆叠槽（或炼金箱 8 瓶药水槽）的左/右键拾取与合并，防止原版游标超 64/1 截断
         if (slotId >= 0 && slotId < this.mainCount && clickType == ClickType.PICKUP && (button == 0 || button == 1)) {
             Slot slot = this.slots.get(slotId);

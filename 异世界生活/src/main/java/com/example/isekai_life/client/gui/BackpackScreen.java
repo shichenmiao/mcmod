@@ -142,7 +142,9 @@ public class BackpackScreen extends AbstractContainerScreen<BackpackMenu> {
             g.drawString(this.font, "XP " + this.menu.getStoredXp(), MAIN_WIDTH + 5, infoY, 0xdf80ff, false);
         } else if (this.menu.kind == BackpackKind.WEAVER) {
             int infoY = 128;
-            g.drawString(this.font, "魔源 " + this.menu.getSourceBuffer(), MAIN_WIDTH + 4, infoY, 0x8ff7ff, false);
+            g.drawString(this.font,
+                    Component.translatable("isekai.backpack.wing.source", this.menu.getSourceBuffer()),
+                    MAIN_WIDTH + 4, infoY, 0x8ff7ff, false);
         }
     }
 

@@ -18,7 +18,9 @@ public class SourceLoomBlockEntity extends BlockEntity {
     @net.minecraftforge.eventbus.api.SubscribeEvent
     public static void stampTip(net.minecraftforge.event.entity.player.ItemTooltipEvent event) {
         var s=event.getItemStack();
-        if (s.getTagElement(WeaverStamp.TAG)!=null && !(s.getItem() instanceof com.example.isekai_life.weaver.ItemWeaverCurio))
+        if (s.getTagElement(WeaverStamp.TAG)!=null
+                && !(s.getItem() instanceof com.example.isekai_life.weaver.ItemWeaverCurio)
+                && !(s.getItem() instanceof com.example.isekai_life.backpack.ItemBackpack))
             WeaverStamp.appendTooltip(s,event.getToolTip());
     }
     public final SimpleContainer items=new SimpleContainer(3);
@@ -74,6 +76,12 @@ public class SourceLoomBlockEntity extends BlockEntity {
     public boolean active() { return !pending.isEmpty(); }
     public void advance() {
         if (!active() || level.getGameTime()%10!=0) return;
+        if (items.getItem(0).isEmpty()) {
+            pending=ItemStack.EMPTY;
+            progress=0;
+            setChanged();
+            return;
+        }
         int next=Math.min(100,progress+(thrift?14:10));
         int cost=thrift?(next*7/10-progress*7/10):next-progress;
         if (ProfessionModGate.hasArsNouveau()) {
@@ -89,7 +97,13 @@ public class SourceLoomBlockEntity extends BlockEntity {
         if (starved) return;
         progress=next;
         if (progress==100) {
-            items.removeItem(0,1);
+            ItemStack consumed=items.removeItem(0,1);
+            if (consumed.isEmpty()) {
+                pending=ItemStack.EMPTY;
+                progress=0;
+                setChanged();
+                return;
+            }
             items.setItem(2,pending);
             var stamp=WeaverStamp.read(pending).orElseThrow();
             var maker=level.getPlayerByUUID(stamp.weaverId());
