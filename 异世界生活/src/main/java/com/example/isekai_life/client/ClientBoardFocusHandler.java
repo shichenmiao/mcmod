@@ -207,18 +207,23 @@ public final class ClientBoardFocusHandler {
     }
 
     public static void renderRestingHands(GuiGraphics g, int w, int h, float partialTick) {
-        renderBoardHands(g, w, h, partialTick, false);
+        renderRestingHands(g, w, h, partialTick, 0);
+    }
+
+    public static void renderRestingHands(GuiGraphics g, int w, int h, float partialTick, float inspectBlend) {
+        renderBoardHands(g, w, h, partialTick, false, inspectBlend);
     }
 
     public static void renderForegroundTearHand(GuiGraphics g, int w, int h, float partialTick) {
-        renderBoardHands(g, w, h, partialTick, true);
+        renderBoardHands(g, w, h, partialTick, true, 0);
     }
 
     public static void renderBoardHands(GuiGraphics g, int w, int h, boolean foregroundRightOnly) {
-        renderBoardHands(g, w, h, Minecraft.getInstance().getFrameTime(), foregroundRightOnly);
+        renderBoardHands(g, w, h, Minecraft.getInstance().getFrameTime(), foregroundRightOnly, 0);
     }
 
-    private static void renderBoardHands(GuiGraphics g, int w, int h, float partialTick, boolean foreground) {
+    private static void renderBoardHands(GuiGraphics g, int w, int h, float partialTick,
+                                         boolean foreground, float inspectBlend) {
         Minecraft mc = Minecraft.getInstance();
         if (state == State.IDLE || !mc.options.getCameraType().isFirstPerson() || unsafe(mc.player, origin)) return;
         boolean gripping = state != State.EXITING && tearFrame < 1;
@@ -227,13 +232,20 @@ public final class ClientBoardFocusHandler {
         if (!(dispatcher.getRenderer(mc.player) instanceof PlayerRenderer renderer)) return;
         int light = dispatcher.getPackedLightCoords(mc.player, partialTick);
         int packed = LightTexture.pack(Math.max(12, LightTexture.block(light)), LightTexture.sky(light));
+        // The right hand changes columns only while completely below the screen.
+        float recovery = smooth((tearFrame - 1) * TEAR_TICKS / RETURN_TICKS);
+        float rightBrace = (1 - inspectBlend) * recovery;
+        if (!foreground) {
+            contactShadow(g, LEFT, w, h, rise);
+            if (!gripping) contactShadow(g, RIGHT, w, h, rise * rightBrace);
+        }
         g.flush();
         Lighting.setupForEntityInInventory();
         RenderSystem.enableDepthTest();
         try {
-            if (!foreground) arm(g, renderer, mc.player, LEFT, w, h, REST_Z, packed);
+            if (!foreground) arm(g, renderer, mc.player, LEFT, w, h, false, 1, packed);
             if (foreground == gripping)
-                arm(g, renderer, mc.player, RIGHT, w, h, foreground ? GRIP_Z : REST_Z, packed);
+                arm(g, renderer, mc.player, RIGHT, w, h, foreground, rightBrace, packed);
         } finally {
             try {
                 g.bufferSource().endBatch();
@@ -243,29 +255,54 @@ public final class ClientBoardFocusHandler {
         }
     }
 
+    private static void contactShadow(GuiGraphics g, Arm pose, int w, int h, float contact) {
+        float alpha = smooth((contact - CONTACT_START) / (1 - CONTACT_START));
+        if (alpha <= 0) return;
+        var stack = g.pose();
+        stack.pushPose();
+        try {
+            // Keep even the deepest sleeve vertices in front of the shadow's depth writes.
+            stack.translate(w * pose.x(), h * pose.y(), SHADOW_Z);
+            stack.mulPose(Axis.ZP.rotationDegrees(pose.roll()));
+            float scale = h * GUI_ARM_SCALE;
+            for (int i = 0; i < 8; i++) {
+                int radius = Math.round(scale * (0.185F - 0.011F * i));
+                int depth = Math.round(scale * (0.17F - 0.01F * i));
+                int color = (Math.round(alpha * (12 + i * 3)) << 24) | 0x1c0c04;
+                g.fillGradient(-radius, -depth, radius, 0, 0x001c0c04, color);
+                g.fillGradient(-radius, 0, radius, depth, color, 0x001c0c04);
+            }
+        } finally {
+            stack.popPose();
+        }
+    }
+
     private static void arm(GuiGraphics g, PlayerRenderer renderer, LocalPlayer player,
-                            Arm pose, int w, int h, float z, int light) {
+                            Arm pose, int w, int h, boolean foreground, float brace, int light) {
         boolean right = pose == RIGHT;
-        float x = w * pose.x(), y = h * (pose.y() + HAND_BREATH * breath);
+        float x = w * pose.x();
+        float restY = pose.y() + HAND_BREATH * breath + (1 - rise) * HAND_DROP;
+        float y = h * Mth.lerp(brace, REACH_START_Y, restY);
+        float pitch = pose.pitch() - (1 - rise * brace) * DROP_PITCH;
         float roll = pose.roll();
-        if (right && tearFrame < 1 + RETURN_TICKS / TEAR_TICKS) {
-            float reach = smooth(tearFrame / REACH_END)
-                    * (1 - smooth((tearFrame - 1) * TEAR_TICKS / RETURN_TICKS));
+        if (foreground) {
+            float reach = smooth(tearFrame / REACH_END);
             float pull = pullProgress(), tug = tugOffset();
-            x = Mth.lerp(reach, x, gripX + tug);
-            y = Mth.lerp(reach, y, gripY - Math.abs(tug) + PULL_DISTANCE * h * pull * pull);
-            roll -= GRIP_ROLL * reach;
+            x = gripX + (1 - reach) * w * REACH_OFFSET_X + tug;
+            y = Mth.lerp(reach, h * REACH_START_Y, gripY) - Math.abs(tug) + PULL_DISTANCE * h * pull * pull;
+            pitch = GRIP_PITCH;
+            roll = GRIP_ROLL;
         }
         float scale = h * GUI_ARM_SCALE;
         var stack = g.pose();
         stack.pushPose();
         try {
-            stack.translate(x, y + (1 - rise) * h * HAND_DROP, z);
+            stack.translate(x, y, foreground ? GRIP_Z : REST_Z);
             // InventoryScreen mirrors depth for the Y-down GUI projection, leaving normals
             // to the rotations. Bound depth independently so layers never cross on tall GUIs.
-            stack.mulPoseMatrix(new Matrix4f().scaling(scale, scale, -Math.min(scale, 100F)));
+            stack.mulPoseMatrix(new Matrix4f().scaling(scale, scale, -Math.min(scale, ARM_DEPTH)));
             stack.mulPose(Axis.ZP.rotationDegrees(roll));
-            stack.mulPose(Axis.XP.rotationDegrees(pose.pitch() - (1 - rise) * DROP_PITCH));
+            stack.mulPose(Axis.XP.rotationDegrees(pitch));
             stack.mulPose(Axis.YP.rotationDegrees(pose.yaw()));
             // Anchor at the arm pivot X and the distal end (2 + 10 pixels).
             stack.translate((right ? 5 : -5) / 16F, -12 / 16F, 0);

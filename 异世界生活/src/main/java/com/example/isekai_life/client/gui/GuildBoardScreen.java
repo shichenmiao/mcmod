@@ -151,6 +151,7 @@ public class GuildBoardScreen extends ReceptionistScreen {
     private View view = View.BROWSING;
     private Sheet selected, hovered, pendingTake;
     private boolean returning;
+    private boolean pinReleased;
     private float inspect;
     private double lastFrame;
 
@@ -227,16 +228,21 @@ public class GuildBoardScreen extends ReceptionistScreen {
 
     private void startTear() {
         view = View.TEARING;
+        pinReleased = false;
         Box box = enlarged();
         ClientBoardFocusHandler.triggerTearAnimation(box.x + box.w * GRIP_X, box.y + box.h * GRIP_Y);
-        sound(SoundEvents.ITEM_FRAME_REMOVE_ITEM, 0.55F, 1.15F);
-        sound(SoundEvents.BOOK_PAGE_TURN, 0.72F, 0.83F);
     }
 
     private void finishTear() {
-        if (view != View.TEARING || ClientBoardFocusHandler.tearProgress() < 1
-                || minecraft.player == null || minecraft.player.hurtTime > 0
+        if (view != View.TEARING || minecraft.player == null || minecraft.player.hurtTime > 0
                 || !minecraft.player.isAlive() || ClientCameraTransitionHandler.isActive()) return;
+        float progress = ClientBoardFocusHandler.tearProgress();
+        if (!pinReleased && progress >= GRIP_END) {
+            pinReleased = true;
+            sound(SoundEvents.ITEM_FRAME_REMOVE_ITEM, 0.55F, 1.15F);
+            sound(SoundEvents.BOOK_PAGE_TURN, 0.72F, 0.83F);
+        }
+        if (progress < 1) return;
         pendingTake = selected;
         browse();
         send(0, "take " + pendingTake.entry.boardKey());
@@ -328,7 +334,7 @@ public class GuildBoardScreen extends ReceptionistScreen {
             g.pose().popPose();
             g.setColor(1, 1, 1, 1);
         }
-        ClientBoardFocusHandler.renderRestingHands(g, width, height, partialTick);
+        ClientBoardFocusHandler.renderRestingHands(g, width, height, partialTick, blend);
         g.pose().pushPose();
         try {
             g.pose().translate(0, 0, SHEET_Z);
