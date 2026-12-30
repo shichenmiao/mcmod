@@ -1,0 +1,111 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '6.0.54'
+    id 'org.spongepowered.mixin' version '0.7.38'
+}
+
+version = mod_version
+group = mod_group_id
+base { archivesName = mod_id }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.console.level', 'debug'
+            mods { "isekai_sins" { source sourceSets.main } }
+        }
+        client {
+            property 'forge.enabledGameTestNamespaces', mod_id
+        }
+        server {
+            property 'forge.enabledGameTestNamespaces', mod_id
+            args '--nogui'
+        }
+        gameTestServer {
+            property 'forge.enabledGameTestNamespaces', mod_id
+        }
+        data {
+            workingDirectory project.file('run-data')
+            args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+        }
+    }
+}
+
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+// Mixin：DLC 饰品与冻结弹射物所需的 4 个注入点。
+// refmap 由 ForgeGradle 生成，dev 与生产都能解析到正确的方法名。
+mixin {
+    add sourceSets.main, 'isekai_sins.refmap.json'
+    config 'isekai_sins.mixins.json'
+}
+
+// javac 默认取平台编码（zh-CN Windows 是 GBK），这里固定 UTF-8。
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+repositories {
+    maven { url = uri('../.maven-local') }
+    maven { url = 'https://bmclapi2.bangbang93.com/maven/' }
+    maven { url = 'https://maven.aliyun.com/repository/public/' }
+    mavenCentral()
+}
+
+def testModsDir = new File('D:/mc/史诗战斗/versions/测试/mods')
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+
+    // 本体《异世界生活》：优先使用构建产出的 jar，同时支持 dev 类目录回退。
+    compileOnly fileTree(dir: '../异世界生活/build/libs', include: ['isekai_life-*.jar'])
+    if (file('../异世界生活/build/classes/java/main').exists()) {
+        compileOnly files('../异世界生活/build/classes/java/main')
+    }
+
+    // ⚠ 不能删：MixinGradle 0.7.38 在 ForgeGradle 6 + Gradle 8 下不会自动挂 mixin 的
+    // annotation processor，缺它则 jar 里没有 isekai_sins.refmap.json。
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    // DLC 运行所需的可选模组（compileOnly，不打包、不硬依赖）。
+    if (testModsDir.isDirectory()) {
+        compileOnly fileTree(dir: testModsDir, include: ['EpicfightDd-*.jar'])
+        compileOnly fileTree(dir: testModsDir, include: ['epic-fight-20.*-mc1.20.1-forge.jar'])
+        compileOnly fileTree(dir: testModsDir, include: ['curios-forge-*.jar'])
+        compileOnly fileTree(dir: testModsDir, include: ['geckolib-forge-*.jar'])
+    }
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    var replaceProperties = [
+            minecraft_version: minecraft_version, minecraft_version_range: '[1.20.1,1.99)',
+            forge_version: forge_version, forge_version_range: '[47,)',
+            loader_version_range: '[47,)',
+            mod_id: mod_id, mod_name: mod_name, mod_license: mod_license,
+            mod_version: mod_version, mod_authors: mod_authors, mod_description: mod_description,
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties + [project: project]
+    }
+}
+
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes([
+                'Specification-Title'     : mod_id,
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.jar.archiveVersion,
+                'Implementation-Vendor'   : mod_authors,
+        ])
+    }
+    finalizedBy 'reobfJar'
+}

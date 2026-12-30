@@ -2,12 +2,6 @@ package com.example.isekai_life.network;
 import com.example.isekai_life.guild.npc.DeskPacket;
 
 import com.example.isekai_life.IsekaiLife;
-import com.example.isekai_life.network.boss.BossExecutionCutscenePacket;
-import com.example.isekai_life.network.boss.BossIntroCameraPacket;
-import com.example.isekai_life.network.boss.BossMindControlClientPacket;
-import com.example.isekai_life.network.boss.BossQteEscapePacket;
-import com.example.isekai_life.network.boss.BossTelegraphZonePacket;
-import com.example.isekai_life.network.boss.SyncBossStateMachinePacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkDirection;
@@ -61,8 +55,6 @@ public final class NetworkHandler {
     /** 在 {@code FMLCommonSetupEvent#enqueueWork} 里调用。 */
     public static void register() {
         int id = 0;
-        register(FrozenShotPacket.class,id++,NetworkDirection.PLAY_TO_CLIENT,
-                FrozenShotPacket::encode,FrozenShotPacket::decode,FrozenShotPacket::handle);
         register(WorkshopActionPacket.class,id++,NetworkDirection.PLAY_TO_SERVER,
                 WorkshopActionPacket::encode,WorkshopActionPacket::decode,WorkshopActionPacket::handle);
         register(C2SUsePouchSlotPacket.class,id++,NetworkDirection.PLAY_TO_SERVER,
@@ -71,8 +63,6 @@ public final class NetworkHandler {
                 MinerSightPacket::encode,MinerSightPacket::decode,MinerSightPacket::handle);
         register(ProspectingPulsePacket.class,id++,NetworkDirection.PLAY_TO_CLIENT,
                 ProspectingPulsePacket::encode,ProspectingPulsePacket::decode,ProspectingPulsePacket::handle);
-        register(DelusionScreenEffectPacket.class,id++,NetworkDirection.PLAY_TO_CLIENT,
-                DelusionScreenEffectPacket::encode,DelusionScreenEffectPacket::decode,DelusionScreenEffectPacket::handle);
         register(RequestProfilePacket.class,id++,NetworkDirection.PLAY_TO_SERVER,
                 RequestProfilePacket::encode,RequestProfilePacket::decode,RequestProfilePacket::handle);
         register(SyncProfilePacket.class,id++,NetworkDirection.PLAY_TO_CLIENT,
@@ -263,37 +253,6 @@ public final class NetworkHandler {
         register(RemoteBankActionPacket.class,id++,NetworkDirection.PLAY_TO_SERVER,RemoteBankActionPacket::encode,RemoteBankActionPacket::decode,RemoteBankActionPacket::handle);
         register(DeskPacket.class,id++,NetworkDirection.PLAY_TO_CLIENT,DeskPacket::encode,DeskPacket::decode,DeskPacket::handle);
         register(DeskPacket.Action.class,id++,NetworkDirection.PLAY_TO_SERVER,DeskPacket.Action::encode,DeskPacket.Action::decode,DeskPacket.Action::handle);
-
-        // ---- B-01 大罪 Boss 底座（v29 新增，PROTOCOL 已同步改成 "29"）----
-        register(BossIntroCameraPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
-                BossIntroCameraPacket::encode,
-                BossIntroCameraPacket::decode,
-                BossIntroCameraPacket::handle);
-        register(SyncBossStateMachinePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
-                SyncBossStateMachinePacket::encode,
-                SyncBossStateMachinePacket::decode,
-                SyncBossStateMachinePacket::handle);
-        register(BossTelegraphZonePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
-                BossTelegraphZonePacket::encode,
-                BossTelegraphZonePacket::decode,
-                BossTelegraphZonePacket::handle);
-        // QTE 挣脱包为双向：S2C 下发 QTE 状态，C2S 上报挣脱进度（同一结构注册两个方向）
-        register(BossQteEscapePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
-                BossQteEscapePacket::encode,
-                BossQteEscapePacket::decode,
-                BossQteEscapePacket::handle);
-        register(BossQteEscapePacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
-                BossQteEscapePacket::encode,
-                BossQteEscapePacket::decode,
-                BossQteEscapePacket::handle);
-        register(BossMindControlClientPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
-                BossMindControlClientPacket::encode,
-                BossMindControlClientPacket::decode,
-                BossMindControlClientPacket::handle);
-        register(BossExecutionCutscenePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
-                BossExecutionCutscenePacket::encode,
-                BossExecutionCutscenePacket::decode,
-                BossExecutionCutscenePacket::handle);
 
         // ---- 异世界行囊系统（v30 新增，PROTOCOL 已同步改成 "30"）----
         register(OpenBackpackPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,

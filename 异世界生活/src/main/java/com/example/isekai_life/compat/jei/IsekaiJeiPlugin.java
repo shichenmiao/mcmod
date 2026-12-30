@@ -83,7 +83,6 @@ public final class IsekaiJeiPlugin implements IModPlugin {
                 ModItems.CHARM_WIND_BELL.get(),ModItems.CHARM_MINER_LANTERN.get(),ModItems.CHARM_LUCKY_CAT_BELL.get(),ModItems.CHARM_SENIOR_BADGE.get(),ModItems.CHARM_FEATHER_CLASP.get());
         info(r,"灵质铭刻：在附魔台放入单件武器或铭文载体与刻凿。每格敲击三次消耗一个刻凿，完整挖出图案获得词条；部件铭刻页可镶嵌。匠魂工具可获得兼容的匠魂强化。原生词条可拖入背包中的手札或空符文宝石，宝石再嵌入工具宝石孔。手持手札点击讲台研究自研词条，书架提供共鸣。",Items.ENCHANTING_TABLE,Items.LECTERN,ModItems.AETHER_CHISEL.get(),ModItems.INSCRIPTION_TOME.get(),ModItems.INSCRIPTION_CODEX.get(),ModItems.INSCRIPTION_GRIMOIRE.get(),ModItems.RUNE_GEM.get());
         info(r,"公会设施：使用公会基石建立公会据点，委托板用于查看、接取和提交公会委托；按界面要求提交材料或完成目标领取报酬。",ModItems.CORNERSTONE.get(),ModItems.GUILD_BOARD.get());
-        info(r,"七宗罪饰品：装备至兼容的饰品槽后生效，各自拥有特殊收益与代价。具体触发条件、冷却和效果见物品提示；装备前留意职业及槽位限制。",ModItems.ENDLESS_HUNGER.get(),ModItems.FURNACE_OF_WRATH.get(),ModItems.GAMBLER_ABYSS.get(),ModItems.NINE_LIVES_CAT_TAIL.get(),ModItems.CROWN_OF_PERMAFROST.get(),ModItems.BEWITCHING_VENOM.get(),ModItems.TRUE_DELUSION.get());
         info(r,"行军宴席补给箱：长按使用 3 秒，在身前空地布置蛋糕宴席并消耗一个箱子。宴席继承制作人的厨师印记与盛宴等级；前方需要有支撑地面及空位。",ModItems.FIELD_FEAST_CRATE.get());
         info(r,"炼金容器：空油罐、炼金弹壳或秘药瓶可在成锅后右键分装。刃油用于涂抹武器；弹壳投掷触发；秘药快速饮用。药效由锅内配方决定。",ModItems.OIL_JAR.get(),ModItems.ALCHEMY_FLASK.get(),ModItems.ELIXIR_VIAL.get(),ModItems.BREWED_POTION.get());
         info(r,"异世界生活手账用于查看角色成长与职业信息；技能卷轴与精通法典用于对应成长系统，具体使用要求见物品提示。",ModItems.ISEKAI_LEDGER.get(),ModItems.SKILL_POINT_SCROLL.get(),ModItems.MASTERY_CODEX.get());

@@ -89,17 +89,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.GROUND_MINERAL_POWDER.get());
                         output.accept(ModItems.QUENCHING_ORE_MARROW.get());
                         output.accept(ModItems.LEYLINE_MINERAL_SALT.get());
-                        output.accept(ModItems.ENDLESS_HUNGER.get());
-                        output.accept(ModItems.FURNACE_OF_WRATH.get());
-                        output.accept(ModItems.GAMBLER_ABYSS.get());
-                        output.accept(ModItems.NINE_LIVES_CAT_TAIL.get());
-                        output.accept(ModItems.CROWN_OF_PERMAFROST.get());
-                        output.accept(ModItems.BEWITCHING_VENOM.get());
-                        output.accept(ModItems.TRUE_DELUSION.get());
                         output.accept(ModItems.SOURCE_LOOM.get());
-                        // 七宗罪 Boss：暴怒 · 焚炉魔匠的掉落物与刷怪蛋
-                        output.accept(ModItems.WRATH_HEART_EMBER.get());
-                        output.accept(ModItems.WRATH_BOSS_SPAWN_EGG.get());
                         // 异世界行囊系统：10 款行囊 + 5 款功能插件 + 5 款专属挂件
                         output.accept(ModItems.COARSE_BACKPACK.get());
                         output.accept(ModItems.MAGEWEAVE_BACKPACK.get());

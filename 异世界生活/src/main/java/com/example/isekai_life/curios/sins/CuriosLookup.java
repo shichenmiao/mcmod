@@ -28,6 +28,9 @@ public final class CuriosLookup {
     public static boolean isWearingById(LivingEntity e,String id) {
         if (id==null) return false;
         var key=ResourceLocation.tryParse("isekai_life:"+id);
+        return key!=null && isWearingById(e,key);
+    }
+    public static boolean isWearingById(LivingEntity e,ResourceLocation key) {
         return key!=null && isWearing(e,ForgeRegistries.ITEMS.getValue(key));
     }
     public static boolean hasFeastEffect(LivingEntity e) { return e!=null && e.hasEffect(ModEffects.FEAST.get()); }

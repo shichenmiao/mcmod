@@ -4,7 +4,6 @@ import com.example.isekai_life.IsekaiLife;
 import com.example.isekai_life.item.ItemIsekaiLedger;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
-import net.minecraftforge.common.ForgeSpawnEggItem;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -251,39 +250,11 @@ public final class ModItems {
     public static final RegistryObject<Item> LEYLINE_MINERAL_SALT = ITEMS.register("leyline_mineral_salt",
             () -> new Item(new Item.Properties()));
 
-    /** 七宗罪饰品：无尽的饥饿（供阶段四 Handler 使用）。 */
-    public static final RegistryObject<Item> ENDLESS_HUNGER = ITEMS.register("endless_hunger",
-            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
-
-    /** 七宗罪饰品：暴怒熔炉（供阶段四 Handler 使用）。 */
-    public static final RegistryObject<Item> FURNACE_OF_WRATH = ITEMS.register("furnace_of_wrath",
-            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
-
-    /** 七宗罪饰品：赌徒深渊（供阶段四 Handler 使用）。 */
-    public static final RegistryObject<Item> GAMBLER_ABYSS = ITEMS.register("gambler_abyss",
-            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
-
     private ModItems() {
     }
 
-    public static final RegistryObject<Item> NINE_LIVES_CAT_TAIL = ITEMS.register("nine_lives_cat_tail",
-            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
-    public static final RegistryObject<Item> CROWN_OF_PERMAFROST = ITEMS.register("crown_of_permafrost",
-            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
-    public static final RegistryObject<Item> BEWITCHING_VENOM = ITEMS.register("bewitching_venom",
-            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
-    public static final RegistryObject<Item> TRUE_DELUSION = ITEMS.register("true_delusion",
-            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
     public static final RegistryObject<Item> SOURCE_LOOM = ITEMS.register("source_loom",
             () -> new net.minecraft.world.item.BlockItem(ModBlocks.SOURCE_LOOM.get(), new Item.Properties()));
-
-    /** 暴怒 · 焚炉魔匠首杀掉落：焚心余烬。 */
-    public static final RegistryObject<Item> WRATH_HEART_EMBER = ITEMS.register("wrath_heart_ember",
-            () -> new Item(new Item.Properties().stacksTo(16).rarity(Rarity.EPIC)));
-
-    /** 刷怪蛋：暴怒 · 焚炉魔匠。 */
-    public static final RegistryObject<Item> WRATH_BOSS_SPAWN_EGG = ITEMS.register("wrath_boss_spawn_egg",
-            () -> new ForgeSpawnEggItem(ModEntities.WRATH_BOSS, 0x3B1814, 0xFF5511, new Item.Properties()));
 
     // ==================================================================
     // 异世界行囊系统（10 款行囊 + 5 款功能插件 + 5 款行囊专属挂件）

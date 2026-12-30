@@ -43,16 +43,13 @@ import java.util.List;
  *   <li><b>矿工（勘探工程包）</b>：矿物直收 + 矿瞳双倍磁吸 + 防爆（协同 {@link BackpackRuntimeHandler} / {@link ItemBackpack}）；</li>
  *   <li><b>炼药师（恒温炼金箱）</b>：同药效药剂 8 瓶叠放 + 随身药袋喝空/投空自动续杯 + 空瓶回收入箱；</li>
  *   <li><b>锻造师（匠魂军械匣）</b>：脱战每 5 秒消耗矿粉/金属锭自动保养匠魂或原版受损工具；</li>
- *   <li><b>厨师（恒鲜飨宴食盒）</b>：智能自动进食 + 【暴食·无尽饥饿】反噬前自动救援喂食 + 印记料理增益延长 20%；</li>
+ *   <li><b>厨师（恒鲜飨宴食盒）</b>：智能自动进食 + 印记料理增益延长 20%；</li>
  *   <li><b>铭文师（秘法铭文匣）</b>：拾取经验球自动凝萃 30% 灵墨经验（最高 1395 点，死亡不随玩家清空）；</li>
  *   <li><b>编织工（星纬织造行囊）</b>：3 挂扣槽 + 随身魔源经纬自动蓄能并修补披风/箭袋耐久 + 织造原料直收。</li>
  * </ul>
  */
 @Mod.EventBusSubscriber(modid = IsekaiLife.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class BackpackProfessionHandler {
-
-    private static final String GLUTTONY_TIMER_KEY = "isekai:gluttony_timer";
-    private static final String GLUTTONY_BACKLASH_CD_KEY = "isekai:gluttony_backlash_cd";
 
     private BackpackProfessionHandler() {
     }
@@ -259,19 +256,15 @@ public final class BackpackProfessionHandler {
     }
 
     private static void tickChefAutoFeed(ServerPlayer player, ItemStack pack) {
-        CompoundTag pdata = player.getPersistentData();
-        boolean wearingGluttony = CuriosLookup.isWearing(player, ModItems.ENDLESS_HUNGER.get());
-        boolean gluttonyEmergency = wearingGluttony
-                && pdata.getInt(GLUTTONY_TIMER_KEY) >= BackpackRules.GLUTTONY_SAFE_FEED_TICK;
         boolean normalHungry = player.getFoodData().getFoodLevel() < BackpackRules.CHEF_AUTO_FEED_HUNGER;
 
-        if (!gluttonyEmergency && !normalHungry) {
+        if (!normalHungry) {
             return;
         }
 
         NonNullList<ItemStack> main = BackpackData.readMain(pack);
         int chosenSlot = -1;
-        int bestNutrition = gluttonyEmergency ? Integer.MAX_VALUE : -1;
+        int bestNutrition = -1;
 
         for (int i = 0; i < main.size(); i++) {
             ItemStack candidate = main.get(i);
@@ -282,22 +275,14 @@ public final class BackpackProfessionHandler {
             if (props == null) {
                 continue;
             }
-            // 不自动喂食带负面效果的食物（除非佩戴无尽饥饿免疫腐肉/蜘蛛眼负面）
-            if (!wearingGluttony && hasHarmfulFoodEffect(props)) {
+            // 不自动喂食带负面效果的食物
+            if (hasHarmfulFoodEffect(props)) {
                 continue;
             }
             int nutrition = props.getNutrition();
-            if (gluttonyEmergency) {
-                // 反噬救援优先挑最便宜的小食物重置计时器，不浪费大餐
-                if (nutrition < bestNutrition) {
-                    bestNutrition = nutrition;
-                    chosenSlot = i;
-                }
-            } else {
-                if (nutrition > bestNutrition) {
-                    bestNutrition = nutrition;
-                    chosenSlot = i;
-                }
+            if (nutrition > bestNutrition) {
+                bestNutrition = nutrition;
+                chosenSlot = i;
             }
         }
 
@@ -316,8 +301,6 @@ public final class BackpackProfessionHandler {
         }
 
         // 执行进食（注意：player.eat 会减少传入 stack 的数量并恢复饱食度/药效）
-        int preFood = player.getFoodData().getFoodLevel();
-        FoodProperties props = singleFood.getFoodProperties(player);
         player.eat(player.level(), singleFood.copy());
 
         // 若料理有碗等容器返还物（如蘑菇煲 -> 碗），回收到食盒或背包
@@ -340,13 +323,6 @@ public final class BackpackProfessionHandler {
             applyChefStampBonusEffects(player, singleFood);
         }
 
-        if (wearingGluttony) {
-            pdata.putInt(GLUTTONY_TIMER_KEY, 0);
-            pdata.putInt(GLUTTONY_BACKLASH_CD_KEY, 0);
-            if (preFood >= 20 && props != null && props.getNutrition() > 0) {
-                player.heal(props.getNutrition() * 0.5F);
-            }
-        }
         player.level().playSound(null, player.blockPosition(),
                 SoundEvents.GENERIC_EAT, SoundSource.PLAYERS, 0.7F, 1.0F);
         player.displayClientMessage(Component.translatable("isekai.backpack.msg.chef_fed"), true);

@@ -1,0 +1,18 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.example.isekai_sins.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "isekai_sins.refmap.json",
+  "mixins": [
+    "common.SplashVenomMixin",
+    "common.DrinkVenomMixin",
+    "common.FrostProjectileMixin"
+  ],
+  "client": [
+    "client.FrozenShotMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
