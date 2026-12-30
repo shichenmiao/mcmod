@@ -6,12 +6,17 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nullable;
@@ -70,6 +75,46 @@ public class CommissionParchmentItem extends Item {
         return stack.getTag().getCompound(NBT_KEY);
     }
 
+    public static String getCommissionId(ItemStack stack) {
+        CompoundTag tag = commissionTag(stack);
+        return tag == null ? "" : tag.getString("id");
+    }
+
+    /** 委托标题：与物品名使用同一套本地化标签。 */
+    public static String getTitle(ItemStack stack) {
+        return GuildLabels.label(getCommissionId(stack));
+    }
+
+    public static String getRank(ItemStack stack) {
+        CompoundTag tag = commissionTag(stack);
+        return tag == null ? "" : tag.getString("rank");
+    }
+
+    public static String getTargetDisplayName(ItemStack stack) {
+        CompoundTag tag = commissionTag(stack);
+        return tag == null ? "" : resolveTargetName(tag.getString("target"));
+    }
+
+    public static int getProgress(ItemStack stack) {
+        CompoundTag tag = commissionTag(stack);
+        return tag == null ? 0 : tag.getInt("progress");
+    }
+
+    public static int getCount(ItemStack stack) {
+        CompoundTag tag = commissionTag(stack);
+        return tag == null ? 0 : tag.getInt("count");
+    }
+
+    public static int getReward(ItemStack stack) {
+        CompoundTag tag = commissionTag(stack);
+        return tag == null ? 0 : tag.getInt("reward");
+    }
+
+    public static int getChisels(ItemStack stack) {
+        CompoundTag tag = commissionTag(stack);
+        return tag == null ? 0 : tag.getInt("chisels");
+    }
+
     public static String getOrderKey(ItemStack stack) {
         CompoundTag tag = commissionTag(stack);
         return tag == null ? "" : tag.getString("orderKey");
@@ -122,6 +167,22 @@ public class CommissionParchmentItem extends Item {
         tag.putString("state", card.getString("state"));
         tag.putInt("count", card.getInt("count"));
         tag.putInt("reward", card.getInt("reward"));
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (!hasCommission(stack)) {
+            if (!level.isClientSide) {
+                player.sendSystemMessage(Component.literal("空白委托羊皮纸 · 请到公会委托板摘取委托"));
+            }
+            return InteractionResultHolder.pass(stack);
+        }
+        if (level.isClientSide) {
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.example.isekai_life.client.gui.ParchmentReadScreen.open(hand, stack));
+        }
+        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 
     @Override

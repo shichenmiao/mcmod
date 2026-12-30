@@ -15,6 +15,7 @@ import static com.example.isekai_life.guild.Guild.*;
 
 import com.example.isekai_life.network.NetworkHandler;
 import com.example.isekai_life.guild.quest.GuildQuestManager;
+import com.example.isekai_life.guild.quest.CommissionParchmentItem;
 import com.example.isekai_life.guild.quest.CommissionTemplateManager;
 import com.example.isekai_life.guild.dispatch.DispatchService;
 import com.example.isekai_life.profession.ProfessionData;
@@ -207,6 +208,32 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
         public void handle(Supplier<NetworkEvent.Context> ctx) {
             ctx.get().setPacketHandled(true);
             var p=ctx.get().getSender();
+            if (entity == -3 && p != null && p.isAlive() && !p.isSpectator() && action.startsWith("abandon ")) {
+                String orderKey = action.substring(8).trim();
+                if (!orderKey.isEmpty()) {
+                    for (ItemStack s : p.getInventory().items) {
+                        if (s.getItem() instanceof CommissionParchmentItem
+                                && orderKey.equals(CommissionParchmentItem.getOrderKey(s))) {
+                            GuildQuestManager.abandonSingle(p, orderKey);
+                            s.shrink(1);
+                            say(p, "已放弃该委托并收毁委托书。");
+                            p.getInventory().setChanged();
+                            return;
+                        }
+                    }
+                    for (ItemStack s : p.getInventory().offhand) {
+                        if (s.getItem() instanceof CommissionParchmentItem
+                                && orderKey.equals(CommissionParchmentItem.getOrderKey(s))) {
+                            GuildQuestManager.abandonSingle(p, orderKey);
+                            s.shrink(1);
+                            say(p, "已放弃该委托并收毁委托书。");
+                            p.getInventory().setChanged();
+                            return;
+                        }
+                    }
+                }
+                return;
+            }
             if (p!=null && (action.equals("artisan") || page==6 && action.startsWith("artisan "))) {
                 if (p.isAlive() && !p.isSpectator() && (entity==-1 ? nearBoard(p) :
                         p.level().getEntity(entity) instanceof GuildReceptionistEntity worker && permitted(p,worker)!=null))

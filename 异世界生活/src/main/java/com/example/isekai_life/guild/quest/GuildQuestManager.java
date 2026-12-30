@@ -197,6 +197,17 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
         if(orderKey.isEmpty()||!orders.contains(orderKey,10))return;
         CommissionParchmentItem.syncFromCard(stack,orderKey,orders.getCompound(orderKey));
     }
+    /** 放弃单张委托：从玩家 orders 中移除指定订单并标记存档脏。返回是否实际移除。 */
+    public static boolean abandonSingle(ServerPlayer p, String orderKey) {
+        if (p == null || orderKey == null || orderKey.isEmpty()) return false;
+        var d = person(p);
+        if (!d.contains("orders", 10)) return false;
+        var orders = d.getCompound("orders");
+        if (!orders.contains(orderKey)) return false;
+        orders.remove(orderKey);
+        GuildHallSavedData.get(p).setDirty();
+        return true;
+    }
     /** 前台单张盖章：UNREGISTERED -> ACTIVE。返回是否成功。供 NPC 直接递纸调用。 */
     public static boolean stampSingle(ServerPlayer p,CompoundTag h,String orderKey) {
         if(p==null||h==null||orderKey==null||orderKey.isEmpty())return false;
