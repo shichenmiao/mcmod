@@ -13,8 +13,35 @@ EXPORTER = TEMPLATE.parent / 'mc-efm-export-blender3_IK/export_mc_json.py'
 ASSET = BASE / 'src/main/resources/assets/tachiaddon/animmodels/animations/biped'
 OUT = BASE / 'preview/greatsword_charge_suite'
 BLEND = BASE / 'preview/blend/greatsword_charge_suite.blend'
-FPS, END = 60, 96
-BLADE_TIP = 1.525  # same schematic blade geometry used by render_preview
+FPS, END = 60, 102
+import zipfile
+BEGIN=Vector((0,0,-.2))
+TIP=Vector((0,-.24,-1.8))
+
+def calibrate(bones):
+    with zipfile.ZipFile(BASE/'libs/epic-fight-20.14.17-mc1.20.1-forge.jar') as jar:
+        skin=json.loads(jar.read('assets/epicfight/item_skins/iron_greatsword.json'))['trail']
+        assert Vector(skin['begin_pos'])==BEGIN and Vector(skin['end_pos'])==TIP
+        tracks=json.loads(jar.read('assets/epicfight/animmodels/animations/biped/living/hold_greatsword.json'))['animation']
+    local={j['name']:Matrix([j['transform'][0][i:i+4] for i in range(0,16,4)]) for j in tracks}
+    m=Matrix.Identity(4)
+    bone=bones['Tool_R']
+    while bone:
+        m=local[bone.name]@m
+        bone=bone.parent
+    rise=(m.to_3x3()@TIP).z
+    print('EF calibration',rise,m@TIP,flush=True)
+    assert rise>.4 and (m@(TIP)-m@BEGIN).z>0
+    return rise,(m@TIP).z
+
+def tool_rotation(az,el):
+    # Azimuth from forward toward actor right. Map the exact tip ray to d.
+    d=Vector((math.sin(az)*math.cos(el), math.cos(az)*math.cos(el),math.sin(el)))
+    x=Vector((math.cos(az),-math.sin(az),0))
+    up=x.cross(d)
+    y=(up*1.8-d*.24).normalized()
+    return Matrix((x,y,x.cross(y))).transposed().to_4x4()
+
 def smooth(t):
     t=max(0,min(1,t)); return t*t*(3-2*t)
 def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -39,6 +66,7 @@ def main():
     scene=bpy.context.scene
     rig=next(o for o in scene.objects if o.type=='ARMATURE')
     bones=rig.data.bones
+    rise,official_z=calibrate(bones)
     names=[b.name for b in bones if b.use_deform]
     assert len(names)==20
     bpy.context.view_layer.objects.active=rig
@@ -53,29 +81,29 @@ def main():
         pb.rotation_mode='QUATERNION'
     scene.render.fps=FPS; scene.render.fps_base=1; scene.frame_start=0; scene.frame_end=END
 
-    # frame, travel, hip Z, lean, yaw right, grip XYZ from neck, pitch from vertical,
-    # lateral blade component, flight blend
-    ready=(0,0,.59,12,25,.315,.20,.015,-47,.72,0)
-    load=(7,0,.456,19,39,.32,.045,-.105,-66,.59,0)
+    # Frame, travel, height, lean, left yaw, wrist XYZ, azimuth, elevation,
+    # flight blend, hip X, spine side bend.
+    ready=(0,0,.575,12,28,-.315,.32,.065,-118,38,0,-.065,5)
+    load=(7,0,.438,17,41,-.365,.175,.15,-134,32,0,-.164,12)
     clips={
-      'hold':[ready,(36,0,.562,14,26.5,.316,.174,-.013,-50,.73,0),(72,*ready[1:])],
-      'pulse':[ready,load,(10,0,.47,19,38,.32,.06,-.10,-69,.58,0),
-               (16,0,.603,11,24,.31,.208,.028,-44,.74,0),(20,*ready[1:])],
-      'slash':[ready,(10,0,.395,24,37,.31,.065,-.07,-64,.64,0),
-        (14,1.03,.99,22,35,.31,.115,.13,-58,.58,.57),
-        (22,2.88,1.56,12,36,.315,.165,.32,-58,.66,1),
-        (33,3.55,1.71,7,38,.314,.15,.35,-63,.64,1),
-        (43,3.8,1.74,4,39,.31,.145,.36,-66,.62,1),
-        (47,3.92,1.57,14,30,.28,.27,.36,-43,.43,.89),
-        (50,4.04,1.16,32,14,.105,.395,.22,18,.14,.60),
-        (53,4.14,.65,51,3,.035,.46,-.10,82,.025,.19),
-        (55,4.20,.385,61,0,0,.394,-.33,108,0,0),
-        (58,4.34,.333,66,-4,-.02,.36,-.34,108,0,0),
-        (66,4.62,.354,63,-3,-.02,.37,-.335,108,0,0),
-        (75,4.70,.397,57,0,0,.36,-.32,108,0,0),
-        (82,4.70,.48,43,5,.045,.32,-.315,99,0,0),
-        (91,4.70,.635,14,10,.115,.35,-.175,60,.18,0),
-        (96,4.70,.677,6,12,.14,.355,-.11,39,.31,0)]}
+      'hold':[ready,(36,0,.546,14,29,-.323,.30,.043,-120,35,0,-.078,6),(72,*ready[1:])],
+      'pulse':[ready,load,(10,0,.453,17,40,-.355,.19,.14,-135,31,0,-.16,11),
+               (16,0,.589,11,26,-.305,.33,.07,-115,40,0,-.058,4),(20,*ready[1:])],
+      'slash':[ready,(10,0,.39,23,44,-.36,.18,.17,-137,32,0,-.17,13),
+        (14,1.45,1.08,15,41,-.33,.23,.22,-128,35,.69,-.26,17),
+        (20,3.06,1.59,9,40,-.34,.26,.25,-115,37,1,-.34,21),
+        (34,3.57,1.675,6,43,-.35,.24,.27,-120,35,1,-.39,24),
+        (48,3.8,1.645,5,45,-.36,.22,.28,-124,33,1,-.42,26),
+        (51,3.89,1.51,14,32,-.31,.365,.23,-86,41,.91,-.32,19),
+        (54,4.01,1.15,30,4,-.04,.48,.015,-13,21,.63,-.10,4),
+        (57,4.12,.68,46,-19,.215,.41,-.22,29,-4,.28,.06,-8),
+        (60,4.2,.395,54,-32,.34,.275,-.31,56,-16,0,.135,-12),
+        (63,4.35,.335,59,-37,.35,.24,-.32,61,-14,0,.155,-14),
+        (70,4.61,.36,55,-34,.335,.25,-.32,60,-15,0,.143,-12),
+        (80,4.70,.405,51,-31,.33,.26,-.32,56,-16,0,.124,-10),
+        (87,4.70,.495,41,-24,.30,.30,-.31,48,-12,0,.09,-7),
+        (97,4.70,.64,14,-9,.15,.38,-.165,25,15,0,.02,-1),
+        (102,4.70,.68,6,-5,.10,.39,-.12,15,38,0,0,0)]}
 
     def sample(keys,f):
         # Shape-preserving Hermite. Keep momentum through intermediate keys.
@@ -103,35 +131,36 @@ def main():
         return m
 
     def pose(clip,f):
-        y,z,lean,yaw,gx,gy,gz,angle,lateral,air=sample(clips[clip],f)
-        root=Vector((0,y,z)); w={}
+        y,z,lean,yaw,gx,gy,gz,az,el,air,hx,bend=sample(clips[clip],f)
+        root=Vector((hx,y,z)); w={}
         def rot(deg,axis): return Matrix.Rotation(math.radians(deg),4,axis)
-        w['Root']=bones['Root'].matrix_local.copy(); w['Root'].translation=root
+        w['Root']=rot(-9*air,'Y')@bones['Root'].matrix_local.copy(); w['Root'].translation=root
         for n in ('Torso','Chest','Head','Shoulder_R','Shoulder_L'):
             m=w[bones[n].parent.name]@rest[n]
             pos=m.translation.copy()
             if n in ('Torso','Chest','Head'):
                 weight={'Torso':.49,'Chest':1,'Head':.23}[n]
                 pitch=lean if n!='Head' else lean*.53
-                m=rot(-pitch,'X')@rot(-yaw*weight,'Z')@bones[n].matrix_local
-            elif n=='Shoulder_L':
-                m=rot(-min(32,max(8,yaw*.86)),'Z')@m
+                m=rot(bend*(.25 if n=='Head' else 1),'Y')@rot(-pitch,'X')@rot(yaw*weight,'Z')@bones[n].matrix_local
+            elif n=='Shoulder_R':
+                m=rot(min(38,max(8,yaw*.98)),'Z')@m
+            else:
+                m=rot(-min(32,max(8,-yaw*.9)),'Z')@m
             w[n]=m; m.translation=pos
         grip=w['Head'].translation+Vector((gx,gy,gz))
-        a=math.radians(angle)
-        blade=Vector((lateral,math.sin(a),math.cos(a))).normalized()
+        az,el=map(math.radians,(az,el))
         starts={s:(w['Shoulder_'+s]@rest['Arm_'+s]).translation for s in 'RL'}
-        # Project the rigid handle into both arms' reach, leaving elbow flexion.
-        for _ in range(12):
+        for _ in range(18):
+            pitch=el
+            if clip=='slash' and 57<f<87:
+                weight=min(smooth((f-57)/3),1-smooth((f-80)/7))
+                pitch+=(math.asin((.012-grip.z)/TIP.length)-el)*weight
+            rotation=tool_rotation(az,pitch)
+            blade=-rotation.col[2].xyz
             for s in 'LR':
                 center=starts[s]+blade*(.186 if s=='L' else 0)
                 delta=grip-center
                 if delta.length>.566: grip=center+delta.normalized()*.566
-            if clip=='slash' and 53<f<82:
-                weight=min(smooth((f-53)/2),1-smooth((f-75)/7))
-                contact=math.acos((.002-grip.z)/math.hypot(BLADE_TIP,.0325))-math.atan2(.0325,BLADE_TIP)
-                pitch=a+(contact-a)*weight
-                blade=Vector((lateral,math.sin(pitch),math.cos(pitch))).normalized()
         for side,sign in [('R',1),('L',-1)]:
             arm='Arm_'+side; hand='Hand_'+side; tool='Tool_'+side
             start=starts[side]
@@ -139,15 +168,15 @@ def main():
             elbow,end=solve(start,wrist,bones[arm].length,bones[hand].length,(sign,-.36,-.65) if side=="R" else (-.7,-.08,-1.3))
             assert (end-wrist).length<.0001,(clip,f,side)
             w[arm]=limb(arm,start,elbow-start); w[hand]=limb(hand,elbow,wrist-elbow)
-            w[tool]=orient(wrist,-blade)
+            w[tool]=rotation.copy(); w[tool].translation=wrist
             w['Elbow_'+side]=w[arm]@rest['Elbow_'+side]
             thigh='Thigh_'+side; leg='Leg_'+side
             hip=(w['Root']@rest[thigh]).translation
-            ankle=Vector((sign*.245,y-sign*.215,.055))
-            flight=root+Vector((-.405,.24,-.225) if side=='L' else (.295,-.515,-.49))
-            if air>0: ankle.z=max(ankle.z,z-.54)
+            ankle=Vector((sign*.30,y-sign*.215,.055))
+            flight=hip+Vector((-.365,.30,-.17) if side=='L' else (.53,-.38,-.367))
+            if air>0: ankle.z=max(ankle.z,z-.48)
             ankle=ankle.lerp(flight,air)
-            pole=Vector((sign*.46,1,.05)).lerp(Vector((-.72,1,.94) if side=='L' else (.24,1,.04)),air)
+            pole=Vector((sign*.46,1,.05)).lerp(Vector((-1.12,1.45,1.5) if side=='L' else (.24,1,.04)),air)
             knee,ankle=solve(hip,ankle,bones[thigh].length,bones[leg].length,pole)
             w[thigh]=orient(hip,knee-hip); w[leg]=orient(knee,ankle-knee)
             w['Knee_'+side]=w[thigh]@rest['Knee_'+side]
@@ -181,18 +210,18 @@ def main():
             for j in tracks: j['transform'].append(flat(relative(rig.pose.bones[j['name']])))
         write(path(c),dict(animation=tracks))
         mask=dict(layer='COMPOSITE_LAYER',priority='HIGH',masks=[dict(livingmotion='ALL',type='root_upper_joints')])
-        trail=dict(trail_effects=[dict(start_time=times[43],end_time=times[55],joint='Tool_R',item_skin_hand='main_hand')]) if c=='slash' else None
+        trail=dict(trail_effects=[dict(start_time=times[48],end_time=times[60],joint='Tool_R',item_skin_hand='main_hand')]) if c=='slash' else None
         write(ASSET/'data'/path(c).name,trail or mask)
     scene.timeline_markers.clear()
-    for f,label in [(0,'READY'),(10,'TAKEOFF'),(22,'HANG'),(43,'RELEASE'),(55,'IMPACT'),(75,'LIFT'),(96,'END')]:
+    for f,label in [(0,'READY'),(10,'TAKEOFF'),(20,'HANG'),(48,'RELEASE'),(60,'IMPACT'),(80,'LIFT'),(102,'END')]:
         scene.timeline_markers.new(label,frame=f)
     setup(scene,rig)
-    scene.frame_set(43); bpy.context.preferences.filepaths.save_version=0
+    scene.frame_set(48); bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(BLEND))
     bpy.ops.wm.open_mainfile(filepath=str(BLEND))
     scene=bpy.context.scene
     rig=next(o for o in scene.objects if o.type=='ARMATURE')
-    report=[]; joins={}; contacts=[]
+    report=[]; joins={}; contacts=[]; angles=[]
     for c in clips:
         select(rig,c)
         tracks=json.loads(path(c).read_text())['animation']
@@ -212,42 +241,56 @@ def main():
                     step=max(step,math.degrees(2*math.acos(min(1,dot))))
             last=matrices
             axis=pb['Chest'].matrix.col[0]
-            twists.append(-math.degrees(math.atan2(axis.y,axis.x)))
+            twists.append(math.degrees(math.atan2(axis.y,axis.x)))
             roots.append(pb['Root'].head.copy())
             tool=pb['Tool_R'].matrix
-            gap=max(gap,(tool@Vector((0,.186,0))-pb['Hand_L'].tail).length)
+            gap=max(gap,(tool@Vector((0,0,.186))-pb['Hand_L'].tail).length)
+            tip=tool@TIP
+            preview=scene.objects['EF blade'].matrix_world
+            assert (preview@TIP-tip).length<1e-5 and (preview@BEGIN-tool@BEGIN).length<1e-5
             if c=='slash':
-                if f==43:
-                    knee=pb['Leg_L'].head-pb['Leg_R'].head
-                    ankle=pb['Leg_L'].tail-pb['Leg_R'].tail
-                tip=tool@Vector((0,-BLADE_TIP,0))
-                edge=min((tool@Vector((x,-BLADE_TIP,z))).z for x in (-.1,.1) for z in (-.0325,.0325))
-                contacts.append((tip.z,edge))
+                contacts.append(tip)
+                if 20<=f<=48:
+                    def knee(s):
+                        leg=pb['Leg_'+s]
+                        return math.degrees((pb['Thigh_'+s].head-leg.head).angle(leg.tail-leg.head))
+                    angles.append((knee('L'),knee('R')))
+            else:
+                assert tip.z>tool.translation.z+.6 and tip.x<-.8
+        assert step<32 and len(tracks)==20
+        if c=='pulse': assert 12<=twists[7]-twists[0]<=15
         print(c,error,max(twists),gap,step,flush=True)
         assert error<1e-4 and gap<1e-4
         report.append(f'| {c} | {len(tracks)} | {f+1} | {f/FPS:.6f} | {max(twists):.2f}° | {error:.8f} | {gap:.7f} |')
-    assert max(joins.values())==0 and knee.z>.25 and ankle.y>.5
-    assert min(e for _,e in contacts)>0 and all(abs(e-.002)<.001 for _,e in contacts[55:76])
+    print(angles[0],contacts[48],contacts[54],contacts[60],flush=True)
+    assert abs(roots[48].y-3.8)<1e-4 and abs(roots[80].y-roots[60].y-.5)<1e-4
+    assert max(joins.values())==0
+    assert all(l<90 and r>168 for l,r in angles)
+    assert contacts[48].x<-1 and contacts[60].x>1 and contacts[54].y>roots[54].y+1.5
+    assert min(v.z for v in contacts[:60])>.03 and all(abs(v.z-.012)<.001 for v in contacts[60:81])
     assert all(digest(Path(p))==h for p,h in hashes.items())
+    left,right=zip(*angles)
     (OUT/'README.md').write_text(f"""# 大剑蓄力组 · 60 FPS
 
 在项目根目录执行 `D:/blender.exe -b --factory-startup --python-exit-code 1 -P tools/build_greatsword_charge_suite.py`。
-工程中选择骨架，Action Editor 切换 greatsword_charge_ 前缀的三个动作，分别播放 F0–72、0–20、0–96。原模板和导出脚本 SHA-256 前后未变。
+工程中选择骨架，Action Editor 切换 greatsword_charge_ 前缀的三个动作，分别播放 F0–72、0–20、0–102。原模板和导出脚本 SHA-256 前后未变。
 
-|动作|关节|每关节采样|时长 s|胸部最大右转|工程回读最大误差|左手离柄最大距离|
+|动作|关节|每关节采样|时长 s|胸部最大左转|工程回读最大误差|左手离柄最大距离|
 |---|---:|---:|---:|---:|---:|---:|
 {chr(10).join(report)}
 
 逐帧比较保存工程与磁盘 JSON 的父相对矩阵，Root 用骨架空间。相对 hold F0 的最大元素误差为 hold 末 {joins['hold-1']}，pulse 首/末 {joins['pulse0']} / {joins['pulse-1']}，slash 首 {joins['slash0']}。只保证这些采样点完全重合，循环中途切换仍有呼吸幅度差。root_upper_joints 下实际腿姿取决于游戏底层动作。
 
-## 飞身重劈
+## 官方轴校准与左上至右下斜劈
 
-F10 起跳 0.166667 s，F22 减速 0.366667 s，F43 爆发 0.716667 s，**F55 砸地开裂 55/60 = 0.916666… s**，F75 稳身 1.250000 s，F96 结束 1.600000 s。
-建议 Java 按动画时间跨越 55.0F/60.0F 时单次触发。Phase 建议 start 0，antic 10/60，preDelay 43/60，contact 57/60，recovery 75/60，end 96/60。拖尾仅 F43–55。未修改 Java，未做游戏实测。
+从 20.14.17 JAR 读取 iron_greatsword 的 trail，Tool_R 局部 (0,0,-0.2) → (0,-0.24,-1.8)。按模板父链合成 hold_greatsword F0，剑尖相对腕部向量世界 Z = {rise:.6f} > 0.4，世界高度 {official_z:.6f}。工程回读逐帧核验预览网格两端与骨骼变换差小于 1e-5。示意剑外形按拖尾端点构造，未做游戏实测。
 
-- Root 在 F22、43、55、75 的前进量分别为 {', '.join(f'{roots[i].y:.3f}' for i in (22,43,55,75))} 格。F43 抬升 {roots[43].z-roots[0].z:.3f} 格，落地滑行 {roots[75].y-roots[55].y:.3f} 格。
-- F43 左减右，坐标按右、前、上排列。膝 {tuple(round(x,4) for x in knee)}，踝 {tuple(round(x,4) for x in ankle)}。
-- Tool_R 局部 −Y 的 1.525 格示意剑，宽 0.20，厚 0.065。F55 尖端中心 Z {contacts[55][0]:.6f}，最低前刃 Z {contacts[55][1]:.6f}。F55–75 中心最低 {min(t for t,e in contacts[55:76]):.6f}，前刃范围 {min(e for t,e in contacts[55:76]):.6f}–{max(e for t,e in contacts[55:76]):.6f}。实际物品模型尺寸和握点会影响接地位置。
+F10 起跳 0.166667 s，F20 慢放 0.333333 s，F48 爆发 0.800 s，**F60 砸地开裂 1.000 s**，F80 稳身 1.333333 s，F102 结束 1.700 s。
+建议 Java Phase 用 start 0，antic 10/60，preDelay 0.8，contact 1.033333，recovery 80/60，end 1.7。跨过 1.0 s 时单次触发开裂，拖尾 F48–60。未改 Java。
+
+- F20–48 左膝 {min(left):.2f}–{max(left):.2f}°，右膝 {min(right):.2f}–{max(right):.2f}°（180° 伸直）。F48 胯 X {roots[48].x:.3f} 格，相对 F0 左移 {roots[0].x-roots[48].x:.3f} 格。
+- Root 最大抬升 {max(v.z for v in roots)-roots[0].z:.3f} 格。F20、48、60、80 前进量 {tuple(round(roots[i].y,3) for i in (20,48,60,80))} 格，落地滑行 {roots[80].y-roots[60].y:.3f} 格。
+- F48、54、60 剑尖世界 XYZ（右、前、上）依次为 {[tuple(round(x,4) for x in contacts[i]) for i in (48,54,60)]}。F60 尖端 Z {contacts[60].z:.6f}，F60–80 最低 {min(v.z for v in contacts[60:81]):.6f}。
 """,encoding='utf8')
     sheets(scene,rig)
 
@@ -277,8 +320,22 @@ def setup(scene,rig):
         bpy.ops.mesh.primitive_cube_add(size=1,location=loc); o=bpy.context.object
         o.name=name; o.scale=scale; o.data.materials.append(material); return o
 
-    for name,loc,scale,ma in [('Blade',(0,-.9,0),(.20,1.25,.065),steel),('Guard',(0,-.24,0),(.43,.07,.10),gold),('Grip',(0,.01,0),(.07,.50,.07),gold)]:
-        o=cube(name,loc,scale,ma)
+    # Vertex coordinates are exact Tool_R coordinates. A tapered tip makes
+    # the measured endpoint the physical point of contact.
+    axis=(TIP-BEGIN).normalized()
+    across=Vector((1,0,0)); normal=axis.cross(across)
+    verts=[p+across*x+normal*z for p in (BEGIN,TIP-axis*.20)
+           for x,z in [(-.115,-.03),(.115,-.03),(.115,.03),(-.115,.03)]]
+    faces=[(3,2,1,0)]
+    for i in range(4):
+        j=(i+1)%4
+        faces.extend([(i,j,j+4,i+4),(i+4,j+4,8)])
+    mesh=bpy.data.meshes.new('EF blade')
+    mesh.from_pydata(verts+[TIP],[],faces)
+    blade=bpy.data.objects.new('EF blade',mesh)
+    scene.collection.objects.link(blade); mesh.materials.append(steel)
+    for o in (blade,cube('Guard',BEGIN,(.455,.085,.07),gold),
+              cube('Grip',(0,0,.05),(.075,.075,.5),gold)):
         o.parent=rig; o.parent_type='BONE'; o.parent_bone='Tool_R'
         o.location.y-=rig.data.bones['Tool_R'].length
     cube('Ground',(0,3,-.025),(14,16,.05),material('Floor',(.055,.075,.10)))
@@ -302,19 +359,17 @@ def sheets(scene,rig):
     def panel(view,c,f,title):
         select(rig,c); scene.frame_set(f)
         y=rig.pose.bones['Root'].head.y
-        target=Vector((0,y,1.24))
-        scale=3.55
+        target=Vector((-.64,y-.26,1.28)); scale=3.55
         if c=='slash':
-            target.z=1.36
-            scale=4.15
-            if 20<=f<=50: target.z=2.35; scale=5.15
-            if f>=50: target.y+=.76
-            if 55<=f<=75: target.z=.78; scale=3.95
+            if 20<=f<=48: target=Vector((-.66,y-.32,2.14)); scale=4.35
+            if f==54: target=Vector((0,y+1,1.52)); scale=4.25
+            if 60<=f<=80: target=Vector((1,y+.85,.88)); scale=3.8
+            if f==102: target=Vector((.25,y+1,1.33)); scale=3.8
         cam.data.ortho_scale=scale
         cam.location=target+Vector(views[view])
         cam.rotation_euler=(target-cam.location).to_track_quat('-Z','Y').to_euler()
-        label.location=(-.46*scale,.43*scale,-5); label.data.size=scale*.038
-        label.data.body=f'{title}   /   F{f:02d}    {f/FPS:.3f}s    {y:+.2f}m'
+        label.location=(-.46*scale,.43*scale,-5); label.data.size=scale*.034
+        label.data.body=f'{title}   /   F{f:02d}    {f/FPS:.3f}s    {y:+.2f} blocks'
         bpy.ops.render.render(write_still=True)
         im=bpy.data.images.load(scene.render.filepath,check_existing=False)
         a=np.empty(560*560*4,dtype=np.float32); im.pixels.foreach_get(a)
@@ -330,8 +385,7 @@ def sheets(scene,rig):
         save('hold_pulse',[[panel(v,c,f,c.upper()+' '+v.upper()) for f in frames]
             for c,frames in [('hold',[0,36,72]),('pulse',[0,7,20])] for v in ('back','side')])
         for view in views:
-            panels=[panel(view,'slash',f,t) for f,t in [(0,'READY'),(10,'LOAD'),(22,'LEAP'),(43,'HANG'),(50,'CUT'),(55,'IMPACT'),(75,'SETTLE'),(96,'RECOVER')]]
+            panels=[panel(view,'slash',f,t) for f,t in [(0,'READY'),(10,'LOAD'),(20,'LEAP'),(48,'HANG'),(54,'CUT'),(60,'IMPACT'),(80,'SETTLE'),(102,'RECOVER')]]
             save('slash_'+view,[panels[:4],panels[4:]])
 
 if __name__=='__main__': main()
-

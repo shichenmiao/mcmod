@@ -22,7 +22,8 @@ import yesman.epicfight.api.utils.LevelUtil;
 import yesman.epicfight.gameasset.ColliderPreset;
 
 /**
- * 大剑蓄力斩重劈动作：专属「飞身重劈」动画（1.60s，Root 前冲 4.7 格、离地 1.15 格，砸地帧 F55 = 0.916667s）。
+ * 大剑蓄力斩重劈动作：专属「飞身大斜劈」动画（1.70s / F0~F102，Root 前冲 4.7 格、离地 1.15 格；
+ * 爆发斜劈 F48 = 0.800s，砸地开裂 F60 = 1.000s，稳身结束 F80 = 1.333s）。
  *
  * <p>位移照 {@link BattoJutsuAnimation} 交给 Epic Fight 原生 root motion：把
  * {@code COORD_SET_BEGIN} 改成 {@code RAW_COORD}（按动画 Root 轨迹推进）并把
@@ -45,10 +46,10 @@ public class GreatswordChargeSlashAnimation extends DashAttackAnimation {
         this.addProperty(AnimationProperty.ActionAnimationProperty.COORD_SET_TICK,
                 (MoveCoordFunctions.MoveCoordSetter) null);
 
-        // 砸地帧 F55 = 55/60s：正前方 1.5 格处触发地面开裂
+        // 砸地帧 F60 = 1.000s：正前方 1.5 格处触发地面开裂
         // 用 addEvents 而不是 addProperty：父类（或子动画）已注册 TICK_EVENTS 时追加而不覆盖
         this.addEvents(AnimationProperty.StaticAnimationProperty.TICK_EVENTS,
-                AnimationEvent.InTimeEvent.create(55.0F / 60.0F, (AnimationEvent.E0) (entitypatch, animation, params) -> {
+                AnimationEvent.InTimeEvent.create(60.0F / 60.0F, (AnimationEvent.E0) (entitypatch, animation, params) -> {
                     LivingEntity entity = entitypatch.getOriginal();
                     if (entity == null || entity.level().isClientSide()) {
                         return;
@@ -124,7 +125,7 @@ public class GreatswordChargeSlashAnimation extends DashAttackAnimation {
 
     public static AttackAnimation.Phase[] defaultPhases(Armature armature) {
         return new AttackAnimation.Phase[]{
-                new AttackAnimation.Phase(0.0F, 10.0F / 60.0F, 43.0F / 60.0F, 57.0F / 60.0F, 75.0F / 60.0F, Float.MAX_VALUE,
+                new AttackAnimation.Phase(0.0F, 10.0F / 60.0F, 48.0F / 60.0F, 62.0F / 60.0F, 80.0F / 60.0F, Float.MAX_VALUE,
                         InteractionHand.MAIN_HAND, armature.searchJointByName("Tool_R"), ColliderPreset.GREATSWORD)
         };
     }
