@@ -18,6 +18,8 @@ import com.example.isekai_life.guild.quest.GuildQuestManager;
 import com.example.isekai_life.guild.quest.CommissionParchmentItem;
 import com.example.isekai_life.guild.quest.CommissionTemplateManager;
 import com.example.isekai_life.guild.dispatch.DispatchService;
+import com.example.isekai_life.guild.companion.CompanionEntity;
+import com.example.isekai_life.guild.companion.CompanionMenu;
 import com.example.isekai_life.profession.ProfessionData;
 import com.example.isekai_life.data.PlayerData;
 import net.minecraft.network.FriendlyByteBuf;
@@ -104,10 +106,17 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
                     var c=team.getCompound(id);
                     String status=c.getString("job").isEmpty()?"同行":c.getString("job").equals("guard")?"驻守":"居家 · "+c.getString("job");
                     var body=c.hasUUID("entity")?p.serverLevel().getEntity(c.getUUID("entity")):null;
-                    if(body instanceof com.example.isekai_life.guild.companion.CompanionEntity companion&&companion.resting())status="休养";
+                    if(body instanceof CompanionEntity companion&&companion.resting())status="休养";
                     if(DispatchService.away(p,id))status="外派中";
-                    row(rows,actions,id+" · 好感 "+c.getInt("bond")+"/100 "+status,"roster");
-                    row(rows,actions,"紧急集结 · "+id,"recall "+id);
+                    String displayName=c.getString("name");
+                    if(displayName.isBlank()&&body instanceof CompanionEntity mate&&mate.hasCustomName())
+                        displayName=mate.getDisplayName().getString();
+                    if(displayName.isBlank()&&c.hasUUID("entity"))
+                        displayName=h.getCompound("locations").getCompound(c.getUUID("entity").toString()).getString("name");
+                    if(displayName.isBlank())displayName=GuildLabels.label(id);
+                    if(displayName.equals(id)&&id.startsWith("guest"))displayName="随机同伴";
+                    row(rows,actions,displayName+" · 好感 "+c.getInt("bond")+"/100 "+status,"inspect "+id);
+                    row(rows,actions,"紧急集结 · "+displayName,"recall "+id);
 
                 }
                 var jobs=DispatchService.jobs(p);
@@ -277,7 +286,19 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
                 return;
             }
             if(p==null||page<0||page>4||!(p.level().getEntity(entity) instanceof GuildReceptionistEntity npc)||permitted(p,npc)==null)return;
-            if(action.startsWith("recall ")){
+            if(action.startsWith("inspect ")){
+                String id=action.substring(8).trim();
+                var team=person(p).getCompound("companions");
+                if(page!=4||!team.contains(id))return;
+                if(DispatchService.away(p,id)){say(p,"同伴外派中，归来后可查看装备");return;}
+                var record=team.getCompound(id);
+                var body=record.hasUUID("entity")?p.serverLevel().getEntity(record.getUUID("entity")):null;
+                if(body instanceof CompanionEntity companion&&companion.isAlive()&&p.getUUID().equals(companion.contractOwner())){
+                    CompanionMenu.openFromDesk(p,companion);
+                    return;
+                }
+                say(p,"同伴不在附近，请先点击『集结』");
+            }else if(action.startsWith("recall ")){
                 try{com.example.isekai_life.guild.companion.Recall.start(p,permitted(p,npc),action.substring(7));}
                 catch(IllegalArgumentException ex){say(p,ex.getMessage());}
             }else if(action.startsWith("drop ")){

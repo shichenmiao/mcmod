@@ -47,7 +47,8 @@ final class GuildUiTheme {
     enum Style { NORMAL, SELECTED, PRIMARY }
 
     static final class GoldButton extends Button {
-        private final Style style;
+        private Style style;
+        void setStyle(Style style){this.style=style;}
         GoldButton(int x,int y,int w,String text,Style style,Runnable click){
             super(x,y,w,18,Component.literal(Minecraft.getInstance().font.plainSubstrByWidth(text,w-6)),
                     b->click.run(),DEFAULT_NARRATION);

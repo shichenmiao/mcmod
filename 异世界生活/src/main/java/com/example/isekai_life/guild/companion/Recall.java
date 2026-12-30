@@ -1,6 +1,7 @@
 package com.example.isekai_life.guild.companion;
 
 import com.example.isekai_life.guild.data.GuildHallSavedData;
+import com.example.isekai_life.guild.GuildLabels;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.*;
@@ -22,6 +23,12 @@ public class Recall {
         var h=db.find(c.profile.getUUID("owner"));
         if(h==null)return;
         var pos=child(child(h,"locations"),c.getUUID().toString());
+        // Recruitment stores only a UUID and bond in the roster. Keep the name available across chunk unloads.
+        String name=c.profile.getString("name");
+        if(!name.isBlank()&&!name.equals(pos.getString("name"))){
+            pos.putString("name",name);
+            db.setDirty();
+        }
         String dim=l.dimension().location().toString();
         if(pos.getLong("pos")==c.blockPosition().asLong()&&dim.equals(pos.getString("dim")))return;
         pos.putLong("pos",c.blockPosition().asLong());
@@ -72,7 +79,9 @@ public class Recall {
                     remember(arrived);
                     if(!arrived.profile.getString("job").isEmpty())arrived.profile.putLong("home",dest.asLong());
                 }
-                say(p,"已集结 "+r.id);
+                String name=c.profile.getString("name");
+                if(name.isBlank()&&c.hasCustomName())name=c.getDisplayName().getString();
+                say(p,"已集结 "+(name.isBlank()?GuildLabels.label(r.id):name));
             }
         }
     }

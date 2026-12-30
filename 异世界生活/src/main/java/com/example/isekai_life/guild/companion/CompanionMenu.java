@@ -2,6 +2,7 @@ package com.example.isekai_life.guild.companion;
 
 import com.example.isekai_life.guild.Guild;
 import com.example.isekai_life.guild.data.GuildHallSavedData;
+import com.example.isekai_life.guild.dispatch.DispatchService;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.*;
@@ -18,24 +19,48 @@ public class CompanionMenu extends AbstractContainerMenu {
     public static final DeferredRegister<MenuType<?>> MENUS=DeferredRegister.create(ForgeRegistries.MENU_TYPES,"isekai_life");
     public static final RegistryObject<MenuType<CompanionMenu>> TYPE=MENUS.register("companion",()->IForgeMenuType.create(CompanionMenu::new));
     public final CompanionEntity companion;
-    public final String role;
+    public final String role,trait;
+    public final boolean remote;
+    // Indexed by EquipmentSlot ordinal, followed by the three persisted charm slots.
+    private static final int[][] GEAR_POS={{94,39},{94,79},{10,89},{10,69},{10,49},{10,29},{114,29},{114,59},{114,89}};
     private final SimpleContainer gear=new SimpleContainer(9);
-    private final ContainerData stats=new SimpleContainerData(6);
+    private final ContainerData stats=new SimpleContainerData(8);
     private final ItemStack[] last=new ItemStack[9];
     public int stat(int i){return stats.get(i);}
     public static void open(ServerPlayer p,CompanionEntity c){
-        if(!p.getUUID().equals(c.contractOwner())||c.distanceToSqr(p)>36)return;
-        NetworkHooks.openScreen(p,new SimpleMenuProvider((id,inv,user)->new CompanionMenu(id,inv,c,c.profile.getString("role")),
-            c.getDisplayName()),buf->{buf.writeInt(c.getId());buf.writeUtf(c.profile.getString("role"));});
+        if(available(p,c)&&c.distanceToSqr(p)<=36)open(p,c,false);
+    }
+    private static boolean available(ServerPlayer p,CompanionEntity c){
+        return c!=null&&c.isAlive()&&p.level()==c.level()&&p.getUUID().equals(c.contractOwner())
+            &&!DispatchService.away(p,c.id());
+    }
+    private static boolean inHall(ServerPlayer p){
+        var hall=GuildHallSavedData.get(p).find(p.getUUID());
+        return hall!=null&&Guild.local(p,hall);
+    }
+    public static void openFromDesk(ServerPlayer p,CompanionEntity c){
+        if(available(p,c)&&inHall(p))open(p,c,true);
+    }
+    private static void open(ServerPlayer p,CompanionEntity c,boolean remote){
+        String role=c.profile.getString("role"),trait=c.profile.getString("trait");
+        NetworkHooks.openScreen(p,new SimpleMenuProvider((id,inv,user)->new CompanionMenu(id,inv,c,role,trait,remote),
+            c.getDisplayName()),buf->{
+                buf.writeInt(c.getId());
+                buf.writeUtf(role);
+                buf.writeUtf(trait);
+                buf.writeBoolean(remote);
+            });
     }
     private CompanionMenu(int id,Inventory inv,FriendlyByteBuf data){
-        this(id,inv,inv.player.level().getEntity(data.readInt()) instanceof CompanionEntity c?c:null,data.readUtf());
+        this(id,inv,inv.player.level().getEntity(data.readInt()) instanceof CompanionEntity c?c:null,data.readUtf(),data.readUtf(),data.readBoolean());
     }
-    public CompanionMenu(int id,Inventory inv,CompanionEntity c,String role){
+    private CompanionMenu(int id,Inventory inv,CompanionEntity c,String role,String trait,boolean remote){
         super(TYPE.get(),id);
         this.companion=c;
         this.role=role;
-        if(!inv.player.level().isClientSide){
+        this.trait=trait;
+        this.remote=remote;
+        if(c!=null&&!inv.player.level().isClientSide){
             for(int i=0;i<9;i++){
                 var stack=i<6?c.getItemBySlot(EquipmentSlot.values()[i]):ItemStack.of(c.profile.getCompound(Gear.keyAt(i-6)));
                 if(Gear.intrinsic(stack))stack=ItemStack.EMPTY;
@@ -47,7 +72,7 @@ public class CompanionMenu extends AbstractContainerMenu {
         }
         for(int i=0;i<9;i++){
             int index=i;
-            addSlot(new Slot(gear,i,9+i*18,85){
+            addSlot(new Slot(gear,i,GEAR_POS[i][0],GEAR_POS[i][1]){
                 @Override public int getMaxStackSize(){return 1;}
                 @Override public boolean mayPlace(ItemStack s){
                     if(Gear.intrinsic(s))return false;
@@ -57,7 +82,7 @@ public class CompanionMenu extends AbstractContainerMenu {
                 }
             });
         }
-        for(int i=0;i<36;i++)addSlot(new Slot(inv,(i+9)%36,9+i%9*18,119+i/9*18+(i>=27?4:0)));
+        for(int i=0;i<36;i++)addSlot(new Slot(inv,(i+9)%36,51+i%9*18,132+i/9*18+(i>=27?4:0)));
         addDataSlots(stats);
     }
     private void flush(){
@@ -80,7 +105,13 @@ public class CompanionMenu extends AbstractContainerMenu {
         stats.set(2,Math.round(companion.getMaxHealth()));
         stats.set(3,Math.round((float)companion.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)));
         stats.set(4,companion.getArmorValue());
-        stats.set(5,companion.profile.getString("job").isEmpty()?0:1);
+        stats.set(5,switch(companion.profile.getString("job")){
+            case "" -> 0;
+            case "guard" -> 1;
+            default -> 2;
+        });
+        stats.set(6,companion.down()?1:0);
+        stats.set(7,companion.resting()&&!companion.down()?1:0);
     }
     @Override public void broadcastChanges(){
         if(companion!=null&&!companion.level().isClientSide){
@@ -98,8 +129,10 @@ public class CompanionMenu extends AbstractContainerMenu {
         super.broadcastChanges();
     }
     @Override public boolean stillValid(Player p){
-        return companion!=null&&companion.isAlive()&&p.level()==companion.level()&&p.distanceToSqr(companion)<=36
-            &&(p.level().isClientSide||p.getUUID().equals(companion.contractOwner()));
+        // A remote client may not be tracking the entity. The server validates every interaction.
+        if(p.level().isClientSide)return remote||companion!=null&&companion.isAlive()&&p.distanceToSqr(companion)<=36;
+        return p instanceof ServerPlayer server&&available(server,companion)
+            &&(p.distanceToSqr(companion)<=36||remote&&inHall(server));
     }
     @Override public ItemStack quickMoveStack(Player user,int index){
         if(!stillValid(user)||index<0||index>=slots.size())return ItemStack.EMPTY;

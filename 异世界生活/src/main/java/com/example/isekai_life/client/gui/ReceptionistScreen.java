@@ -268,10 +268,10 @@ public class ReceptionistScreen extends Screen {
         int mates=0,teams=0,guests=0;
         for(int i=0;i<pairedRows();i++){
             String key=cmd(i),raw=row(i);
-            if(key.equals("roster")){
-                String id=raw.split(" ",2)[0];
+            if(key.startsWith("inspect ")||key.equals("roster")){
+                String id=key.startsWith("inspect ")?key.substring(8):raw.split(" ",2)[0];
                 boolean recall=i+1<pairedRows()&&cmd(i+1).equals("recall "+id);
-                companion(raw,id,recall);
+                companion(raw,id,key,recall);
                 if(recall)i++;
                 mates++;
             }else if(key.equals("teams")&&raw.startsWith("#")){
@@ -288,14 +288,15 @@ public class ReceptionistScreen extends Screen {
         }
         footer="同伴 "+mates+"  ·  小队 "+teams+"  ·  访客 "+guests;
     }
-    private void companion(String raw,String id,boolean recall){
+    private void companion(String raw,String id,String key,boolean recall){
         var m=PROGRESS.matcher(raw);
         boolean parsed=m.find();
         int bond=parsed?number(m.group(1)):0;
         String status=parsed?raw.substring(m.end()).trim():raw;
-        String name=GuildLabels.label(id);
+        String label=raw.split(" · ",2)[0];
+        String name=label.isBlank()||label.equals(id)?(id.startsWith("guest")?"随机同伴":GuildLabels.label(id)):label;
         var texture=id.matches("[a-z0-9_./-]+")?GuildRenderers.companion(id,1):null;
-        int a=flow.add(34,name+"  "+raw,(g,x,y,d,hot)->{
+        int a=flow.add(34,name+" · 好感 "+bond+"/100 "+status,(g,x,y,d,hot)->{
             paper(g,x,y,d,34,hot);
             slot(g,x+5,y+7,20,20,false);
             if(texture!=null)g.blit(texture,x+7,y+9,16,16,8,8,8,8,64,64);
@@ -306,7 +307,7 @@ public class ReceptionistScreen extends Screen {
             line(g,"♥ "+(parsed?m.group():"—"),x+31,y+19,62,0xffffacbd);
             meter(g,x+95,y+19,d-202,bond,true);
         });
-        action(flow.w-99,a+8,44,"查看",BLUE,"roster");
+        action(flow.w-99,a+8,44,"查看",BLUE,key);
         if(recall)action(flow.w-51,a+8,46,"集结",GOLD,"recall "+id);
     }
     private void team(int start,int end){
