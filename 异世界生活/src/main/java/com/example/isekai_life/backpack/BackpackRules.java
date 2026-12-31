@@ -67,6 +67,10 @@ public final class BackpackRules {
     public static final int FILTER_ORES_AND_MATERIALS = 1;
     public static final int FILTER_DISABLED = 2;
 
+    public static boolean sortedStacksFit(int requiredSlots, int availableSlots) {
+        return requiredSlots <= availableSlots;
+    }
+
     private BackpackRules() {
     }
 

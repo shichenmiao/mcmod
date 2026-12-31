@@ -331,6 +331,13 @@ public final class MainlineChecks {
         check(MainlineValidator.validateAndBuild(List.of(validChapter)).ok(),
                 "合法最小章节通过基础校验");
 
+        var names = new java.util.HashSet<String>();
+        check(MainlineValidator.acceptChapterFile(names, "Act1.json")
+                && !MainlineValidator.acceptChapterFile(names, "act1.json"), "拒绝章节文件大小写冲突");
+        check(!MainlineValidator.acceptChapterFile(names, "CON.json")
+                && !MainlineValidator.acceptChapterFile(names, "a".repeat(251) + ".json"),
+                "拒绝设备名和过长文件名");
+
         ValidationResult duplicateChapter = MainlineValidator.validateAndBuild(List.of(
                 validChapter, chapter("ch_valid", 2, "重复章节", List.of())));
         check(!duplicateChapter.ok() && errorsText(duplicateChapter).contains("章节 ID 重复"),
@@ -415,6 +422,13 @@ public final class MainlineChecks {
             manyQuests.add(quest(id, "ch_many", "任务" + index, List.of(), RequireMode.ALL,
                     List.of(objective(ObjectiveType.KILL, "x", 1)), List.of()));
         }
+        List<MainlineQuest> deep = new ArrayList<>();
+        for (int i = 0; i < 10000; i++) {
+            deep.add(quest("deep_" + i, "deep", "深链", i == 9999 ? List.of() : List.of("deep_" + (i + 1)),
+                    RequireMode.ALL, manyQuests.get(0).objectives(), List.of()));
+        }
+        check(!MainlineValidator.validateAndBuild(List.of(chapter("deep", 1, "越界链", deep))).ok(),
+                "超长前置链在递归前拒绝");
         ValidationResult manyQuestsResult = MainlineValidator.validateAndBuild(List.of(
                 chapter("ch_many", 1, "任务上限章节", manyQuests)));
         check(!manyQuestsResult.ok() && errorsText(manyQuestsResult).contains("128"),
@@ -495,6 +509,17 @@ public final class MainlineChecks {
         ValidationResult unchanged = MainlineValidator.validateClientEdit(current,
                 List.of(copyChapter(active, active.quests())), false);
         check(unchanged.ok(), "OP2 原样提交主线可通过");
+
+        MainlineChapter gated = new MainlineChapter(active.id(), active.order(), active.title(),
+                active.subtitle(), active.icon(), 9, "A", List.of(), active.quests());
+        MainlineSnapshot locked = MainlineValidator.validateAndBuild(List.of(gated)).snapshot();
+        check(!MainlineValidator.validateClientEdit(locked, List.of(active), false).ok(),
+                "OP2 不可绕过命令节点的章节门槛");
+        MainlineQuest modifiedPre = copyQuest(pre, pre.requires(), pre.requireMode(), pre.autoClaim(),
+                pre.rewardVersion(), pre2.objectives(), pre.rewards());
+        check(!MainlineValidator.validateClientEdit(current,
+                List.of(copyChapter(active, replaceQuest(active.quests(), modifiedPre))), false).ok(),
+                "OP2 不可替换命令节点的前置目标");
 
         MainlineQuest addedCommand = quest("q_added_cmd", "ch_client", "新增命令任务", List.of(),
                 RequireMode.ALL, List.of(objective(ObjectiveType.KILL, "minecraft:zombie", 1)),

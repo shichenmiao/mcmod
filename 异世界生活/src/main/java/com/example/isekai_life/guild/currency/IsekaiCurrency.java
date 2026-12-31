@@ -64,7 +64,7 @@ public class IsekaiCurrency extends Item {
         return h==null?0:h.getInt("level");
     }
     public static boolean remoteAllowed(ServerPlayer p){
-        return p.isAlive()&&p.isHolding(ModItems.ISEKAI_LEDGER.get())&&level(p)>=3;
+        return p.isAlive()&&!p.isSpectator()&&p.isHolding(ModItems.ISEKAI_LEDGER.get())&&level(p)>=3;
     }
     public static void sync(ServerPlayer p,long delta){
         if(p instanceof net.minecraftforge.common.util.FakePlayer||p.connection==null)return;

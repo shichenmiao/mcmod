@@ -217,7 +217,8 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
         public void handle(Supplier<NetworkEvent.Context> ctx) {
             ctx.get().setPacketHandled(true);
             var p=ctx.get().getSender();
-            if (entity == -3 && p != null && p.isAlive() && !p.isSpectator() && action.startsWith("abandon ")) {
+            if (p == null || !p.isAlive() || p.isSpectator()) return;
+            if (entity == -3 && action.startsWith("abandon ")) {
                 String orderKey = action.substring(8).trim();
                 if (!orderKey.isEmpty()) {
                     for (ItemStack s : p.getInventory().items) {

@@ -369,6 +369,10 @@ public class BackpackMenu extends AbstractContainerMenu {
                 remaining.shrink(chunk);
             }
         }
+        // A profession bonus may have expired since these stacks were stored.
+        if (!BackpackRules.sortedStacksFit(merged.size(), this.mainCount)) {
+            return;
+        }
         merged.sort(Comparator
                 .comparingInt(BackpackMenu::sortPriority)
                 .thenComparing(stack -> {
@@ -399,7 +403,7 @@ public class BackpackMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return player.isAlive()
+        return player.isAlive() && !player.isSpectator()
                 && !this.bag.isEmpty()
                 && ItemBackpack.resolveBag(player, this.origin) == this.bag;
     }

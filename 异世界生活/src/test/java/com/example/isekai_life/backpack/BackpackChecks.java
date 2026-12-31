@@ -95,6 +95,8 @@ public final class BackpackChecks {
     }
 
     private static void checkSlotLimitsAndByteSafety() {
+        check(BackpackRules.sortedStacksFit(18, 18), "整理恰好装满时允许写回");
+        check(!BackpackRules.sortedStacksFit(19, 18), "加成失效后拆堆超容量禁止截断写回");
         check(BackpackRules.MAX_EXPANDED_STACK_SIZE == 127,
                 "单格上限严格封顶 127（兼容 1.20.1 FriendlyByteBuf#writeByte 有符号正字节）");
 
@@ -192,8 +194,9 @@ public final class BackpackChecks {
                 check(Files.isRegularFile(model), "存在物品模型: " + id + ".json");
                 if (Files.isRegularFile(png)) {
                     BufferedImage img = ImageIO.read(png.toFile());
-                    check(img != null && img.getWidth() == 16 && img.getHeight() == 16,
-                            "贴图严格 16×16: " + id + ".png");
+                    int expectedSize = id.endsWith("_backpack") ? 32 : 16;
+                    check(img != null && img.getWidth() == expectedSize && img.getHeight() == expectedSize,
+                            "贴图严格 " + expectedSize + "×" + expectedSize + ": " + id + ".png");
                     byte[] raw = Files.readAllBytes(png);
                     String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(raw));
                     check(hashes.add(sha), "贴图字节指纹唯一（无复用贴图）: " + id + ".png");

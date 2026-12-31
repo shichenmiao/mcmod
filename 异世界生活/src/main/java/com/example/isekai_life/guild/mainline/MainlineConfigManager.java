@@ -267,10 +267,11 @@ public final class MainlineConfigManager extends SimpleJsonResourceReloadListene
         }
 
         Map<String, String> files = new LinkedHashMap<>();
+        var names = new java.util.HashSet<String>();
         for (MainlineChapter chapter : result.snapshot().chapters()) {
             String fileName = safeFileName(chapter.id()) + ".json";
-            if (files.containsKey(fileName)) {
-                fail(List.of("章节文件名冲突：" + fileName + "（章节 ID 清理非法字符后重名）"));
+            if (!MainlineValidator.acceptChapterFile(names, fileName)) {
+                fail(List.of("章节文件名无效或冲突：" + fileName));
                 return false;
             }
             files.put(fileName, MainlineCodec.toPrettyJson(chapter));
@@ -297,10 +298,11 @@ public final class MainlineConfigManager extends SimpleJsonResourceReloadListene
     public static int exportToGlobalConfig(MinecraftServer server) {
         Path dir = globalConfigDir();
         Map<String, String> files = new LinkedHashMap<>();
+        var names = new java.util.HashSet<String>();
         for (MainlineChapter chapter : active.chapters()) {
             String fileName = safeFileName(chapter.id()) + ".json";
-            if (files.containsKey(fileName)) {
-                setErrors(List.of("章节文件名冲突，导出中止：" + fileName));
+            if (!MainlineValidator.acceptChapterFile(names, fileName)) {
+                setErrors(List.of("章节文件名无效或冲突，导出中止：" + fileName));
                 return -1;
             }
             files.put(fileName, MainlineCodec.toPrettyJson(chapter));

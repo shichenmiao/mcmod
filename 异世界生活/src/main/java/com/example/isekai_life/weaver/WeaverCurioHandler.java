@@ -45,6 +45,22 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = IsekaiLife.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class WeaverCurioHandler {
 
+    @SubscribeEvent
+    public static void onLogout(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            SHADOW_DODGE_UNTIL.remove(player.getUUID());
+            ASTRAL_COOLDOWN_UNTIL.remove(player.getUUID());
+            LAST_COMBAT_TICK.remove(player.getUUID());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(net.minecraftforge.event.server.ServerStoppedEvent event) {
+        SHADOW_DODGE_UNTIL.clear();
+        ASTRAL_COOLDOWN_UNTIL.clear();
+        LAST_COMBAT_TICK.clear();
+    }
+
     private static final Map<UUID, Long> SHADOW_DODGE_UNTIL = new HashMap<>();
     private static final Map<UUID, Long> ASTRAL_COOLDOWN_UNTIL = new HashMap<>();
     private static final Map<UUID, Long> LAST_COMBAT_TICK = new HashMap<>();

@@ -448,6 +448,7 @@ public final class MainlinePackets {
         }
 
         private static void claim(ServerPlayer p, String questId) {
+            if (!p.isAlive() || p.isSpectator()) return;
             if (questId.isBlank()) {
                 Guild.say(p, "领取失败：缺少任务 ID");
                 return;

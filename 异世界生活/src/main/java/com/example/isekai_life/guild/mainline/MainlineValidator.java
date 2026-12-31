@@ -122,7 +122,10 @@ public final class MainlineValidator {
             }
         }
 
-        checkCycles(questById, errors);
+        // Bound recursive traversal even for invalid disk configurations.
+        if (questCount <= MAX_QUESTS) {
+            checkCycles(questById, errors);
+        }
 
         MainlineSnapshot snapshot = MainlineSnapshot.of(safeChapters, errors);
         return new ValidationResult(errors.isEmpty(), errors, snapshot);
@@ -279,6 +282,39 @@ public final class MainlineValidator {
         List<String> errors = new ArrayList<>(base.errors());
 
         // 规则 2：含 COMMAND 的既有任务节点整节点冻结。
+        // Claim checks include chapter gates and the completion of prerequisite quests.
+        Deque<String> pending = new ArrayDeque<>();
+        Set<String> visited = new HashSet<>();
+        for (MainlineQuest quest : current.questById().values()) {
+            if (quest.hasCommandReward()) {
+                pending.add(quest.id());
+            }
+        }
+        while (!pending.isEmpty()) {
+            String id = pending.removeFirst();
+            if (!visited.add(id)) {
+                continue;
+            }
+            MainlineQuest old = current.questById().get(id);
+            MainlineQuest next = proposed.questById().get(id);
+            if (old == null || next == null || !old.chapterId().equals(next.chapterId())
+                    || !old.requires().equals(next.requires()) || old.requireMode() != next.requireMode()
+                    || !old.objectives().equals(next.objectives())) {
+                errors.add("禁止修改 COMMAND 奖励的解锁条件: " + id);
+                continue;
+            }
+            MainlineChapter chapter = current.chapterById().get(old.chapterId());
+            MainlineChapter replacement = proposed.chapterById().get(old.chapterId());
+            if (chapter == null || replacement == null || chapter.minHallLevel() != replacement.minHallLevel()
+                    || !chapter.minRank().equals(replacement.minRank())
+                    || !chapter.requiredQuests().equals(replacement.requiredQuests())) {
+                errors.add("禁止修改 COMMAND 奖励的章节门槛: " + old.chapterId());
+                continue;
+            }
+            pending.addAll(old.requires());
+            pending.addAll(chapter.requiredQuests());
+        }
+
         for (MainlineQuest currentQuest : current.questById().values()) {
             if (!currentQuest.hasCommandReward()) {
                 continue;
@@ -314,6 +350,13 @@ public final class MainlineValidator {
         }
 
         return new ValidationResult(errors.isEmpty(), errors, proposed);
+    }
+
+    // Preflight before removing old overrides. Windows device names also apply with extensions.
+    public static boolean acceptChapterFile(Set<String> names, String fileName) {
+        return fileName.length() <= 255
+                && !fileName.matches("(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])[.].*")
+                && names.add(fileName.toLowerCase(java.util.Locale.ROOT));
     }
 
     private static List<MainlineReward> commandRewards(MainlineQuest quest) {

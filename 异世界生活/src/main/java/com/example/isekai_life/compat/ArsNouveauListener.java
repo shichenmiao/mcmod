@@ -95,6 +95,18 @@ public final class ArsNouveauListener {
     private static final Logger LOGGER = LoggerFactory.getLogger("isekai_life/ars");
 
     /** 定位锚点施法的时间戳：玩家 UUID → 最近一次「用了定位增强」的 gameTime。 */
+    @SubscribeEvent
+    public static void onLogout(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            LOCATE_CAST.remove(player.getUUID());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(net.minecraftforge.event.server.ServerStoppedEvent event) {
+        LOCATE_CAST.clear();
+    }
+
     private static final Map<UUID, Long> LOCATE_CAST = new HashMap<>();
 
     /** 定位锚点加成的消费窗口：100t = 5 秒（弹射物飞行 + 命中结算的合理上限）。 */

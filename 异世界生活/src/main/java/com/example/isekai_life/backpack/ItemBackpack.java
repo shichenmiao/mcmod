@@ -103,6 +103,7 @@ public class ItemBackpack extends Item {
      * @param origin {@code -1} 表示通过快捷键打开已佩戴行囊；{@code 0..35} 为主背包槽；{@code 40} 为副手
      */
     public static void open(ServerPlayer player, int origin) {
+        if (!player.isAlive() || player.isSpectator()) return;
         ItemStack bag = resolveBag(player, origin);
         if (bag.isEmpty() || !(bag.getItem() instanceof ItemBackpack)) {
             if (origin < 0) {
