@@ -24,7 +24,8 @@
         {
           "type": "commission",
           "target": "F",
-          "count": 2
+          "count": 2,
+          "label": "完成 F 级公会委托"
         }
       ],
       "rewards": [
@@ -58,7 +59,8 @@
           "target": "#minecraft:diamond_ores",
           "count": 1,
           "max_y": 62,
-          "require_no_silk_touch": true
+          "require_no_silk_touch": true,
+          "label": "挖掘钻石矿（海平面以下 · 无精准采集）"
         }
       ],
       "rewards": [
@@ -91,7 +93,8 @@
           "type": "kill",
           "target": "twilightforest:naga",
           "fallback": "minecraft:elder_guardian",
-          "count": 1
+          "count": 1,
+          "label": "讨伐娜迦（未装暮色时为远古守卫者）"
         }
       ],
       "rewards": [
@@ -131,7 +134,8 @@
         {
           "type": "slot_build",
           "target": "guild_warehouse",
-          "count": 1
+          "count": 1,
+          "label": "建造大厅设施：公会仓库"
         }
       ],
       "rewards": [
@@ -163,7 +167,8 @@
         {
           "type": "companion_recruit",
           "target": "any",
-          "count": 1
+          "count": 1,
+          "label": "招募任意冒险同伴"
         }
       ],
       "rewards": [

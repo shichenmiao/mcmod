@@ -962,17 +962,174 @@ public class MainlineTreeScreen extends Screen {
     private static String objectiveText(MainlineObjective objective) {
         String label = objective.label() == null ? "" : objective.label().trim();
         if (label.isEmpty()) {
-            String type = objective.type() == null ? "objective" : objective.type().id();
-            String target = objective.target() == null ? "" : objective.target().trim();
-            if (target.isEmpty() && objective.fallback() != null) {
-                target = objective.fallback().trim();
-            }
-            label = type + ": " + target;
+            label = localizeObjective(objective);
         }
         if (objective.consume()) {
             label += " [交付扣除]";
         }
         return label;
+    }
+
+    private static String localizeObjective(MainlineObjective objective) {
+        MainlineModels.ObjectiveType type = objective.type();
+        if (type == null) {
+            return "完成目标";
+        }
+        String rawTarget = objective.target() == null ? "" : objective.target().trim();
+        String fallback = objective.fallback() == null ? "" : objective.fallback().trim();
+        String target = resolveEffectiveTarget(rawTarget, fallback);
+        return switch (type) {
+            case KILL -> "讨伐 " + localizeEntity(target);
+            case MINE -> {
+                String base = "挖掘 " + localizeBlockOrTag(target);
+                if (objective.maxY() != null) {
+                    base += "（Y≤" + objective.maxY() + "）";
+                }
+                if (objective.requireNoSilkTouch()) {
+                    base += "（无精准采集）";
+                }
+                yield base;
+            }
+            case COLLECT -> "收集 " + localizeItemOrTag(target);
+            case CRAFT -> "合成 " + localizeItemOrTag(target);
+            case COMMISSION -> (target.isEmpty() || "any".equalsIgnoreCase(target))
+                    ? "完成任意公会委托"
+                    : "完成 " + target.toUpperCase(java.util.Locale.ROOT) + " 级公会委托";
+            case HALL_BUILD -> "建成冒险者大厅";
+            case HALL_LEVEL -> "公会大厅升至 Lv." + objective.count();
+            case SLOT_BUILD -> (target.isEmpty() || "any".equalsIgnoreCase(target))
+                    ? "建造任意大厅设施"
+                    : "建造设施：" + localizeSlot(target);
+            case COMPANION_RECRUIT -> (target.isEmpty() || "any".equalsIgnoreCase(target))
+                    ? "招募任意冒险同伴"
+                    : "招募同伴：" + com.example.isekai_life.guild.GuildLabels.label(target);
+            case RANK_REACH -> "冒险者评级达到 " + target.toUpperCase(java.util.Locale.ROOT) + " 级";
+            case DIMENSION -> "前往维度：" + localizeDimension(target);
+            case STRUCTURE -> "发现结构：" + localizeRegistryFallback(target, "structure");
+            case BIOME -> "探索群系：" + localizeBiome(target);
+            case LOCATION -> "抵达坐标 (" + objective.x() + ", " + objective.y() + ", " + objective.z() + ")";
+        };
+    }
+
+    private static String resolveEffectiveTarget(String target, String fallback) {
+        if (target.isEmpty()) {
+            return fallback;
+        }
+        String bare = target.startsWith("#") ? target.substring(1) : target;
+        int colon = bare.indexOf(':');
+        if (colon > 0) {
+            String ns = bare.substring(0, colon);
+            if (!"minecraft".equals(ns) && !"isekai_life".equals(ns)
+                    && !net.minecraftforge.fml.ModList.get().isLoaded(ns)
+                    && !fallback.isEmpty()) {
+                return fallback;
+            }
+        }
+        return target;
+    }
+
+    private static String localizeEntity(String id) {
+        if (id.isEmpty() || "any".equalsIgnoreCase(id)) return "任意生物";
+        String mapped = com.example.isekai_life.guild.GuildLabels.label(id);
+        if (!mapped.equals(id)) return mapped;
+        ResourceLocation rl = ResourceLocation.tryParse(id);
+        if (rl != null && ForgeRegistries.ENTITY_TYPES.containsKey(rl)) {
+            var et = ForgeRegistries.ENTITY_TYPES.getValue(rl);
+            if (et != null) return et.getDescription().getString();
+        }
+        return id;
+    }
+
+    private static String localizeBlockOrTag(String id) {
+        if (id.isEmpty() || "any".equalsIgnoreCase(id)) return "任意方块";
+        if (id.startsWith("#")) {
+            return switch (id) {
+                case "#minecraft:diamond_ores" -> "钻石矿";
+                case "#minecraft:iron_ores" -> "铁矿";
+                case "#minecraft:gold_ores" -> "金矿";
+                case "#minecraft:copper_ores" -> "铜矿";
+                case "#minecraft:coal_ores" -> "煤矿";
+                case "#minecraft:lapis_ores" -> "青金石矿";
+                case "#minecraft:redstone_ores" -> "红石矿";
+                case "#minecraft:emerald_ores" -> "绿宝石矿";
+                case "#minecraft:logs" -> "原木";
+                default -> {
+                    String tagKey = "tag.block." + id.substring(1).replace(':', '.').replace('/', '.');
+                    String translated = Component.translatable(tagKey).getString();
+                    yield translated.equals(tagKey) ? id.substring(id.indexOf(':') + 1) + "（标签）" : translated;
+                }
+            };
+        }
+        String mapped = com.example.isekai_life.guild.GuildLabels.label(id);
+        if (!mapped.equals(id)) return mapped;
+        ResourceLocation rl = ResourceLocation.tryParse(id);
+        if (rl != null && ForgeRegistries.BLOCKS.containsKey(rl)) {
+            var block = ForgeRegistries.BLOCKS.getValue(rl);
+            if (block != null) return block.getName().getString();
+        }
+        return localizeItemOrTag(id);
+    }
+
+    private static String localizeItemOrTag(String id) {
+        if (id.isEmpty() || "any".equalsIgnoreCase(id)) return "任意物品";
+        if (id.startsWith("#")) {
+            String tagKey = "tag.item." + id.substring(1).replace(':', '.').replace('/', '.');
+            String translated = Component.translatable(tagKey).getString();
+            return translated.equals(tagKey) ? id.substring(id.indexOf(':') + 1) + "（标签）" : translated;
+        }
+        String mapped = com.example.isekai_life.guild.GuildLabels.label(id);
+        if (!mapped.equals(id)) return mapped;
+        ResourceLocation rl = ResourceLocation.tryParse(id);
+        if (rl != null && ForgeRegistries.ITEMS.containsKey(rl)) {
+            Item item = ForgeRegistries.ITEMS.getValue(rl);
+            if (item != null && item != Items.AIR) return item.getDescription().getString();
+        }
+        return id;
+    }
+
+    private static String localizeSlot(String slotId) {
+        return switch (slotId) {
+            case "blacksmith" -> "铁匠铺";
+            case "alchemist" -> "炼金工坊";
+            case "tavern" -> "冒险者酒馆";
+            case "appraisal" -> "鉴定行";
+            case "arcane_library" -> "秘法书库";
+            case "guild_warehouse" -> "公会仓库";
+            case "training_dojo" -> "演武场";
+            case "eco_greenhouse" -> "生态温室";
+            case "war_room" -> "作战室";
+            default -> slotId;
+        };
+    }
+
+    private static String localizeDimension(String dimId) {
+        return switch (dimId) {
+            case "minecraft:overworld" -> "主世界";
+            case "minecraft:the_nether" -> "下界";
+            case "minecraft:the_end" -> "末地";
+            case "twilightforest:twilight_forest" -> "暮色森林";
+            default -> dimId;
+        };
+    }
+
+    private static String localizeBiome(String biomeId) {
+        ResourceLocation rl = ResourceLocation.tryParse(biomeId);
+        if (rl != null) {
+            String key = "biome." + rl.getNamespace() + "." + rl.getPath();
+            String translated = Component.translatable(key).getString();
+            if (!translated.equals(key)) return translated;
+        }
+        return biomeId;
+    }
+
+    private static String localizeRegistryFallback(String id, String prefix) {
+        ResourceLocation rl = ResourceLocation.tryParse(id);
+        if (rl != null) {
+            String key = prefix + "." + rl.getNamespace() + "." + rl.getPath();
+            String translated = Component.translatable(key).getString();
+            if (!translated.equals(key)) return translated;
+        }
+        return id;
     }
 
     private void drawClaimButton(GuiGraphics g, MainlineQuest quest, QuestProgressDto dto,
