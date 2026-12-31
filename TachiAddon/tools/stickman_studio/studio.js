@@ -255,11 +255,31 @@
     return raw;
   }
 
-  // ---------------- App State ----------------
-  let doc = makePreset("diagonal_slash");
-  let selectedIdx = 3;
+  // ---------------- App State & Auto-Save / Undo ----------------
+  const DRAFT_KEY = "tachiaddon.stickman.studio.draft.v2";
+  const undoStack = [];
+  let hasUnsavedChanges = false;
+
+  function loadDraftOrDefault() {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.keyframes) && parsed.keyframes.length) {
+          parsed.keyframes.forEach(ensureExtraJoints);
+          return { doc: parsed, restored: true };
+        }
+      }
+    } catch (_) {}
+    return { doc: makePreset("diagonal_slash"), restored: false };
+  }
+
+  const bootState = loadDraftOrDefault();
+  let doc = bootState.doc;
+  let selectedIdx = Math.min(3, doc.keyframes.length - 1);
   let currentTime = doc.keyframes[selectedIdx].time;
   let playing = false;
+  let scrubbing = false;
   let lastTs = 0;
 
   const cam = { yaw: Math.PI, pitch: 0.24, dist: 5.2, target: [0, 3.8, 1.15] };
@@ -279,6 +299,7 @@
   const timeline = $("timeline");
   const playhead = $("playhead");
   const lblStats = $("lblStats");
+  const lblSaveState = $("lblSaveState");
   const toastEl = $("toast");
 
   function showToast(msg) {
@@ -286,6 +307,31 @@
     toastEl.classList.add("show");
     clearTimeout(showToast._t);
     showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2200);
+  }
+
+  function pushUndo() {
+    undoStack.push(JSON.stringify(buildExportObject()));
+    if (undoStack.length > 40) undoStack.shift();
+  }
+
+  function saveDraft(silent = true) {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(buildExportObject()));
+      hasUnsavedChanges = true;
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const ss = String(now.getSeconds()).padStart(2, "0");
+      if (lblSaveState) lblSaveState.textContent = `已自动保存 ${hh}:${mm}:${ss}`;
+      if (!silent) showToast("进度已保存到本地草稿");
+    } catch (_) {}
+  }
+
+  function findKeyframeIndexAt(t) {
+    for (let i = 0; i < doc.keyframes.length; i++) {
+      if (Math.abs(doc.keyframes[i].time - t) < 0.005) return i;
+    }
+    return -1;
   }
 
   // ---------------- Camera & Projection ----------------
@@ -654,7 +700,16 @@
     const w = canvas.clientWidth, h = canvas.clientHeight;
     ctx.clearRect(0, 0, w, h);
 
-    const pose = playing ? samplePose(currentTime) : doc.keyframes[selectedIdx] || samplePose(currentTime);
+    // Always render the true interpolated pose at currentTime so pausing or scrubbing
+    // anywhere on the timeline accurately shows the in-between motion!
+    const activeKfIdx = playing ? -1 : findKeyframeIndexAt(currentTime);
+    const onKeyframe = activeKfIdx >= 0;
+    if (onKeyframe && activeKfIdx !== selectedIdx) {
+      selectedIdx = activeKfIdx;
+      refreshTimeline();
+      refreshSidebar();
+    }
+    const pose = onKeyframe ? doc.keyframes[activeKfIdx] : samplePose(currentTime);
     if (!pose) return;
 
     if ($("chkFollow").checked) {
@@ -667,13 +722,13 @@
     drawGrid(basis, w, h);
     drawSwordTrail(basis, w, h);
 
-    if (!playing && $("chkOnion").checked && selectedIdx > 0) {
-      drawStickman(doc.keyframes[selectedIdx - 1], basis, w, h, 0.25);
+    if (!playing && $("chkOnion").checked && onKeyframe && activeKfIdx > 0) {
+      drawStickman(doc.keyframes[activeKfIdx - 1], basis, w, h, 0.25);
     }
     drawStickman(pose, basis, w, h, 1.0);
 
     screenHandles = [];
-    if (!playing) {
+    if (!playing && onKeyframe) {
       const sk = buildSkeleton(pose);
       const showExtra = $("chkExtraHandles").checked;
       const hasWeapon = (WEAPON_LEN[doc.weapon] ?? 0) > 0;
@@ -713,8 +768,9 @@
 
     const dur = duration();
     playhead.style.left = `${Math.min(100, Math.max(0, (currentTime / dur) * 100))}%`;
+    const modeTag = playing ? "播放中" : (onKeyframe ? `关键帧 ${doc.keyframes[activeKfIdx].label || activeKfIdx}` : "中间过渡帧(点「此处插帧」可编辑)");
     hud.textContent =
-      `时间: ${currentTime.toFixed(3)}s / ${dur.toFixed(2)}s | 前冲 Y: ${pose.pelvis[1].toFixed(2)} | 骨盆 Z: ${pose.pelvis[2].toFixed(2)} | 剑尖 Z: ${pose.swordTip[2].toFixed(2)} | 刃面: ${Math.round(pose.weaponRollDeg || 0)}°`;
+      `[${modeTag}] 时间: ${currentTime.toFixed(3)}s / ${dur.toFixed(2)}s | 前冲 Y: ${pose.pelvis[1].toFixed(2)} | 骨盆 Z: ${pose.pelvis[2].toFixed(2)} | 剑尖 Z: ${pose.swordTip[2].toFixed(2)} | 刃面: ${Math.round(pose.weaponRollDeg || 0)}°`;
   }
 
   // ---------------- Timeline & Sidebar Sync ----------------
@@ -762,8 +818,37 @@
   }
 
   function updatePlayButton() {
-    $("btnPlay").textContent = playing ? "⏸ 暂停 (Space)" : "▶ 播放 (Space)";
+    $("btnPlay").textContent = playing ? "⏸ 暂停 (Space)" : "▶ 继续播放 (Space)";
   }
+
+  // Block accidental mouse side-button back/forward navigation & warn before closing
+  window.addEventListener("mousedown", (e) => {
+    if (e.button === 3 || e.button === 4) {
+      e.preventDefault();
+      e.stopPropagation();
+      showToast("已拦截鼠标侧键，防止误退丢失进度");
+    }
+  }, true);
+  window.addEventListener("mouseup", (e) => {
+    if (e.button === 3 || e.button === 4) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+  try {
+    history.pushState({ stickmanGuard: true }, "", location.href);
+    window.addEventListener("popstate", () => {
+      history.pushState({ stickmanGuard: true }, "", location.href);
+      showToast("已阻止页面后退，你的动作草稿已自动保存");
+    });
+  } catch (_) {}
+  window.addEventListener("beforeunload", (e) => {
+    if (hasUnsavedChanges) {
+      saveDraft(true);
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
 
   // ---------------- Mouse & Keyboard Interaction ----------------
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -789,6 +874,7 @@
     if (e.button === 0 && !playing) {
       const hit = pickHandle(mx, my);
       if (hit) {
+        pushUndo();
         dragMode = "handle";
         dragHandleKey = hit;
         canvas.classList.add("dragging");
@@ -864,8 +950,10 @@
   });
 
   window.addEventListener("mouseup", () => {
+    if (dragMode === "handle") saveDraft(true);
     dragMode = null;
     dragHandleKey = null;
+    scrubbing = false;
     canvas.classList.remove("dragging");
   });
 
@@ -874,27 +962,71 @@
     cam.dist = clamp(cam.dist * (e.deltaY > 0 ? 1.09 : 0.92), 1.8, 16);
   }, { passive: false });
 
-  timeline.addEventListener("click", (e) => {
+  function scrubTimelineFromEvent(e) {
     const rect = timeline.getBoundingClientRect();
     const ratio = clamp((e.clientX - rect.left) / rect.width, 0, 1);
     playing = false;
     updatePlayButton();
-    currentTime = ratio * duration();
+    currentTime = Math.round(ratio * duration() * 1000) / 1000;
     syncVideoTime();
+  }
+
+  timeline.addEventListener("mousedown", (e) => {
+    if (e.target.classList.contains("kf-dot")) return;
+    scrubbing = true;
+    scrubTimelineFromEvent(e);
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (scrubbing) scrubTimelineFromEvent(e);
   });
 
   window.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      saveDraft(false);
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      undoLast();
+      return;
+    }
     if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
     if (e.code === "Space") {
       e.preventDefault();
       playing = !playing;
       if (playing && currentTime >= duration() - 0.005) currentTime = 0;
+      lastTs = 0;
       updatePlayButton();
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      playing = false;
+      updatePlayButton();
+      currentTime = Math.max(0, Math.round((currentTime - 1 / 60) * 1000) / 1000);
+      syncVideoTime();
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      playing = false;
+      updatePlayButton();
+      currentTime = Math.min(duration(), Math.round((currentTime + 1 / 60) * 1000) / 1000);
+      syncVideoTime();
     } else if (e.key === "1") setPresetView("back");
     else if (e.key === "2") setPresetView("side");
     else if (e.key === "3") setPresetView("threeq");
     else if (e.key === "4") setPresetView("front");
   });
+
+  function undoLast() {
+    if (!undoStack.length) return showToast("没有可撤销的步骤");
+    try {
+      const prev = JSON.parse(undoStack.pop());
+      prev.keyframes.forEach(ensureExtraJoints);
+      doc = prev;
+      selectKeyframe(Math.min(selectedIdx, doc.keyframes.length - 1));
+      saveDraft(true);
+      showToast("已撤销上一步");
+    } catch (_) {}
+  }
 
   // ---------------- UI Bindings ----------------
   document.querySelectorAll("button[data-view]").forEach((btn) => {
@@ -904,71 +1036,118 @@
   $("btnPlay").addEventListener("click", () => {
     playing = !playing;
     if (playing && currentTime >= duration() - 0.005) currentTime = 0;
+    lastTs = 0;
     updatePlayButton();
   });
 
+  $("btnReplay").addEventListener("click", () => {
+    currentTime = 0;
+    playing = true;
+    lastTs = 0;
+    syncVideoTime();
+    updatePlayButton();
+  });
+
+  $("btnSaveDraft").addEventListener("click", () => saveDraft(false));
+  $("btnUndo").addEventListener("click", undoLast);
+
   $("btnLoadPreset").addEventListener("click", () => {
+    pushUndo();
     doc = makePreset($("selPreset").value);
     selectKeyframe(0);
     setPresetView("back");
+    saveDraft(true);
     showToast("已载入预设：" + doc.name);
   });
 
+  $("btnInsertHere").addEventListener("click", () => {
+    const existing = findKeyframeIndexAt(currentTime);
+    if (existing >= 0) {
+      selectKeyframe(existing);
+      return showToast("当前时间已有关键帧");
+    }
+    pushUndo();
+    const pose = samplePose(currentTime);
+    if (!pose) return;
+    const kf = cloneKf(pose);
+    kf.time = Math.round(currentTime * 1000) / 1000;
+    kf.label = "MID_" + doc.keyframes.length;
+    doc.keyframes.push(kf);
+    doc.keyframes.sort((a, b) => a.time - b.time);
+    selectKeyframe(doc.keyframes.indexOf(kf));
+    saveDraft(true);
+    showToast(`已在 ${kf.time.toFixed(2)}s 插入新关键帧`);
+  });
+
   $("btnAddKf").addEventListener("click", () => {
+    pushUndo();
     const base = samplePose(currentTime) || doc.keyframes[selectedIdx];
     const next = cloneKf(base);
     next.time = Math.round((doc.keyframes[doc.keyframes.length - 1].time + 0.25) * 100) / 100;
     next.label = "KF" + doc.keyframes.length;
     doc.keyframes.push(next);
     selectKeyframe(doc.keyframes.length - 1);
+    saveDraft(true);
   });
 
   $("btnDupKf").addEventListener("click", () => {
+    pushUndo();
     const cur = doc.keyframes[selectedIdx];
     const copy = cloneKf(cur);
     copy.time = Math.round((cur.time + 0.15) * 100) / 100;
     copy.label = cur.label + "_2";
     doc.keyframes.splice(selectedIdx + 1, 0, copy);
     selectKeyframe(selectedIdx + 1);
+    saveDraft(true);
   });
 
   $("btnDelKf").addEventListener("click", () => {
     if (doc.keyframes.length <= 1) return showToast("至少保留 1 个关键帧");
+    pushUndo();
     doc.keyframes.splice(selectedIdx, 1);
     selectKeyframe(Math.max(0, selectedIdx - 1));
+    saveDraft(true);
   });
 
   $("btnSortKf").addEventListener("click", () => {
+    pushUndo();
     const curRef = doc.keyframes[selectedIdx];
     doc.keyframes.sort((a, b) => a.time - b.time);
     selectKeyframe(Math.max(0, doc.keyframes.indexOf(curRef)));
+    saveDraft(true);
     showToast("已按时间排序");
   });
 
-  $("inpAnimName").addEventListener("input", (e) => { doc.name = e.target.value.trim() || "custom_anim"; });
+  $("inpAnimName").addEventListener("input", (e) => { doc.name = e.target.value.trim() || "custom_anim"; saveDraft(true); });
   $("selWeapon").addEventListener("change", (e) => {
+    pushUndo();
     doc.weapon = e.target.value;
     doc.keyframes.forEach(enforceWeaponConstraints);
+    saveDraft(true);
   });
   $("inpTime").addEventListener("change", (e) => {
+    pushUndo();
     const kf = doc.keyframes[selectedIdx];
     kf.time = Math.max(0, parseFloat(e.target.value) || 0);
     currentTime = kf.time;
     refreshTimeline();
+    saveDraft(true);
   });
   $("inpLabel").addEventListener("input", (e) => {
     doc.keyframes[selectedIdx].label = e.target.value;
     refreshTimeline();
+    saveDraft(true);
   });
-  $("selEasing").addEventListener("change", (e) => { doc.keyframes[selectedIdx].easing = e.target.value; });
-  $("inpYaw").addEventListener("input", (e) => { doc.keyframes[selectedIdx].chestYawDeg = parseFloat(e.target.value) || 0; });
-  $("rngHeadYaw").addEventListener("input", (e) => { doc.keyframes[selectedIdx].headYawDeg = parseFloat(e.target.value) || 0; });
-  $("rngHeadPitch").addEventListener("input", (e) => { doc.keyframes[selectedIdx].headPitchDeg = parseFloat(e.target.value) || 0; });
-  $("rngWeaponRoll").addEventListener("input", (e) => { doc.keyframes[selectedIdx].weaponRollDeg = parseFloat(e.target.value) || 0; });
-  $("chkKfTrail").addEventListener("change", (e) => { doc.keyframes[selectedIdx].trail = e.target.checked; });
+  $("selEasing").addEventListener("change", (e) => { doc.keyframes[selectedIdx].easing = e.target.value; saveDraft(true); });
+  $("inpYaw").addEventListener("input", (e) => { doc.keyframes[selectedIdx].chestYawDeg = parseFloat(e.target.value) || 0; saveDraft(true); });
+  $("rngHeadYaw").addEventListener("input", (e) => { doc.keyframes[selectedIdx].headYawDeg = parseFloat(e.target.value) || 0; saveDraft(true); });
+  $("rngHeadPitch").addEventListener("input", (e) => { doc.keyframes[selectedIdx].headPitchDeg = parseFloat(e.target.value) || 0; saveDraft(true); });
+  $("rngWeaponRoll").addEventListener("input", (e) => { doc.keyframes[selectedIdx].weaponRollDeg = parseFloat(e.target.value) || 0; saveDraft(true); });
+  $("chkKfTrail").addEventListener("change", (e) => { doc.keyframes[selectedIdx].trail = e.target.checked; saveDraft(true); });
   $("chkKfFracture").addEventListener("change", (e) => {
     doc.keyframes[selectedIdx].fracture = e.target.checked;
     refreshTimeline();
+    saveDraft(true);
   });
 
   $("btnLoadVideo").addEventListener("click", () => $("fileVideo").click());
@@ -1068,5 +1247,8 @@
   resizeCanvas();
   selectKeyframe(selectedIdx);
   setPresetView("back");
+  if (bootState.restored) {
+    showToast("已自动恢复上次未完成的草稿进度");
+  }
   requestAnimationFrame(render);
 })();

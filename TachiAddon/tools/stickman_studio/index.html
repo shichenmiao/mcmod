@@ -87,7 +87,7 @@
     <label class="chk"><input type="checkbox" id="chkFollow" checked />镜头跟随</label>
     <label class="chk"><input type="checkbox" id="chkTwoHand" checked />双手握剑</label>
     <label class="chk"><input type="checkbox" id="chkExtraHandles" checked />肘/膝/视线/刃面点</label>
-    <label class="chk"><input type="checkbox" id="chkOnion" checked />洋葱皮</label>
+    <label class="chk" title="显示上一关键帧的半透明残影，方便对比前后两帧的位移与姿势变化"><input type="checkbox" id="chkOnion" checked />洋葱皮(上帧残影)</label>
     <label class="chk"><input type="checkbox" id="chkTrail" checked />剑尖轨迹</label>
     <div class="sep"></div>
     <select id="selPreset" title="加载内置预设">
@@ -96,6 +96,8 @@
     </select>
     <button id="btnLoadPreset">载入预设</button>
     <div class="sep"></div>
+    <button id="btnSaveDraft" title="立即保存进度到浏览器本地缓存 (Ctrl+S)">保存进度</button>
+    <button id="btnUndo" title="撤销上一步 (Ctrl+Z)">撤销</button>
     <button id="btnImport">导入 JSON</button>
     <input type="file" id="fileImport" accept=".json" style="display:none" />
     <button id="btnExport" class="primary">导出 JSON</button>
@@ -107,7 +109,7 @@
       <canvas id="viewport"></canvas>
       <video id="refVideo" muted playsinline style="display:none"></video>
       <div class="hud" id="hud"></div>
-      <div class="hud-help">左键拖彩球调姿势 · <b>按住 Shift</b> 锁竖直上下 · 空白左键旋转 · 右键平移 · 滚轮缩放 · 空格播放</div>
+      <div class="hud-help">左键拖彩球调姿势 · <b>Shift</b> 锁上下 · 拖动时间轴看任意中间过渡帧 · <b>←/→</b> 逐帧步进 · <b>Space</b> 暂停/继续 · <b>Ctrl+S</b> 保存 · <b>Ctrl+Z</b> 撤销</div>
     </div>
 
     <div class="sidebar">
@@ -180,7 +182,8 @@
 
   <div class="bottom">
     <div class="controls">
-      <button id="btnPlay" class="primary">▶ 播放 (Space)</button>
+      <button id="btnPlay" class="primary">▶ 继续播放 (Space)</button>
+      <button id="btnReplay" title="从 0.00s 重新开始播放">↺ 从头播</button>
       <label class="chk"><input type="checkbox" id="chkLoop" checked />循环</label>
       <select id="selSpeed" title="播放倍速">
         <option value="0.25">0.25x 慢放审帧</option>
@@ -188,10 +191,12 @@
         <option value="1" selected>1.0x 原速</option>
       </select>
       <div class="sep"></div>
-      <button id="btnAddKf">+ 新增帧</button>
+      <button id="btnInsertHere" title="在当前红线所在时间把过渡姿势固化为新关键帧">+ 此处插帧</button>
+      <button id="btnAddKf">+ 末尾加帧</button>
       <button id="btnDupKf">复制当前帧</button>
       <button id="btnDelKf" class="danger">删除帧</button>
       <button id="btnSortKf">按时间排序</button>
+      <span id="lblSaveState" style="color:var(--ok);font-size:11px;"></span>
       <span id="lblStats" style="margin-left:auto;color:var(--muted);font-family:Consolas,monospace;"></span>
     </div>
     <div class="timeline" id="timeline">
