@@ -1,6 +1,7 @@
 package com.example.isekai_life.network;
 import com.example.isekai_life.guild.npc.DeskPacket;
 import com.example.isekai_life.guild.npc.BoardFocusPacket;
+import com.example.isekai_life.guild.mainline.MainlinePackets;
 
 import com.example.isekai_life.IsekaiLife;
 import net.minecraft.resources.ResourceLocation;
@@ -41,9 +42,12 @@ public final class NetworkHandler {
      * SyncBossStateMachinePacket、预警区 BossTelegraphZonePacket、QTE 挣脱 BossQteEscapePacket
      * [S2C+C2S]、精神控制 BossMindControlClientPacket、处决演出 BossExecutionCutscenePacket）；
      * <b>31 = 沉浸式委托板</b>（委托板聚焦包 BoardFocusPacket，S2C）；
-     * <b>32 = 首次进入世界的苏醒过场</b>（StartWorldIntroCutscenePacket，S2C）。</p>
+     * <b>32 = 首次进入世界的苏醒过场</b>（StartWorldIntroCutscenePacket，S2C）；
+     * <b>33 = 主线系统 Phase 2A</b>（全量同步 SyncMainlinePacket [S2C]、单任务进度增量
+     * SyncMainlineProgressPacket [S2C]、主线操作意图 MainlineActionPacket [C2S]、
+     * 主线排版保存 SaveMainlineLayoutPacket [C2S]）。</p>
      */
-    private static final String PROTOCOL = "32";
+    private static final String PROTOCOL = "33";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))
@@ -57,6 +61,9 @@ public final class NetworkHandler {
 
     /** 在 {@code FMLCommonSetupEvent#enqueueWork} 里调用。 */
     public static void register() {
+        // 主动初始化 MainlinePackets：它的静态块把 onReloaded / onProgressChanged 回调绑上；
+        // 只引用嵌套 record 不会初始化外层类，必须显式触发一次。
+        MainlinePackets.init();
         int id = 0;
         register(WorkshopActionPacket.class,id++,NetworkDirection.PLAY_TO_SERVER,
                 WorkshopActionPacket::encode,WorkshopActionPacket::decode,WorkshopActionPacket::handle);
@@ -276,6 +283,32 @@ public final class NetworkHandler {
                 StartWorldIntroCutscenePacket::encode,
                 StartWorldIntroCutscenePacket::decode,
                 StartWorldIntroCutscenePacket::handle);
+
+        // ---- 主线系统 Phase 2A（v33 新增，PROTOCOL 已同步改成 "33"）----
+        // 全量同步（S2C）：章节 JSON（writeUtf 上限 262144）+ 每任务进度 + 大厅/权限标志。
+        register(MainlinePackets.SyncMainlinePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                MainlinePackets.SyncMainlinePacket::encode,
+                MainlinePackets.SyncMainlinePacket::decode,
+                MainlinePackets.SyncMainlinePacket::handle);
+
+        // 单任务进度增量（S2C）：进度回调只推给当事玩家一个任务。
+        register(MainlinePackets.SyncMainlineProgressPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                MainlinePackets.SyncMainlineProgressPacket::encode,
+                MainlinePackets.SyncMainlineProgressPacket::decode,
+                MainlinePackets.SyncMainlineProgressPacket::handle);
+
+        // 主线操作意图（C2S）：open / claim / reload / export / reset / ftb_edit。
+        // 所有权限、领奖与配置判定都在服务端重做。
+        register(MainlinePackets.MainlineActionPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                MainlinePackets.MainlineActionPacket::encode,
+                MainlinePackets.MainlineActionPacket::decode,
+                MainlinePackets.MainlineActionPacket::handle);
+
+        // 保存排版（C2S）：仅 OP2+；只改非 COMMAND 奖励节点的 treeX/treeY。
+        register(MainlinePackets.SaveMainlineLayoutPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                MainlinePackets.SaveMainlineLayoutPacket::encode,
+                MainlinePackets.SaveMainlineLayoutPacket::decode,
+                MainlinePackets.SaveMainlineLayoutPacket::handle);
     }
 
     private static <T> void register(Class<T> type, int id, NetworkDirection direction,

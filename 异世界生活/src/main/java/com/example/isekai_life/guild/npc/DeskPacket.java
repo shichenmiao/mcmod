@@ -70,7 +70,7 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
                 row(rows,actions,"前往主线与支线","quests");
             }
             case 1 -> {
-                row(rows,actions,GuildQuestManager.journal(p).replace("ch1_01_guild_foundation","协会奠基").replace("ch1_02_diamond_awakening","钻石觉醒").replace("rank_f_to_e","晋升考核"),"journal");
+                row(rows,actions,GuildQuestManager.journal(p),"journal");
                 for(var entry:com.example.isekai_life.guild.companion.CompanionManager.stories().entrySet()){
                     var n=entry.getValue();
                     String id=entry.getKey();
@@ -80,7 +80,7 @@ public record DeskPacket(int entity,int page,int outfit,String greeting,List<Str
                 }
             }
             case 2 -> {
-                row(rows,actions,"考核进度 · "+GuildQuestManager.journal(p).replace("ch1_01_guild_foundation","协会奠基").replace("ch1_02_diamond_awakening","钻石觉醒").replace("rank_f_to_e","晋升考核"),"journal");
+                row(rows,actions,"考核进度 · "+GuildQuestManager.journal(p),"journal");
                 int rank=Math.max(0,"FEDCBAS".indexOf(d.getString("rank")));
                 int missing=rank*5-d.getInt("completed");
                 row(rows,actions,rank==0?"-请先完成 E 级考核":rank==6?"-已达到最高评级":missing>0?"-还需完成 "+missing+" 单":"+符合晋升条件","advance");

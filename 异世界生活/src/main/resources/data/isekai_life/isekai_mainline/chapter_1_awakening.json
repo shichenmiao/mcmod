@@ -1,0 +1,181 @@
+{
+  "id": "chapter_1_awakening",
+  "order": 1,
+  "title": "第一章 · 协会启程",
+  "subtitle": "从奠基大厅到初次晋升与同行",
+  "icon": "isekai_life:isekai_ledger",
+  "min_hall_level": 0,
+  "min_rank": "F",
+  "required_quests": [],
+  "quests": [
+    {
+      "id": "ch1_01_guild_foundation",
+      "chapter_id": "chapter_1_awakening",
+      "title": "协会奠基",
+      "description": "完成两次公会委托，为冒险者大厅打下最初的根基。",
+      "icon": "isekai_life:isekai_ledger",
+      "tree_x": 0,
+      "tree_y": 0,
+      "requires": [],
+      "require_mode": "ALL",
+      "auto_claim": true,
+      "reward_version": 1,
+      "objectives": [
+        {
+          "type": "commission",
+          "target": "F",
+          "count": 2
+        }
+      ],
+      "rewards": [
+        {
+          "type": "coins",
+          "coins": 300
+        },
+        {
+          "type": "reputation",
+          "reputation": 20
+        }
+      ]
+    },
+    {
+      "id": "ch1_02_diamond_awakening",
+      "chapter_id": "chapter_1_awakening",
+      "title": "钻石觉醒",
+      "description": "深入矿脉，在不使用精准采集的情况下亲手采得钻石矿。",
+      "icon": "isekai_life:isekai_ledger",
+      "tree_x": 120,
+      "tree_y": 0,
+      "requires": [
+        "ch1_01_guild_foundation"
+      ],
+      "require_mode": "ALL",
+      "auto_claim": true,
+      "reward_version": 1,
+      "objectives": [
+        {
+          "type": "mine",
+          "target": "#minecraft:diamond_ores",
+          "count": 1,
+          "max_y": 62,
+          "require_no_silk_touch": true
+        }
+      ],
+      "rewards": [
+        {
+          "type": "coins",
+          "coins": 500
+        },
+        {
+          "type": "reputation",
+          "reputation": 30
+        }
+      ]
+    },
+    {
+      "id": "rank_f_to_e",
+      "chapter_id": "chapter_1_awakening",
+      "title": "晋升考核 · E级",
+      "description": "讨伐娜迦（或远古守卫者），通过 F 级晋升考核。",
+      "icon": "isekai_life:isekai_ledger",
+      "tree_x": 240,
+      "tree_y": 0,
+      "requires": [
+        "ch1_02_diamond_awakening"
+      ],
+      "require_mode": "ALL",
+      "auto_claim": true,
+      "reward_version": 1,
+      "objectives": [
+        {
+          "type": "kill",
+          "target": "twilightforest:naga",
+          "fallback": "minecraft:elder_guardian",
+          "count": 1
+        }
+      ],
+      "rewards": [
+        {
+          "type": "rank",
+          "rank": "E"
+        },
+        {
+          "type": "milestone",
+          "milestone": 2
+        },
+        {
+          "type": "coins",
+          "coins": 1000
+        },
+        {
+          "type": "reputation",
+          "reputation": 50
+        }
+      ]
+    },
+    {
+      "id": "ch1_03_hall_warehouse",
+      "chapter_id": "chapter_1_awakening",
+      "title": "后勤扩容 · 公会仓库",
+      "description": "为公会大厅建造一座公会仓库，扩充后勤容量。",
+      "icon": "isekai_life:isekai_ledger",
+      "tree_x": 240,
+      "tree_y": 90,
+      "requires": [
+        "rank_f_to_e"
+      ],
+      "require_mode": "ALL",
+      "auto_claim": false,
+      "reward_version": 1,
+      "objectives": [
+        {
+          "type": "slot_build",
+          "target": "guild_warehouse",
+          "count": 1
+        }
+      ],
+      "rewards": [
+        {
+          "type": "coins",
+          "coins": 800
+        },
+        {
+          "type": "reputation",
+          "reputation": 30
+        }
+      ]
+    },
+    {
+      "id": "ch1_04_first_companion",
+      "chapter_id": "chapter_1_awakening",
+      "title": "初次结伴",
+      "description": "在大厅中招募第一位冒险伙伴，开始并肩同行。",
+      "icon": "isekai_life:isekai_ledger",
+      "tree_x": 360,
+      "tree_y": 0,
+      "requires": [
+        "rank_f_to_e"
+      ],
+      "require_mode": "ALL",
+      "auto_claim": false,
+      "reward_version": 1,
+      "objectives": [
+        {
+          "type": "companion_recruit",
+          "target": "any",
+          "count": 1
+        }
+      ],
+      "rewards": [
+        {
+          "type": "coins",
+          "coins": 800
+        },
+        {
+          "type": "reputation",
+          "reputation": 40
+        }
+      ]
+    }
+  ]
+}

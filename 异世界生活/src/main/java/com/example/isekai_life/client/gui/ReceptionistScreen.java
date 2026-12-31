@@ -203,6 +203,8 @@ public class ReceptionistScreen extends Screen {
     }
 
     private void story(){
+        addRenderableWidget(new GoldButton(left+w-70,body+6,62,"主线星图",Style.PRIMARY,()->
+                NetworkHandler.sendToServer(new com.example.isekai_life.guild.mainline.MainlinePackets.MainlineActionPacket("open",""))));
         viewport(body+34);
         empty("当前评级暂无可接同伴支线","提升冒险者评级可解锁更多同伴剧情");
         for(int i=0;i<pairedRows();i++){
@@ -495,10 +497,11 @@ public class ReceptionistScreen extends Screen {
                 GuildRenderers.RankBadge.draw(g,x+7,body+7,rank());
                 String journal=label("journal");
                 String stage="当前冒险进度  ·  "+journal.replace(" | ","  ·  ");
-                int pad=Math.max(0,(d-36-font.width(stage))/2);
-                line(g,stage,x+30+pad,body+5,d-36,PAPER);
-                meter(g,x+30,body+18,d-38,rep%100,false);
-                hint(x,body,d,31,journal);
+                int reserve=66,textW=Math.max(24,d-36-reserve);
+                int pad=Math.max(0,(textW-font.width(stage))/2);
+                line(g,stage,x+30+pad,body+5,textW,PAPER);
+                meter(g,x+30,body+18,Math.max(16,d-38-reserve),rep%100,false);
+                hint(x,body,Math.max(1,d-reserve),31,journal);
             }
             case 2->{
                 bank.draw(g,mouseX,mouseY);

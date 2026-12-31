@@ -68,6 +68,7 @@ public class Guild {
                     }
                     say(p,"待领取 "+box.size());
                 }
+                case "mainline" -> com.example.isekai_life.guild.mainline.MainlineCommands.execute(p, a);
                 case "depositAll","deposit","convert","withdraw" -> {
                     boolean desk=h!=null&&local(p,h)&&!h.contains("construction")&&p.blockPosition().closerThan(
                         com.example.isekai_life.guild.builder.GuildBlueprintManager.at(h,0,1,7),9);

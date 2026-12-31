@@ -116,8 +116,10 @@ public class CompanionManager extends SimpleJsonResourceReloadListener {
         if(a[0].equals("advance")){
             int next=rank(p)+1;
             require(next>=2&&next<=6&&person(p).getInt("completed")>=5*(next-1),"需先升 E，之后每 5 单可晋升一级");
-            person(p).putString("rank",RANKS.substring(next,next+1));
+            String nextRank=RANKS.substring(next,next+1);
+            person(p).putString("rank",nextRank);
             say(p,"已晋升 "+RANKS.charAt(next));
+            com.example.isekai_life.guild.mainline.MainlineEventTracker.onRankChanged(p,nextRank);
             return;
         }
         String id=a[1];
@@ -170,5 +172,6 @@ public class CompanionManager extends SimpleJsonResourceReloadListener {
         }
         guests.remove(id);
         say(p,"已招募 "+n.getString("name"));
+        com.example.isekai_life.guild.mainline.MainlineEventTracker.onCompanionRecruited(p,id);
     }
 }

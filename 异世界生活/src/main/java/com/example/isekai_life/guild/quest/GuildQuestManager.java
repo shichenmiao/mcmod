@@ -23,6 +23,9 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 import com.example.isekai_life.guild.currency.IsekaiCurrency;
+import com.example.isekai_life.guild.mainline.MainlineConfigManager;
+import com.example.isekai_life.guild.mainline.MainlineEventTracker;
+import com.example.isekai_life.guild.mainline.MainlineProgressService;
 import com.example.isekai_life.profession.MinerTalent;
 import com.example.isekai_life.profession.Profession;
 import com.example.isekai_life.profession.ProfessionData;
@@ -33,12 +36,16 @@ import static com.example.isekai_life.guild.quest.CommissionTemplateManager.boar
 public class GuildQuestManager extends SimpleJsonResourceReloadListener {
     record Quest(String id,int order,String event,String target,int count,String rank){}
     private static volatile List<Quest> quests=List.of();
+    private static volatile Map<String, JsonObject> legacyRaw = Map.of();
+    public static Map<String, JsonObject> legacyQuestsRaw() { return legacyRaw; }
     public GuildQuestManager(){super(new Gson(),"quests");}
     protected void apply(Map<ResourceLocation,JsonElement> data,ResourceManager rm,ProfilerFiller profiler){
         var list=new ArrayList<Quest>();
+        var raw=new LinkedHashMap<String,JsonObject>();
         data.forEach((id,value)->{
             if(!id.getNamespace().equals("isekai_life"))return;
             var j=value.getAsJsonObject();
+            raw.put(id.getPath(),j);
             String target=j.get("target").getAsString();
             if(j.has("fallback")&&!net.minecraftforge.fml.ModList.get().isLoaded(target.split(":")[0]))
                 target=j.get("fallback").getAsString();
@@ -47,6 +54,7 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
         });
         list.sort(Comparator.comparingInt(Quest::order));
         quests=List.copyOf(list);
+        legacyRaw=Map.copyOf(raw);
     }
     @SubscribeEvent public static void reload(AddReloadListenerEvent e) {
         e.addListener(new GuildQuestManager());
@@ -77,6 +85,8 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
         return rank.length()==1&&ranks.indexOf(rank)>=0&&ranks.indexOf(rank)<=current;
     }
     public static String journal(ServerPlayer p) {
+        if(!MainlineConfigManager.snapshot().chapters().isEmpty())
+            return MainlineProgressService.journalSummary(p);
         var d=person(p);
         String result="评级 "+(d.contains("rank")?d.getString("rank"):"F")+" 声望 "+d.getInt("reputation");
         for(var q:quests) if(!d.getBoolean(q.id)) return result+" | "+q.id+" "+GuildLabels.label(q.target)+" "+d.getInt(q.id+"_progress")+"/"+q.count;
@@ -86,16 +96,18 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
         var h=GuildHallSavedData.get(p).find(p.getUUID());
         if(h==null)return;
         var d=person(p);
-        for(var q:quests) if(!d.getBoolean(q.id)) {
-            if(!q.event.equals(event)||!q.target.equals(target))break;
-            int n=d.getInt(q.id+"_progress")+1;
-            d.putInt(q.id+"_progress",n);
-            if(n>=q.count) {
-                d.putBoolean(q.id,true);
-                if(!q.rank.isEmpty()) d.putString("rank",q.rank);
-                say(p,"已完成 "+q.id+" · "+journal(p));
+        if(MainlineConfigManager.snapshot().chapters().isEmpty()) {
+            for(var q:quests) if(!d.getBoolean(q.id)) {
+                if(!q.event.equals(event)||!q.target.equals(target))break;
+                int n=d.getInt(q.id+"_progress")+1;
+                d.putInt(q.id+"_progress",n);
+                if(n>=q.count) {
+                    d.putBoolean(q.id,true);
+                    if(!q.rank.isEmpty()) d.putString("rank",q.rank);
+                    say(p,"已完成 "+q.id+" · "+journal(p));
+                }
+                break;
             }
-            break;
         }
         if(d.getBoolean("rank_f_to_e")) {
             int milestone=Math.min(5,2+d.getInt("completed")/5);
@@ -182,6 +194,7 @@ public class GuildQuestManager extends SimpleJsonResourceReloadListener {
         d.putInt("completed",d.getInt("completed")+1);
         d.putInt("reputation",d.getInt("reputation")+10);
         progress(p,"complete","F");
+        MainlineEventTracker.onCommissionCompleted(p,card.getString("rank"));
     }
     /** 把玩家背包（含副手）中所有委托羊皮纸与服务端 orders 的最新进度/状态对齐。 */
     public static void syncParchments(ServerPlayer p) {

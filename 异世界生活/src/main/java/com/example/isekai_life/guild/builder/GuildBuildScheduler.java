@@ -220,5 +220,9 @@ public class GuildBuildScheduler {
         h.remove("construction");
         active.remove(j);
         db.setDirty();
+        for(ServerPlayer member:l.getServer().getPlayerList().getPlayers()) {
+            if(h.getCompound("members").contains(member.getUUID().toString()))
+                com.example.isekai_life.guild.mainline.MainlineEventTracker.onHallStateChanged(member,h);
+        }
     }
 }

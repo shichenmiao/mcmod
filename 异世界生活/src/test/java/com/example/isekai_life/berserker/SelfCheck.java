@@ -85,6 +85,8 @@ public final class SelfCheck {
         failures += WorldIntroCutsceneChecks.run();
         // 异世界行囊系统：10 款行囊、5 插件、5 挂件、127 安全扩容、灵墨分流与资源完整性。
         failures += com.example.isekai_life.backpack.BackpackChecks.run();
+        // 冒险者大厅可配置主线系统：纯数据模型、三层合并、DFS 环检测与 OP2 命令保护。
+        failures += com.example.isekai_life.guild.MainlineChecks.run();
         System.exit(failures == 0 ? 0 : 1);
     }
 }
