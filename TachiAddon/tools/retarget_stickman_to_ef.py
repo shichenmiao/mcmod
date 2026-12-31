@@ -18,6 +18,10 @@ import sys
 import zipfile
 BEGIN=Vector((0,0,-.2))
 TIP=Vector((0,-.24,-1.8))
+AXIS=(TIP-BEGIN).normalized()
+# In Minecraft item/generated + greatsword thirdperson_righthand [0,-90,55] + Epic Fight RenderItemBase Rx(-90):
+# Tool_R local +X is the flat blade-face normal (thickness); the blade width/cutting edge lies in the local YZ plane.
+EDGE_LOCAL=Vector((0,AXIS.z,-AXIS.y)).normalized()
 
 def calibrate(bones):
     with zipfile.ZipFile(BASE/'libs/epic-fight-20.14.17-mc1.20.1-forge.jar') as jar:
@@ -98,9 +102,11 @@ def basis(p):
     return d,edge
 
 def weapon(p):
-    d,x=basis(p)
-    # R maps local X to the studio edge, and the guard-to-tip ray to d.
-    y=(x.cross(d)*1.6-d*.24).normalized()
+    d,edge=basis(p)
+    # R maps local AXIS (guard->tip) to d, local EDGE_LOCAL (cutting edge in YZ plane) to studio edge,
+    # and local +X (blade flat normal) to edge x d.
+    x=edge.cross(d).normalized()
+    y=(AXIS.y*d+EDGE_LOCAL.y*edge).normalized()
     m=Matrix((x,y,x.cross(y))).transposed().to_4x4()
     m.translation=p['swordTip']-m.to_3x3()@TIP
     return m
@@ -267,8 +273,8 @@ def main():
                 origin=p['chest']+Vector((math.cos(yaw),-math.sin(yaw),0))*(sign*.24)
                 shoulder_slide=max(shoulder_slide,(pb['Arm_'+s].head-origin).length)
                 foot_error=max(foot_error,(pb['Leg_'+s].tail-p['foot'+s]).length)
-            d,x=basis(p)
-            roll_error=max(roll_error,(tool.col[0].xyz-x).length)
+            d,edge=basis(p)
+            roll_error=max(roll_error,(tool.to_3x3()@EDGE_LOCAL-edge).length)
             assert ((tool@TIP-tool@BEGIN).normalized()-d).length<1e-4
             if c!='slash': continue
             for k in keys:
@@ -305,7 +311,7 @@ def main():
 
 ## 标定与限制
 
-20.14.17 JAR 的 iron_greatsword 护手 (0,0,-0.2) 至剑尖 (0,-0.24,-1.8)。hold_greatsword 首帧剑尖相对手腕 Z {rise:.6f} > 0.4，世界 Z {official_z:.6f}。按工作室 getWeaponBasis 对齐局部 X 与刃宽方向，以剑尖定位 Tool_R，护手靠近右手。预览两端与骨骼坐标最大差 {mesh_error:.8f}，刃宽单位向量最大差 {roll_error:.8f}。
+20.14.17 JAR 的 iron_greatsword 护手 (0,0,-0.2) 至剑尖 (0,-0.24,-1.8)。hold_greatsword 首帧剑尖相对手腕 Z {rise:.6f} > 0.4，世界 Z {official_z:.6f}。按工作室 getWeaponBasis 将官方 Tool_R 局部 YZ 刃面轴对齐刃宽方向（局部 X 为剑身厚度法线），以剑尖定位 Tool_R，护手靠近右手。预览两端与骨骼坐标最大差 {mesh_error:.8f}，刃宽单位向量最大差 {roll_error:.8f}。
 
 四肢使用原稿世界极向点与模板骨长。超出臂展时移动肩部起点，最大补偿 {shoulder_slide:.5f} 格。脚超出腿长时限制到可达距离，最大偏差 {foot_error:.5f} 格。按胸偏航叠加头部偏航、独立俯仰计算视线，单位向量最大偏差 {gaze_error:.8f}。呼吸和顿挫由前两姿势派生。模板及导出脚本哈希未变。未做游戏实测。
 """,encoding='utf8')
@@ -337,10 +343,9 @@ def setup(scene,rig):
         bpy.ops.mesh.primitive_cube_add(size=1,location=loc); o=bpy.context.object
         o.name=name; o.scale=scale; o.data.materials.append(material); return o
 
-    # Vertex coordinates are exact Tool_R coordinates. A tapered tip makes
-    # the measured endpoint the physical point of contact.
-    axis=(TIP-BEGIN).normalized()
-    across=Vector((1,0,0)); normal=axis.cross(across)
+    # Vertex coordinates are exact Tool_R coordinates (blade plane in YZ, thickness along X).
+    axis=AXIS
+    across=EDGE_LOCAL; normal=Vector((1,0,0))
     verts=[p+across*x+normal*z for p in (BEGIN,TIP-axis*.20)
            for x,z in [(-.115,-.03),(.115,-.03),(.115,.03),(-.115,.03)]]
     faces=[(3,2,1,0)]
@@ -351,7 +356,7 @@ def setup(scene,rig):
     mesh.from_pydata(verts+[TIP],[],faces)
     blade=bpy.data.objects.new('EF blade',mesh)
     scene.collection.objects.link(blade); mesh.materials.append(steel)
-    for o in (blade,cube('Guard',BEGIN,(.455,.085,.07),gold),
+    for o in (blade,cube('Guard',BEGIN,(.085,.455,.07),gold),
               cube('Grip',(0,0,.05),(.075,.075,.5),gold)):
         o.parent=rig; o.parent_type='BONE'; o.parent_bone='Tool_R'
         o.location.y-=rig.data.bones['Tool_R'].length
