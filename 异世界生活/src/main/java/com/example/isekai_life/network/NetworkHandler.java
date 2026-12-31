@@ -40,9 +40,10 @@ public final class NetworkHandler {
      * <b>29 = B-01 大罪 Boss 底座</b>（开场运镜 BossIntroCameraPacket、状态同步
      * SyncBossStateMachinePacket、预警区 BossTelegraphZonePacket、QTE 挣脱 BossQteEscapePacket
      * [S2C+C2S]、精神控制 BossMindControlClientPacket、处决演出 BossExecutionCutscenePacket）；
-     * <b>31 = 沉浸式委托板</b>（委托板聚焦包 BoardFocusPacket，S2C）。</p>
+     * <b>31 = 沉浸式委托板</b>（委托板聚焦包 BoardFocusPacket，S2C）；
+     * <b>32 = 首次进入世界的苏醒过场</b>（StartWorldIntroCutscenePacket，S2C）。</p>
      */
-    private static final String PROTOCOL = "31";
+    private static final String PROTOCOL = "32";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))
@@ -268,6 +269,13 @@ public final class NetworkHandler {
                 BoardFocusPacket::encode,
                 BoardFocusPacket::decode,
                 BoardFocusPacket::handle);
+
+        // ---- 首次进入世界苏醒过场（v32 新增，PROTOCOL 已同步改成 "32"）----
+        // 登录时由 WorldIntroCutsceneHandler 下发；客户端只按包决定开始/强制重播。
+        register(StartWorldIntroCutscenePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                StartWorldIntroCutscenePacket::encode,
+                StartWorldIntroCutscenePacket::decode,
+                StartWorldIntroCutscenePacket::handle);
     }
 
     private static <T> void register(Class<T> type, int id, NetworkDirection direction,

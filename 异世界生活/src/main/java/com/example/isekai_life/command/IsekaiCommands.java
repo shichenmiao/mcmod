@@ -22,6 +22,7 @@ import com.example.isekai_life.data.PlayerData;
 import com.example.isekai_life.glyph.GlyphHandler;
 import com.example.isekai_life.glyph.GlyphRules;
 import com.example.isekai_life.glyph.IsekaiGlyph;
+import com.example.isekai_life.intro.WorldIntroCutsceneHandler;
 import com.example.isekai_life.oath.BloodOath;
 import com.example.isekai_life.skill.AssassinHandler;
 import com.example.isekai_life.skill.MagicianEffects;
@@ -197,6 +198,13 @@ public final class IsekaiCommands {
                 .then(Commands.literal("brewing")
                         .executes(IsekaiCommands::brewingLook)
                         .then(Commands.literal("catalog").executes(IsekaiCommands::brewingCatalog)))
+                // 首次进入世界的苏醒过场：/isekai intro replay|reset（OP 2）
+                .then(Commands.literal("intro")
+                        .requires(source -> source.hasPermission(2))
+                        .then(Commands.literal("replay")
+                                .executes(IsekaiCommands::replayWorldIntro))
+                        .then(Commands.literal("reset")
+                                .executes(IsekaiCommands::resetWorldIntro)))
                 .then(Commands.literal("debug")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.literal("pool")
@@ -808,6 +816,24 @@ public final class IsekaiCommands {
                 BrewingCatalog.summary().get("enhance"),
                 BrewingCatalog.summary().get("modifier"),
                 BrewingCatalog.summary().get("items")));
+        return 1;
+    }
+
+    // ------------------------------------------------------------------
+    // /isekai intro（OP 2）：苏醒过场重播 / 重置
+    // ------------------------------------------------------------------
+
+    private static int replayWorldIntro(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        WorldIntroCutsceneHandler.replay(player);
+        reply(context, Component.translatable("isekai.command.intro.replayed"));
+        return 1;
+    }
+
+    private static int resetWorldIntro(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        WorldIntroCutsceneHandler.reset(player);
+        reply(context, Component.translatable("isekai.command.intro.reset"));
         return 1;
     }
 }

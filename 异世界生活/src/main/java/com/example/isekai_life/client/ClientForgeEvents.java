@@ -116,6 +116,9 @@ public final class ClientForgeEvents {
         // P3-2 Boss 过场拉镜：active / 进度 / 起点终点全是本存档的临时状态。
         // 不清的话「过场中掉线 → 重连」会带着上一局的拉镜继续跑，镜头几秒内不受控制。
         ClientCameraTransitionHandler.reset();
+        // 初次苏醒过场（112 tick）：active / 跳过快照 / 临时第一人称都是本存档的临时状态，
+        // 掉线时一并清理并恢复进入过场前的相机视角。
+        ClientWorldIntroCutsceneHandler.reset();
         // 侧键5 的长按计时是纯客户端边沿状态：换存档时若正按着，计数不清会让新存档的第一下
         // 按键被当成「已经按了很久」，一进游戏就弹轮盘。
         resetSide5TrapState();

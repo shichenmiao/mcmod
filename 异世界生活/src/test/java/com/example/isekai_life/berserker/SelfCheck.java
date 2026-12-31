@@ -2,6 +2,7 @@ package com.example.isekai_life.berserker;
 
 import com.example.isekai_life.brewing.BrewingRulesChecks;
 import com.example.isekai_life.glyph.GlyphChecks;
+import com.example.isekai_life.intro.WorldIntroCutsceneChecks;
 import com.example.isekai_life.oath.ClassCatalogChecks;
 import com.example.isekai_life.profession.AlchemistTalentChecks;
 import com.example.isekai_life.profession.ForgesmithChecks;
@@ -80,6 +81,8 @@ public final class SelfCheck {
         failures += com.example.isekai_life.skill.BossProgressionChecks.run();
         // P3-2 Boss 过场拉镜：时长钳制、角度最短弧、缓出插值的边界。
         failures += com.example.isekai_life.skill.CameraTransitionChecks.run();
+        // 首次进入世界的苏醒过场：112 tick 分镜关键时间点、缓动连续性与终点归零。
+        failures += WorldIntroCutsceneChecks.run();
         // 异世界行囊系统：10 款行囊、5 插件、5 挂件、127 安全扩容、灵墨分流与资源完整性。
         failures += com.example.isekai_life.backpack.BackpackChecks.run();
         System.exit(failures == 0 ? 0 : 1);

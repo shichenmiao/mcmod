@@ -139,8 +139,11 @@ dependencies {
 
     // 「新生魔艺」：牧师法术侧的事件入口（见 compat/ArsNouveauListener）。
     // 同样只 compileOnly —— 编译期能引用到它的类型，运行时不打包、没装也不影响启动。
+    def arsNouveauFallback = file('../.maven-local/compileOnly/ars_nouveau-1.20.1-4.12.7-all.jar')
     if (arsNouveauJar.exists()) {
         compileOnly files(arsNouveauJar)
+    } else if (arsNouveauFallback.exists()) {
+        compileOnly files(arsNouveauFallback)
     }
 }
 

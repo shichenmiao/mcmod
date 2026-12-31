@@ -1045,5 +1045,8 @@
   "tooltip.isekai_life.charm_senior_badge": "Guild Charm: boosts Guild commission coin payouts by +10%.",
   "tooltip.isekai_life.charm_senior_badge.usage": "Hang on a backpack hook or wear in a charm slot.",
   "tooltip.isekai_life.charm_feather_clasp": "Protection Charm: reduces fall damage by 25% and makes the carrying backpack immune to lava, fire, and explosions when dropped.",
-  "tooltip.isekai_life.charm_feather_clasp.usage": "Hang on a backpack hook or wear in a charm slot; dropped packs float in lava."
+  "tooltip.isekai_life.charm_feather_clasp.usage": "Hang on a backpack hook or wear in a charm slot; dropped packs float in lava.",
+  "isekai.intro.skip_hint": "Press ESC to skip",
+  "isekai.command.intro.replayed": "Replaying the awakening intro",
+  "isekai.command.intro.reset": "Awakening intro reset: it will play again on next world join"
 }

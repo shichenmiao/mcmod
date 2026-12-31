@@ -144,6 +144,7 @@ public final class ClientBackpackAnimHandler {
     private static float look() {
         Minecraft mc = Minecraft.getInstance();
         if (!firstPerson(mc) || ClientCameraTransitionHandler.isActive()
+                || ClientWorldIntroCutsceneHandler.isActive()
                 || mc.screen instanceof GuildBoardScreen || mc.screen instanceof ParchmentReadScreen) return 0;
         return ease(phase(now()));
     }

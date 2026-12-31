@@ -1045,5 +1045,8 @@
   "tooltip.isekai_life.charm_senior_badge": "公会荣誉挂件：完成冒险者大厅委托任务时，结算货币奖励额外 +10%。",
   "tooltip.isekai_life.charm_senior_badge.usage": "挂入行囊挂扣槽或佩戴于护符槽，可与矿工地脉行商天赋叠加。",
   "tooltip.isekai_life.charm_feather_clasp": "防护探索挂件：受到的摔落伤害减免 25%，且令挂载本饰品的行囊掉落在世界时免疫岩浆、火焰与爆炸。",
-  "tooltip.isekai_life.charm_feather_clasp.usage": "挂入行囊挂扣槽或佩戴于护符槽；行囊落入岩浆会自动上浮。"
+  "tooltip.isekai_life.charm_feather_clasp.usage": "挂入行囊挂扣槽或佩戴于护符槽；行囊落入岩浆会自动上浮。",
+  "isekai.intro.skip_hint": "按 ESC 跳过",
+  "isekai.command.intro.replayed": "已重新播放苏醒过场",
+  "isekai.command.intro.reset": "已重置苏醒过场：下次进入世界时将再次播放"
 }

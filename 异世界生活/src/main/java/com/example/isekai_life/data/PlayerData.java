@@ -238,6 +238,27 @@ public final class PlayerData {
         tag(player).putInt(NBT_SCROLL_USED, Math.max(0, value));
     }
 
+    /**
+     * 首次进入世界的苏醒过场是否已经播放过。
+     *
+     * <p>缺省键视为 false（老存档会因此补播一次）；不需要 schema 迁移。</p>
+     */
+    public static final String NBT_WORLD_INTRO_WATCHED = "isekai:world_intro_watched";
+
+    // ------------------------------------------------------------------
+    // 首次进入世界的苏醒过场（一次性演出；无需 schema 迁移）
+    // ------------------------------------------------------------------
+
+    /** 是否已经播放过首次进入世界的苏醒过场。 */
+    public static boolean hasWatchedWorldIntro(Player player) {
+        return tag(player).getBoolean(NBT_WORLD_INTRO_WATCHED);
+    }
+
+    /** 记录苏醒过场是否已经播放（true=不再自动触发；false=下次登录再播）。 */
+    public static void setWatchedWorldIntro(Player player, boolean watched) {
+        tag(player).putBoolean(NBT_WORLD_INTRO_WATCHED, watched);
+    }
+
     // ------------------------------------------------------------------
     // 初始化与迁移
     // ------------------------------------------------------------------
@@ -364,6 +385,7 @@ public final class PlayerData {
         copyKey(source, target, NBT_MILESTONE_GRANTED);
         copyKey(source, target, NBT_SCROLL_USED);
         copyKey(source, target, NBT_GLYPH_ANCHOR);
+        copyKey(source, target, NBT_WORLD_INTRO_WATCHED);
         copyKey(source, target, "isekai:guild");
     }
 
