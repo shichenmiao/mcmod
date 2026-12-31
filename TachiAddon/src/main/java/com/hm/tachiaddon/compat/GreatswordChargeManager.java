@@ -12,6 +12,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import yesman.epicfight.api.animation.AnimationPlayer;
@@ -62,6 +63,9 @@ public final class GreatswordChargeManager {
 
     /** 每个玩家当前已挂载监听的 PlayerEventListener 实例，用于换 patch（重生/克隆）后识别并重挂。 */
     private static final Map<UUID, PlayerEventListener> ATTACHED = new ConcurrentHashMap<>();
+
+    /** 大剑蓄力期间独立的服务端水平锚点（与太刀纳刀锁彻底隔离，避免跨技能豁免泄漏或释放回拉）。 */
+    private static final Map<UUID, double[]> CHARGE_ANCHORS = new ConcurrentHashMap<>();
 
     private static final class Session {
         int stage;
@@ -117,9 +121,23 @@ public final class GreatswordChargeManager {
         }
     }
 
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        SESSIONS.clear();
+        DUE_HOLD_TICK.clear();
+        ATTACHED.clear();
+        CHARGE_ANCHORS.clear();
+    }
+
     private static void resetSession(UUID uuid) {
         SESSIONS.remove(uuid);
         DUE_HOLD_TICK.remove(uuid);
+        CHARGE_ANCHORS.remove(uuid);
+    }
+
+    /** 服务端权威判定：该玩家当前是否处于大剑蓄力会话中。 */
+    public static boolean isCharging(Player player) {
+        return player != null && SESSIONS.containsKey(player.getUUID());
     }
 
     private static void attachListener(ServerPlayer player) {
@@ -211,6 +229,9 @@ public final class GreatswordChargeManager {
             return;
         }
 
+        // 蓄力期间服务端锚点兜底（与太刀纳刀锚点隔离，不吃拔刀斩豁免）
+        SheathLock.enforceAnchor(player, CHARGE_ANCHORS);
+
         session.chargeTicks++;
         int newStage = GreatswordChargeLogic.stageForTicks(session.chargeTicks);
         if (newStage > session.stage) {
@@ -261,8 +282,10 @@ public final class GreatswordChargeManager {
         }
         UUID uuid = player.getUUID();
         DUE_HOLD_TICK.remove(uuid);
+        CHARGE_ANCHORS.remove(uuid);
         Session session = new Session(1, 0);
         SESSIONS.put(uuid, session);
+        SheathLock.enforceAnchor(player, CHARGE_ANCHORS);
         onStageEntered(player, patch, session.stage);
     }
 
@@ -274,6 +297,7 @@ public final class GreatswordChargeManager {
         UUID uuid = player.getUUID();
         Session session = SESSIONS.remove(uuid);
         DUE_HOLD_TICK.remove(uuid);
+        CHARGE_ANCHORS.remove(uuid);
         if (session == null) {
             return;
         }
@@ -294,6 +318,7 @@ public final class GreatswordChargeManager {
         UUID uuid = player.getUUID();
         Session removed = SESSIONS.remove(uuid);
         DUE_HOLD_TICK.remove(uuid);
+        CHARGE_ANCHORS.remove(uuid);
         if (removed == null) {
             return;
         }

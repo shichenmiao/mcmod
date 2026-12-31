@@ -77,7 +77,9 @@ public final class GreatswordChargeInputHandler {
         ensureClientListener(playerPatch);
 
         boolean uiBlocked = minecraft.screen != null || minecraft.getConnection() == null;
-        boolean canCharge = !uiBlocked && playerPatch != null && playerPatch.isEpicFightMode()
+        boolean canCharge = !uiBlocked && player.isAlive() && player.hurtTime <= 0
+                && playerPatch != null && playerPatch.isEpicFightMode()
+                && !playerPatch.getEntityState().hurt()
                 && isHoldingGreatsword(player);
 
         if (!canCharge) {
@@ -85,6 +87,7 @@ public final class GreatswordChargeInputHandler {
                 TachiNetwork.sendToServer(new GreatswordChargePacket(GreatswordChargePacket.Action.CANCEL));
             }
             resetLocal();
+            SheathLockClient.releaseGreatswordChargeLock(player);
             return;
         }
 
@@ -97,6 +100,7 @@ public final class GreatswordChargeInputHandler {
                 TachiNetwork.sendToServer(new GreatswordChargePacket(GreatswordChargePacket.Action.RELEASE));
             }
             resetLocal();
+            SheathLockClient.releaseGreatswordChargeLock(player);
             return;
         }
 

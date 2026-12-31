@@ -39,15 +39,19 @@ public final class SheathLockClient {
     /** 恒为零的输入：Input#tick 是空实现，字段永远是 false / 0 */
     private static final Input NO_INPUT = new Input();
 
-    /** 客户端玩家的纳刀锚点（x, z），仅锁定期间存在 */
+    /** 客户端玩家的纳刀锚点（x, z），仅太刀纳刀锁定期间存在 */
     private static final Map<UUID, double[]> CLIENT_ANCHORS = new ConcurrentHashMap<>();
 
-    /** 客户端拔刀斩豁免截止时间（gameTime），与服务端表完全独立 */
+    /** 客户端玩家的大剑蓄力锚点（x, z），与太刀纳刀锚点/豁免表彻底隔离 */
+    private static final Map<UUID, double[]> CHARGE_CLIENT_ANCHORS = new ConcurrentHashMap<>();
+
+    /** 客户端拔刀斩豁免截止时间（gameTime），仅作用于太刀纳刀锁 */
     private static final Map<UUID, Long> CLIENT_EXEMPT_UNTIL = new ConcurrentHashMap<>();
 
     /** 被替换 Input 的客户端玩家与其原 Input（换成单人/掉线时清理） */
     private static LocalPlayer lockedPlayer;
     private static Input originalInput;
+    private static String activeLockReason;
 
     private SheathLockClient() {
     }
@@ -60,6 +64,21 @@ public final class SheathLockClient {
         long until = player.level().getGameTime() + Math.max(1, ticks);
         CLIENT_EXEMPT_UNTIL.put(player.getUUID(), until);
         CLIENT_ANCHORS.remove(player.getUUID());
+    }
+
+    /**
+     * 大剑蓄力松开/取消当 tick 立即释放大剑锚点与输入锁，防止同 tick 残留旧锚点回拉蓄力斩位移。
+     */
+    static void releaseGreatswordChargeLock(LocalPlayer player) {
+        if (player == null) {
+            return;
+        }
+        CHARGE_CLIENT_ANCHORS.remove(player.getUUID());
+        boolean sheathStillLocked = TachiComboSkill.isSheathed(player)
+                && !SheathLock.isExempt(player, CLIENT_EXEMPT_UNTIL);
+        if (!sheathStillLocked) {
+            restoreInput();
+        }
     }
 
     @SubscribeEvent
@@ -77,18 +96,30 @@ public final class SheathLockClient {
             // 开着界面时不改 Input（避免在 GUI 里把玩家"卡"成零输入后恢复错实例）
             return;
         }
-        if (!TachiComboSkill.isSheathed(player)) {
-            restoreInput();
-            CLIENT_ANCHORS.remove(player.getUUID());
-            return;
+
+        UUID uuid = player.getUUID();
+        boolean sheathLocked = TachiComboSkill.isSheathed(player)
+                && !SheathLock.isExempt(player, CLIENT_EXEMPT_UNTIL);
+        boolean chargeLocked = GreatswordChargeInputHandler.isCharging();
+
+        if (!sheathLocked) {
+            CLIENT_ANCHORS.remove(uuid);
         }
-        if (SheathLock.isExempt(player, CLIENT_EXEMPT_UNTIL)) {
-            // 拔刀斩正在放：位移交给 EF 的 root motion，别钉坐标
+        if (!chargeLocked) {
+            CHARGE_CLIENT_ANCHORS.remove(uuid);
+        }
+
+        if (!sheathLocked && !chargeLocked) {
+            restoreInput();
             return;
         }
 
-        lockClientInput(player);
-        SheathLock.enforceAnchor(player, CLIENT_ANCHORS);
+        lockClientInput(player, chargeLocked ? "greatsword_charge" : "sheath");
+        if (sheathLocked) {
+            SheathLock.enforceAnchor(player, CLIENT_ANCHORS);
+        } else {
+            SheathLock.enforceAnchor(player, CHARGE_CLIENT_ANCHORS);
+        }
     }
 
     /** 掉线 / 换存档时把 Input 还回去，避免把原实例带进下一个玩家 */
@@ -96,13 +127,15 @@ public final class SheathLockClient {
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         restoreInput();
         CLIENT_ANCHORS.clear();
+        CHARGE_CLIENT_ANCHORS.clear();
         CLIENT_EXEMPT_UNTIL.clear();
     }
 
     // ---------------- 零输入 ----------------
 
-    private static void lockClientInput(LocalPlayer player) {
+    private static void lockClientInput(LocalPlayer player, String reason) {
         if (lockedPlayer == player && player.input == NO_INPUT) {
+            activeLockReason = reason;
             return;
         }
         if (lockedPlayer != player) {
@@ -111,8 +144,10 @@ public final class SheathLockClient {
             originalInput = player.input;
         }
         player.input = NO_INPUT;
+        activeLockReason = reason;
         // 只在状态变化时打一条，方便真机确认"客户端确实锁上了"
-        Tachiaddon.LOGGER.info("[tachiaddon] client input locked for sheath (was {})", originalInput.getClass().getSimpleName());
+        Tachiaddon.LOGGER.info("[tachiaddon] client input locked for {} (was {})",
+                activeLockReason, originalInput.getClass().getSimpleName());
     }
 
     private static void restoreInput() {
@@ -121,5 +156,6 @@ public final class SheathLockClient {
         }
         lockedPlayer = null;
         originalInput = null;
+        activeLockReason = null;
     }
 }

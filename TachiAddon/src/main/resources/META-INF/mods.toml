@@ -9,6 +9,16 @@ displayName="${mod_name}"
 authors="${mod_authors}"
 description='''${mod_description}'''
 
+[[mods]]
+modId="efperfectblock"
+version="1.5.2"
+displayName="Epic Fight: Perfect Block"
+authors="heimaoshichen"
+description='''Merged into TachiAddon: Epic Fight perfect block/dodge feedback, WOM counter integration, and skill editor filter.'''
+
+[[mixins]]
+config="efperfectblock.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId="forge"
     mandatory=true
@@ -43,5 +53,40 @@ modId="cdmoveset"
 modId="invincible"
     mandatory=true
     versionRange="[20.14.8,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.efperfectblock]]
+    modId="forge"
+    mandatory=true
+    versionRange="${forge_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.efperfectblock]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.efperfectblock]]
+    modId="epicfight"
+    mandatory=true
+    versionRange="[20.14.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.efperfectblock]]
+    modId="wom"
+    mandatory=false
+    versionRange="[2.0.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.efperfectblock]]
+    modId="efn"
+    mandatory=false
+    versionRange="[3.4.0,)"
     ordering="AFTER"
     side="BOTH"

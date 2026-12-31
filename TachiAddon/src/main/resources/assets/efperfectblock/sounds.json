@@ -1,0 +1,14 @@
+{
+  "perfect_block": {
+    "subtitle": "subtitles.efperfectblock.perfect_block",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.pling",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 1.0,
+        "attenuation_distance": 16
+      }
+    ]
+  }
+}
