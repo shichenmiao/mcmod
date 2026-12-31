@@ -50,7 +50,7 @@ public final class ClientBackpackAnimHandler {
     private static Palette colors;
     private static double start;
     private static float from, duration;
-    private static Frame pendingHands;
+    private static Frame pendingFrame;
     private static float partialTick;
 
     private ClientBackpackAnimHandler() {}
@@ -63,7 +63,7 @@ public final class ClientBackpackAnimHandler {
         if (mc.level != null && mc.player != null && mc.player.isAlive()) return true;
         state = State.IDLE;
         active = null;
-        pendingHands = null;
+        pendingFrame = null;
         bounds = null;
         return false;
     }
@@ -101,7 +101,7 @@ public final class ClientBackpackAnimHandler {
         start = time;
         active = (AbstractContainerScreen<?>) next;
         bounds = null; // init() has not positioned the new container yet.
-        pendingHands = null;
+        pendingFrame = null;
         LocalPlayer player = mc.player;
         boolean combat = player.hurtTime > 0
                 || player.tickCount - player.getLastHurtByMobTimestamp() < COMBAT_WINDOW;
@@ -119,7 +119,7 @@ public final class ClientBackpackAnimHandler {
         if (!valid(mc) || active == null) return;
         if (bounds == null) bounds = Bounds.read(active);
         active = null;
-        pendingHands = null;
+        pendingFrame = null;
         double time = now();
         from = phase(time);
         start = time;
@@ -171,7 +171,7 @@ public final class ClientBackpackAnimHandler {
         float lift = ease(t / LIFT_PORTION);
         float stretch = ease((t - LIFT_PORTION) / (1 - LIFT_PORTION));
         float scale = Math.min(g.guiHeight(), bounds.right - bounds.left) * GUI_ARM_SCALE;
-        float center = Mth.lerp(lift, g.guiHeight() + scale, (bounds.top + bounds.bottom) * 0.5F);
+        float center = Mth.lerp(lift, g.guiHeight() + CLOSED_HEIGHT, (bounds.top + bounds.bottom) * 0.5F);
         float sway = stretch * scale * HAND_BREATH * (float) Math.sin(time * BREATH_RAD_PER_TICK);
         return new Frame(Math.round(Mth.lerp(stretch, center, bounds.top)),
                 Math.round(Mth.lerp(stretch, center, bounds.bottom)), stretch, sway, scale);
@@ -182,15 +182,14 @@ public final class ClientBackpackAnimHandler {
         if (active == null || event.getScreen() != active || !firstPerson(Minecraft.getInstance())) return;
         bounds = Bounds.read(active);
         partialTick = event.getPartialTick();
-        pendingHands = frame(event.getGuiGraphics());
-        shell(event.getGuiGraphics(), pendingHands);
+        pendingFrame = frame(event.getGuiGraphics());
     }
 
-    // Vanilla draws tooltips inside render(). Submit hands once, before the first
+    // Vanilla draws tooltips inside render(). Submit the pack and hands once, before the first
     // tooltip if present, so even translucent tooltip backgrounds composite last.
     @SubscribeEvent
     public static void tooltip(RenderTooltipEvent.Pre event) {
-        if (pendingHands != null && Minecraft.getInstance().screen == active) drawPending(event.getGraphics());
+        if (pendingFrame != null && Minecraft.getInstance().screen == active) drawPending(event.getGraphics());
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -199,9 +198,9 @@ public final class ClientBackpackAnimHandler {
     }
 
     private static void drawPending(GuiGraphics g) {
-        Frame f = pendingHands;
-        pendingHands = null;
-        if (f != null && firstPerson(Minecraft.getInstance())) hands(g, f, partialTick);
+        Frame f = pendingFrame;
+        pendingFrame = null;
+        if (f != null && firstPerson(Minecraft.getInstance())) drawPack(g, f, partialTick);
     }
 
     @SubscribeEvent
@@ -211,93 +210,105 @@ public final class ClientBackpackAnimHandler {
         GuiGraphics g = event.getGuiGraphics();
         Frame f = frame(g);
         if (state == State.IDLE) return;
-        shell(g, f);
-        hands(g, f, event.getPartialTick());
+        drawPack(g, f, event.getPartialTick());
     }
 
-    private static boolean bookOpen() {
-        return active instanceof InventoryScreen inventory && inventory.getRecipeBookComponent().isVisible();
+    // Both passes share the same horizontal limits, including shadows and sleeves.
+    private static boolean clip(GuiGraphics g, Frame f, boolean lower) {
+        int top = 0, bottom = g.guiHeight();
+        if (f.stretch >= 0.99F) {
+            if (lower) top = Math.max(top, bounds.bottom);
+            else bottom = Math.min(bottom, bounds.top);
+        }
+        if (top >= bottom) return false;
+        g.enableScissor(bounds.left, top, bounds.right, bottom);
+        return true;
     }
 
-    private static boolean effectsVisible() {
-        return active instanceof InventoryScreen inventory && inventory.canSeeEffects()
-                && !Minecraft.getInstance().player.getActiveEffects().isEmpty();
-    }
-
-    private static void shell(GuiGraphics g, Frame f) {
+    private static void drawPack(GuiGraphics g, Frame f, float partial) {
         g.pose().pushPose();
         try {
             g.pose().translate(0, 0, RIM_Z);
-            // Scissor changes flush managed batches, keeping each lip separate.
             g.drawManaged(() -> {
-                if (!bookOpen()) gusset(g, bounds.left - GUSSET, f);
-                if (!effectsVisible()) gusset(g, bounds.right, f);
-                rim(g, f.top, true);
-                rim(g, f.bottom, false);
+                half(g, f, false);
+                half(g, f, true);
             });
         } finally {
             g.pose().popPose();
         }
+        hands(g, f, partial);
     }
 
-    private static void gusset(GuiGraphics g, int x, Frame f) {
-        int y = f.top - FLAP_HEIGHT + 4, end = f.bottom + BASE_HEIGHT - 3;
-        g.fill(x, y, x + GUSSET, end, 0xff241821);
-        g.fill(x + 1, y + 1, x + GUSSET - 1, end - 1, colors.leather());
-        g.fill(x + 2, y + 2, x + 4, end - 2, colors.cloth());
-        g.fill(x + GUSSET - 3, y + 2, x + GUSSET - 1, end - 2, 0x660e0912);
-        for (int i = y + 4; i < end - 4; i += STITCH_STEP) {
-            g.fill(x + 4, i, x + 5, i + STITCH_LENGTH, colors.trim());
-        }
-    }
-
-    private static void rim(GuiGraphics g, int edge, boolean flap) {
-        int y = flap ? edge - FLAP_HEIGHT : edge;
-        int end = flap ? edge : edge + BASE_HEIGHT;
-        int l = bounds.left, r = bounds.right, mid = (l + r) / 2;
-        if (active != null) {
-            if (y < bounds.top) end = Math.min(end, bounds.top);
-            else if (end > bounds.bottom) y = Math.max(y, bounds.bottom);
-            else return;
-        }
-        if (y >= g.guiHeight() || end <= 0 || y >= end) return;
-        g.enableScissor(l - GUSSET, Math.max(0, y), r + GUSSET, Math.min(g.guiHeight(), end));
+    // The inner edges start at a shared seam. As they separate, the body
+    // folds into the two rims, leaving the opening between them transparent.
+    private static void half(GuiGraphics g, Frame f, boolean lower) {
+        if (!clip(g, f, lower)) return;
         try {
-            int top = flap ? edge - FLAP_HEIGHT : edge;
-            int bottom = flap ? edge : edge + BASE_HEIGHT;
-            int seam = flap ? top + 4 : bottom - 5;
-            int lip = flap ? bottom - 3 : top;
-            g.fill(l - 7, top + 3, r + 7, bottom - 2, 0xff271923);
-            g.fill(l - 4, top + 1, r + 4, bottom - 1, colors.leather());
-            g.fill(l, top, r, bottom, colors.leather());
-            g.fill(l + 2, top + 1, r - 2, bottom - 3, colors.cloth());
-            g.fill(l + 3, top + 1, r - 3, top + 2, colors.trim());
-            if (flap) {
-                for (int i = 0; i < 3; i++) {
-                    int inset = 7 + i * 8;
-                    g.fill(l + inset, top + 7 + i * 2, r - inset, bottom - 2, colors.leather());
+            int height = Math.round(Mth.lerp(f.stretch, CLOSED_HEIGHT * 0.5F,
+                    lower ? BASE_HEIGHT : FLAP_HEIGHT));
+            int top = lower ? f.bottom : f.top - height;
+            int bottom = top + height;
+            int l = bounds.left, r = bounds.right, mid = (l + r) / 2;
+            g.fill(l, top + 3, r, bottom - 3, 0xff271923);
+            g.fill(l + 3, top, r - 3, bottom, 0xff271923);
+            g.fill(l + 2, top + 3, r - 2, bottom - 3, colors.leather());
+            g.fill(l + 5, top + 1, r - 5, bottom - 1, colors.cloth());
+            if (lower) {
+                int base = bottom - BASE_HEIGHT;
+                if (base > top + 6) {
+                    // Twin stitched pockets below the buckle strap.
+                    pocket(g, l + 12, mid - 13, top + 3, base);
+                    pocket(g, mid + 13, r - 12, top + 3, base);
                 }
+                g.fill(mid - 6, top, mid + 6, bottom - 2, colors.leather());
+                g.fill(l + 2, base + 2, r - 2, bottom - 2, colors.leather());
+                g.fill(l + 4, bottom - 3, r - 4, bottom - 1, 0x680f0914);
+                stitch(g, l + 14, r - 14, bottom - 6);
+                stud(g, l + 8, bottom - 6);
+                stud(g, r - 8, bottom - 6);
+                g.fill(l + 3, top, r - 3, top + 2, 0xff24151b);
             } else {
-                g.fill(l, bottom - 3, r, bottom, 0x680f0914);
-                g.fill(l, top + 3, l + 16, bottom - 1, colors.leather());
-                g.fill(r - 16, top + 3, r, bottom - 1, colors.leather());
+                int handle = Math.round(10 * (1 - f.stretch));
+                if (handle > 0) {
+                    g.fill(mid - 18, top - handle, mid + 18, top - handle + 3, colors.leather());
+                    g.fill(mid - 18, top - handle, mid - 14, top, colors.leather());
+                    g.fill(mid + 14, top - handle, mid + 18, top, colors.leather());
+                }
+                g.fill(l + 6, top + 1, r - 6, top + 2, colors.trim());
+                stitch(g, l + 8, r - 8, top + 4);
+                for (int i = 0; i < 4; i++) {
+                    int inset = 6 + i * 12;
+                    int hem = bottom - 9 + 2 * i;
+                    g.fill(l + inset, top + 6, r - inset, hem, colors.leather());
+                    g.fill(l + inset, hem, r - inset, hem + 1, 0x800e0912);
+                }
+                g.fill(l + 3, bottom - 2, r - 3, bottom, 0xff24151b);
+                int cy = bottom - 6;
+                int half = CLASP_HALF;
+                g.fill(mid - half - 2, top, mid + half + 2, bottom, colors.leather());
+                g.fill(mid - half, cy - 4, mid + half, cy + 4, 0xff39222a);
+                g.fill(mid - half, cy - 4, mid + half, cy + 3, colors.metal());
+                g.fill(mid - half + 2, cy - 2, mid + half - 2, cy + 1, colors.leather());
+                g.fill(mid - half, cy - 4, mid + half, cy - 3, 0x99ffffff);
+                g.fill(mid - 1, cy - 2, mid + 1, cy + 2, colors.metal());
             }
-            g.fill(l - 5, lip, r + 5, lip + 3, 0xff24151b);
-            for (int x = l + 5; x < r - 5; x += STITCH_STEP) {
-                g.fill(x, seam, x + STITCH_LENGTH, seam + 1, colors.trim());
-            }
-            int cy = flap ? bottom - 7 : top + 6;
-            stud(g, l + 8, cy);
-            stud(g, r - 8, cy);
-            int half = CLASP_HALF;
-            g.fill(mid - half - 2, top, mid + half + 2, bottom, colors.leather());
-            g.fill(mid - half, cy - 4, mid + half, cy + 4, 0xff39222a);
-            g.fill(mid - half, cy - 4, mid + half, cy + 3, colors.metal());
-            g.fill(mid - half + 2, cy - 2, mid + half - 2, cy + 1, colors.leather());
-            g.fill(mid - half, cy - 4, mid + half, cy - 3, 0x99ffffff);
-            g.fill(mid - 1, cy - 2, mid + 1, cy + 2, colors.metal());
         } finally {
             g.disableScissor();
+        }
+    }
+
+    private static void pocket(GuiGraphics g, int l, int r, int top, int bottom) {
+        g.fill(l, top, r, bottom, colors.leather());
+        g.fill(l + 2, top + 2, r - 2, bottom - 1, colors.cloth());
+        int hem = top + (bottom - top) / 2;
+        g.fill(l, top, r, hem, colors.leather());
+        stitch(g, l + 3, r - 3, hem - 1);
+        if (hem - top >= 5) stud(g, (l + r) / 2, hem);
+    }
+
+    private static void stitch(GuiGraphics g, int l, int r, int y) {
+        for (int x = l; x + STITCH_LENGTH <= r; x += STITCH_STEP) {
+            g.fill(x, y, x + STITCH_LENGTH, y + 1, colors.trim());
         }
     }
 
@@ -326,26 +337,15 @@ public final class ClientBackpackAnimHandler {
 
     private static void arm(GuiGraphics g, PlayerRenderer renderer, LocalPlayer player,
                             int light, Frame f, boolean right) {
-        int left = 0, top = 0, rightEdge = g.guiWidth(), bottom = g.guiHeight();
-        if (active != null) {
-            if (right) {
-                left = bounds.right;
-                if (effectsVisible()) top = bounds.bottom;
-            } else {
-                rightEdge = bounds.left;
-                if (bookOpen()) bottom = bounds.top;
-            }
-        }
-        if (left >= rightEdge || top >= bottom) return;
-        float x = right ? bounds.right + GRIP_OFFSET : bounds.left - GRIP_OFFSET;
-        float y = (right ? f.bottom + BASE_HEIGHT * 0.4F : f.top - FLAP_HEIGHT * 0.4F) + f.sway;
-        float roll = right ? Mth.lerp(f.stretch, FOLDED_ROLL, RIGHT_ROLL)
+        if (!clip(g, f, right)) return;
+        float x = right ? bounds.right - GRIP_INSET : bounds.left + GRIP_INSET;
+        float y = (right ? f.bottom : f.top) + f.sway;
+        float roll = right ? Mth.lerp(f.stretch, 180F - FOLDED_ROLL, RIGHT_ROLL)
                 : Mth.lerp(f.stretch, -FOLDED_ROLL, LEFT_ROLL);
-        g.enableScissor(left, top, rightEdge, bottom);
         var pose = g.pose();
         pose.pushPose();
         try {
-            int sx = Math.round(x), sy = Math.round(y);
+            int sx = Math.round(x), sy = Math.round(y) + (right ? 4 : -4);
             int radius = Math.round(f.scale * 0.13F);
             g.fill(sx - radius, sy - 3, sx + radius, sy + 5, RIM_Z + 1, 0x53150806);
             g.fill(sx - radius / 2, sy - 2, sx + radius / 2, sy + 3, RIM_Z + 2, 0x66150806);

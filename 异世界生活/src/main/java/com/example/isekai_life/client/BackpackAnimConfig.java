@@ -5,8 +5,8 @@ import com.example.isekai_life.backpack.BackpackKind;
 public final class BackpackAnimConfig {
     private BackpackAnimConfig() {}
 
-    public static final float OPEN_TICKS = 5.5F, COMBAT_OPEN_TICKS = 2.5F, CLOSE_TICKS = 5.0F;
-    public static final float LIFT_PORTION = 0.32F;
+    public static final float OPEN_TICKS = 7.0F, COMBAT_OPEN_TICKS = 3.0F, CLOSE_TICKS = 5.5F;
+    public static final float LIFT_PORTION = 0.36F;
     public static final int COMBAT_WINDOW = 100;
     public static final float LOOK_DOWN_PITCH_DEG = 9.0F, FOV_ZOOM_DEG = 5.0F;
     public static final float BREATH_RAD_PER_TICK = 0.08F, HAND_BREATH = 0.0018F;
@@ -15,11 +15,11 @@ public final class BackpackAnimConfig {
 
     public static final float GUI_ARM_SCALE = 0.90F, ARM_DEPTH = 130F;
     public static final float ARM_PITCH = -42F, ARM_YAW = 16F;
-    public static final float LEFT_ROLL = -72F, RIGHT_ROLL = 125F, FOLDED_ROLL = 100F;
-    public static final int RIM_Z = 35, HAND_Z = 240, MIN_BLOCK_LIGHT = 12;
-    public static final int FLAP_HEIGHT = 17, BASE_HEIGHT = 13, GUSSET = 10;
+    public static final float LEFT_ROLL = -16F, RIGHT_ROLL = 164F, FOLDED_ROLL = 28F;
+    public static final int RIM_Z = 205, HAND_Z = 270, MIN_BLOCK_LIGHT = 12;
+    public static final int FLAP_HEIGHT = 17, BASE_HEIGHT = 13, CLOSED_HEIGHT = 108;
     public static final int STITCH_STEP = 6, STITCH_LENGTH = 3, CLASP_HALF = 6;
-    public static final int GRIP_OFFSET = 9;
+    public static final int GRIP_INSET = 28;
 
     public record Palette(int leather, int cloth, int trim, int metal) {}
 
