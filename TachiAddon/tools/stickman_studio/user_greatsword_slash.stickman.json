@@ -1,0 +1,471 @@
+{
+  "schema": "tachiaddon.stickman.v2",
+  "name": "greatsword_flying_diagonal_slash",
+  "fps": 60,
+  "weapon": "greatsword",
+  "weaponLength": 1.62,
+  "keyframes": [
+    {
+      "time": 0,
+      "label": "READY",
+      "easing": "easeIn",
+      "pelvis": [
+        -0.06,
+        0,
+        0.62
+      ],
+      "chest": [
+        -0.08,
+        0.04,
+        1.16
+      ],
+      "handR": [
+        -0.34,
+        0.24,
+        1.32
+      ],
+      "handL": [
+        -0.4207,
+        0.4009,
+        1.3187
+      ],
+      "swordTip": [
+        0.3867,
+        -1.2078,
+        1.3315
+      ],
+      "footL": [
+        -0.24,
+        0.16,
+        0
+      ],
+      "footR": [
+        0.24,
+        -0.18,
+        0
+      ],
+      "elbowL": [
+        -0.5659,
+        0.1279,
+        1.1773
+      ],
+      "elbowR": [
+        -0.1711,
+        0.2275,
+        1.0252
+      ],
+      "kneeL": [
+        -0.4037,
+        0.2034,
+        0.3843
+      ],
+      "kneeR": [
+        0.1384,
+        0.164,
+        0.2186
+      ],
+      "chestYawDeg": -28,
+      "headYawDeg": 24,
+      "headPitchDeg": 0,
+      "weaponRollDeg": 57,
+      "trail": false,
+      "fracture": false
+    },
+    {
+      "time": 0.17,
+      "label": "LOAD",
+      "easing": "easeOut",
+      "pelvis": [
+        -0.18,
+        0,
+        0.44
+      ],
+      "chest": [
+        -0.268,
+        0.1174,
+        0.7727
+      ],
+      "handR": [
+        -0.4734,
+        0.2315,
+        0.8203
+      ],
+      "handL": [
+        -0.4589,
+        0.31,
+        0.659
+      ],
+      "swordTip": [
+        -0.6038,
+        -0.4748,
+        2.2724
+      ],
+      "footL": [
+        -0.5374,
+        0.0565,
+        0.0407
+      ],
+      "footR": [
+        0.28,
+        -0.24,
+        0
+      ],
+      "elbowL": [
+        -0.6663,
+        0.0655,
+        0.5458
+      ],
+      "elbowR": [
+        -0.3135,
+        0.2173,
+        0.5206
+      ],
+      "kneeL": [
+        -0.5846,
+        0.1926,
+        0.4352
+      ],
+      "kneeR": [
+        0.0852,
+        0.128,
+        0.0548
+      ],
+      "chestYawDeg": -44,
+      "headYawDeg": 38,
+      "headPitchDeg": -29,
+      "weaponRollDeg": 16,
+      "trail": false,
+      "fracture": false
+    },
+    {
+      "time": 0.36,
+      "label": "LEAP",
+      "easing": "easeOut",
+      "pelvis": [
+        -0.34,
+        2.7,
+        1.56
+      ],
+      "chest": [
+        -0.28,
+        2.8,
+        2.08
+      ],
+      "handR": [
+        -0.6712,
+        2.797,
+        2.6518
+      ],
+      "handL": [
+        -0.5714,
+        2.8257,
+        2.5048
+      ],
+      "swordTip": [
+        -1.5697,
+        2.5387,
+        3.9749
+      ],
+      "footL": [
+        -0.6922,
+        2.8022,
+        0.8945
+      ],
+      "footR": [
+        -0.1726,
+        2.3441,
+        1.0994
+      ],
+      "elbowL": [
+        -0.5044,
+        2.8685,
+        2.1742
+      ],
+      "elbowR": [
+        -0.4202,
+        2.946,
+        2.3247
+      ],
+      "kneeL": [
+        -0.6721,
+        2.7517,
+        1.311
+      ],
+      "kneeR": [
+        -0.149,
+        2.7571,
+        1.1722
+      ],
+      "chestYawDeg": -70,
+      "headYawDeg": 38,
+      "headPitchDeg": -10,
+      "weaponRollDeg": 79,
+      "trail": false,
+      "fracture": false
+    },
+    {
+      "time": 0.8,
+      "label": "HANG",
+      "easing": "easeIn",
+      "pelvis": [
+        -0.42,
+        3.78,
+        1.66
+      ],
+      "chest": [
+        -0.34,
+        3.88,
+        2.18
+      ],
+      "handR": [
+        -0.9099,
+        4.1319,
+        2.5795
+      ],
+      "handL": [
+        -0.7952,
+        4.0851,
+        2.4489
+      ],
+      "swordTip": [
+        -1.9424,
+        4.5527,
+        3.7548
+      ],
+      "footL": [
+        -0.5135,
+        3.8366,
+        0.8775
+      ],
+      "footR": [
+        0.1035,
+        3.6326,
+        1.0774
+      ],
+      "elbowL": [
+        -0.6994,
+        3.8453,
+        2.2278
+      ],
+      "elbowR": [
+        -0.5529,
+        4.1398,
+        2.3455
+      ],
+      "kneeL": [
+        -0.6022,
+        3.7785,
+        1.2839
+      ],
+      "kneeR": [
+        -0.1598,
+        3.8727,
+        1.2997
+      ],
+      "chestYawDeg": -70,
+      "headYawDeg": 39.6,
+      "headPitchDeg": -15.8,
+      "weaponRollDeg": 100,
+      "trail": true,
+      "fracture": false
+    },
+    {
+      "time": 1,
+      "label": "IMPACT",
+      "easing": "easeOut",
+      "pelvis": [
+        0.06,
+        4.2,
+        0.44
+      ],
+      "chest": [
+        0.14,
+        4.44,
+        0.86
+      ],
+      "handR": [
+        0.4339,
+        4.798,
+        0.3607
+      ],
+      "handL": [
+        0.3201,
+        4.6898,
+        0.4487
+      ],
+      "swordTip": [
+        1.4579,
+        5.7716,
+        -0.4317
+      ],
+      "footL": [
+        -0.3,
+        4.52,
+        0
+      ],
+      "footR": [
+        0.36,
+        3.86,
+        0
+      ],
+      "elbowL": [
+        0.0065,
+        4.5848,
+        0.5278
+      ],
+      "elbowR": [
+        0.3851,
+        4.5287,
+        0.6006
+      ],
+      "kneeL": [
+        -0.0582,
+        4.6728,
+        0.3075
+      ],
+      "kneeR": [
+        0.5238,
+        4.1859,
+        0.2083
+      ],
+      "chestYawDeg": 32,
+      "headYawDeg": -22,
+      "headPitchDeg": -60,
+      "weaponRollDeg": 135,
+      "trail": true,
+      "fracture": true
+    },
+    {
+      "time": 1.33,
+      "label": "SETTLE",
+      "easing": "smooth",
+      "pelvis": [
+        0.06,
+        4.68,
+        0.44
+      ],
+      "chest": [
+        0.14,
+        4.92,
+        0.86
+      ],
+      "handR": [
+        0.5425,
+        5.4973,
+        0.4573
+      ],
+      "handL": [
+        0.4469,
+        5.3596,
+        0.523
+      ],
+      "swordTip": [
+        1.4025,
+        6.7361,
+        -0.1343
+      ],
+      "footL": [
+        -0.3,
+        5,
+        0
+      ],
+      "footR": [
+        0.36,
+        4.34,
+        0
+      ],
+      "elbowL": [
+        0.17,
+        5.1826,
+        0.674
+      ],
+      "elbowR": [
+        0.4295,
+        5.0792,
+        0.6712
+      ],
+      "kneeL": [
+        -0.0755,
+        5.1487,
+        0.3223
+      ],
+      "kneeR": [
+        0.5177,
+        4.6778,
+        0.1935
+      ],
+      "chestYawDeg": 28,
+      "headYawDeg": -20,
+      "headPitchDeg": -20,
+      "weaponRollDeg": 139,
+      "trail": false,
+      "fracture": false
+    },
+    {
+      "time": 1.7,
+      "label": "RECOVER",
+      "easing": "smooth",
+      "pelvis": [
+        0,
+        4.7,
+        0.68
+      ],
+      "chest": [
+        0,
+        4.74,
+        1.24
+      ],
+      "handR": [
+        0.1657,
+        4.7476,
+        1.3796
+      ],
+      "handL": [
+        0.1772,
+        4.9205,
+        1.3308
+      ],
+      "swordTip": [
+        0.0623,
+        3.1918,
+        1.8191
+      ],
+      "footL": [
+        -0.22,
+        4.82,
+        0
+      ],
+      "footR": [
+        0.22,
+        4.58,
+        0
+      ],
+      "elbowL": [
+        0.0137,
+        4.8487,
+        1.0415
+      ],
+      "elbowR": [
+        0.2839,
+        5.0633,
+        1.3356
+      ],
+      "kneeL": [
+        -0.254,
+        4.9788,
+        0.3873
+      ],
+      "kneeR": [
+        0.2619,
+        4.8592,
+        0.311
+      ],
+      "chestYawDeg": 0,
+      "headYawDeg": 0,
+      "headPitchDeg": 0,
+      "weaponRollDeg": 7,
+      "trail": false,
+      "fracture": false
+    }
+  ]
+}
