@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>3D 火柴人动作工作室 · TachiAddon</title>
+<style>
+  :root {
+    --bg: #11161f; --panel: #18202c; --panel2: #1f2a3a; --border: #2c3a4f;
+    --text: #e6edf7; --muted: #93a4bd; --accent: #4aa3ff; --warn: #f5a623; --ok: #3ad29f;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 "Segoe UI", "Microsoft YaHei", sans-serif; overflow: hidden; }
+  .app { display: grid; grid-template-rows: 46px 1fr 126px; height: 100vh; }
+  .topbar { display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--panel); border-bottom: 1px solid var(--border); overflow-x: auto; }
+  .brand { font-weight: 700; color: var(--accent); margin-right: 6px; white-space: nowrap; }
+  .sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
+  button, select, input[type="number"], input[type="text"] {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 5px; padding: 4px 8px; font: inherit; outline: none;
+  }
+  button { cursor: pointer; white-space: nowrap; }
+  button:hover { border-color: var(--accent); background: #26354a; }
+  button.primary { background: #1e5ea8; border-color: #3d8be8; }
+  button.primary:hover { background: #2670c5; }
+  button.danger { border-color: #7c3440; color: #ff99a8; }
+  label.chk { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); white-space: nowrap; cursor: pointer; }
+  label.chk input { accent-color: var(--accent); cursor: pointer; }
+  .main { display: grid; grid-template-columns: 1fr 290px; min-height: 0; }
+  .viewport-wrap { position: relative; background: radial-gradient(circle at 50% 45%, #1c2635 0%, #10151e 100%); overflow: hidden; }
+  canvas#viewport { width: 100%; height: 100%; display: block; cursor: grab; }
+  canvas#viewport.dragging { cursor: grabbing; }
+  .hud {
+    position: absolute; top: 10px; left: 12px; pointer-events: none;
+    background: rgba(17, 22, 31, 0.78); border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 10px; font-family: Consolas, monospace; font-size: 12px; color: #cfe2ff;
+  }
+  .hud-help {
+    position: absolute; bottom: 10px; left: 12px; pointer-events: none;
+    background: rgba(17, 22, 31, 0.72); border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px 9px; font-size: 11px; color: var(--muted);
+  }
+  .sidebar { background: var(--panel); border-left: 1px solid var(--border); padding: 10px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .sec { background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+  .sec h3 { margin: 0 0 8px; font-size: 12px; color: var(--accent); letter-spacing: 0.4px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .row:last-child { margin-bottom: 0; }
+  .row span { color: var(--muted); font-size: 12px; }
+  .row input[type="number"], .row input[type="text"], .row select { width: 135px; }
+  .row input[type="range"] { width: 120px; accent-color: var(--accent); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; color: var(--muted); }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 3px; vertical-align: middle; }
+  .bottom { background: var(--panel); border-top: 1px solid var(--border); display: flex; flex-direction: column; padding: 8px 12px; gap: 8px; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .timeline {
+    position: relative; flex: 1; background: #101620; border: 1px solid var(--border);
+    border-radius: 6px; cursor: pointer; overflow: hidden;
+  }
+  .timeline-ticks { position: absolute; inset: 0; pointer-events: none; }
+  .playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: #ff5b73; pointer-events: none; z-index: 5; }
+  .kf-dot {
+    position: absolute; top: 50%; transform: translate(-50%, -50%);
+    min-width: 14px; height: 26px; padding: 0 6px; border-radius: 13px;
+    background: #2b4466; border: 1.5px solid #6fb6ff; color: #fff;
+    font-size: 11px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; z-index: 3; white-space: nowrap;
+  }
+  .kf-dot.active { background: #1e7ae0; border-color: #fff; box-shadow: 0 0 8px rgba(74, 163, 255, 0.7); z-index: 4; }
+  .kf-dot.fracture { border-color: #ff6b6b; }
+  .toast {
+    position: fixed; right: 16px; bottom: 138px; background: #1d3a2f; color: #a7f3d0;
+    border: 1px solid #3ad29f; border-radius: 6px; padding: 7px 12px; font-size: 12px;
+    opacity: 0; transform: translateY(8px); transition: all 0.2s; pointer-events: none; z-index: 20;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <span class="brand">3D 火柴人动作工作室</span>
+    <button data-view="back">1 背后</button>
+    <button data-view="side">2 侧面</button>
+    <button data-view="threeq">3 斜45°</button>
+    <button data-view="front">4 正面</button>
+    <div class="sep"></div>
+    <label class="chk"><input type="checkbox" id="chkFollow" checked />镜头跟随</label>
+    <label class="chk"><input type="checkbox" id="chkTwoHand" checked />双手握剑</label>
+    <label class="chk"><input type="checkbox" id="chkOnion" checked />洋葱皮</label>
+    <label class="chk"><input type="checkbox" id="chkTrail" checked />剑尖轨迹</label>
+    <div class="sep"></div>
+    <select id="selPreset" title="加载内置预设">
+      <option value="diagonal_slash">预设：左上→右下飞身大斜劈</option>
+      <option value="charge_pulse">预设：三段蓄力顿挫</option>
+    </select>
+    <button id="btnLoadPreset">载入预设</button>
+    <div class="sep"></div>
+    <button id="btnImport">导入 JSON</button>
+    <input type="file" id="fileImport" accept=".json" style="display:none" />
+    <button id="btnExport" class="primary">导出 JSON</button>
+    <button id="btnCopyPrompt">复制转动画指令</button>
+  </div>
+
+  <div class="main">
+    <div class="viewport-wrap">
+      <canvas id="viewport"></canvas>
+      <video id="refVideo" muted playsinline style="display:none"></video>
+      <div class="hud" id="hud"></div>
+      <div class="hud-help">左键拖彩球调姿势 · <b>按住 Shift</b> 锁竖直上下 · 空白左键旋转 · 右键平移 · 滚轮缩放 · 空格播放</div>
+    </div>
+
+    <div class="sidebar">
+      <div class="sec">
+        <h3>当前关键帧属性</h3>
+        <div class="row"><span>动作名称</span><input type="text" id="inpAnimName" /></div>
+        <div class="row"><span>武器形态</span>
+          <select id="selWeapon">
+            <option value="greatsword">大剑 (1.62 格)</option>
+            <option value="tachi">太刀 (1.25 格)</option>
+            <option value="none">空手</option>
+          </select>
+        </div>
+        <div class="row"><span>时间 (秒)</span><input type="number" id="inpTime" step="0.05" min="0" /></div>
+        <div class="row"><span>阶段标签</span><input type="text" id="inpLabel" placeholder="如 HOLD / HANG / IMPACT" /></div>
+        <div class="row"><span>到下帧缓动</span>
+          <select id="selEasing">
+            <option value="smooth">smooth (平滑)</option>
+            <option value="easeOut">easeOut (慢滞空)</option>
+            <option value="easeIn">easeIn (爆发猛砸)</option>
+            <option value="linear">linear (匀速)</option>
+            <option value="hold">hold (顿帧定格)</option>
+          </select>
+        </div>
+        <div class="row"><span>胸口扭腰 (°)</span><input type="number" id="inpYaw" step="2" min="-90" max="90" /></div>
+        <div class="row">
+          <label class="chk"><input type="checkbox" id="chkMoveWhole" checked />拖骨盆带动全身</label>
+        </div>
+        <div class="row">
+          <label class="chk"><input type="checkbox" id="chkKfTrail" />本段刀光</label>
+          <label class="chk"><input type="checkbox" id="chkKfFracture" />本帧砸地开裂</label>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h3>参考视频叠底（方案 C 零依赖描帧）</h3>
+        <div class="row">
+          <button id="btnLoadVideo">选择本地视频 (mp4/webm)</button>
+          <button id="btnClearVideo" class="danger">清除</button>
+          <input type="file" id="fileVideo" accept="video/*" style="display:none" />
+        </div>
+        <div class="row"><span>透明度</span><input type="range" id="rngVidAlpha" min="0" max="0.85" step="0.05" value="0.4" /></div>
+        <div class="row"><span>缩放</span><input type="range" id="rngVidScale" min="0.4" max="1.6" step="0.05" value="1.0" /></div>
+        <div class="row"><span>起始偏移(秒)</span><input type="number" id="inpVidOffset" step="0.05" min="0" value="0" /></div>
+      </div>
+
+      <div class="sec">
+        <h3>控制点图例</h3>
+        <div class="legend">
+          <span><i class="dot" style="background:#b975ff"></i>骨盆(送胯/跳)</span>
+          <span><i class="dot" style="background:#38d9ff"></i>胸口</span>
+          <span><i class="dot" style="background:#ff9f43"></i>右手/剑柄</span>
+          <span><i class="dot" style="background:#74b9ff"></i>左手</span>
+          <span><i class="dot" style="background:#ffd32a"></i>剑尖</span>
+          <span><i class="dot" style="background:#4dabf7"></i>左脚</span>
+          <span><i class="dot" style="background:#ff6b6b"></i>右脚</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div class="controls">
+      <button id="btnPlay" class="primary">▶ 播放 (Space)</button>
+      <label class="chk"><input type="checkbox" id="chkLoop" checked />循环</label>
+      <select id="selSpeed" title="播放倍速">
+        <option value="0.25">0.25x 慢放审帧</option>
+        <option value="0.5">0.5x 半速</option>
+        <option value="1" selected>1.0x 原速</option>
+      </select>
+      <div class="sep"></div>
+      <button id="btnAddKf">+ 新增帧</button>
+      <button id="btnDupKf">复制当前帧</button>
+      <button id="btnDelKf" class="danger">删除帧</button>
+      <button id="btnSortKf">按时间排序</button>
+      <span id="lblStats" style="margin-left:auto;color:var(--muted);font-family:Consolas,monospace;"></span>
+    </div>
+    <div class="timeline" id="timeline">
+      <div class="timeline-ticks" id="timelineTicks"></div>
+      <div class="playhead" id="playhead"></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="./studio.js"></script>
+</body>
+</html>
