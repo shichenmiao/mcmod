@@ -20,8 +20,19 @@ crash-reports/
 **/_tools/evidence/
 **/preview/
 **/tools/icon-preview*.png
+**/tools/blender/reference/
+**/tools/blender/export_report.json
+**/tools/blender/*_preview.png
+**/tools/pixel_pipeline/raw/
+**/tools/pixel_pipeline/out_*/
+**/tools/pixel_pipeline/preview_*.png
 *.blend
+*.blend1
 *.gif
+
+# Local AI workbench / roundtable runtime caches
+.agy-roundtable/
+**/.agy-workbench/
 
 # Local logs & temp files
 *.log

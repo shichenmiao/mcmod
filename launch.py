@@ -1,21 +1,40 @@
 # -*- coding: utf-8 -*-
 """最小启动器：按 PCL 版本 json 拼出真实的 java 命令行并启动客户端。
-   用途：改完 mods 后自己验证「能不能加载到主菜单」，不靠启动器点击。
+   用途：改完 mods 后自行拉起「测试」客户端，配合 Blockpilot 自动进档验收，不靠启动器点击。
    用法：
-     python launch.py --dry        只打印命令，不启动
-     python launch.py              启动，stdout/stderr 写 run_client.log
+     python launch.py --dry               只打印命令，不启动
+     python launch.py --wait-ready        后台启动并等待 Blockpilot 就绪后立刻返回（推荐）
+     python launch.py --restart --wait-ready  若已有客户端则先优雅 quit，再拉起并等就绪
+     python launch.py --player <name>     指定离线玩家名（默认 heimaoshichen）
+     python launch.py                     前台等待（stdout/stderr 写 run_client.log）
 """
-import json, os, subprocess, sys, uuid, time
+import argparse, json, os, subprocess, sys, uuid, time
 
 VER_DIR = r"D:\mc\史诗战斗\versions\测试"
 GAME_ROOT = r"D:\mc\史诗战斗"
 LIB_DIR = os.path.join(GAME_ROOT, "libraries")
 ASSETS = os.path.join(GAME_ROOT, "assets")
-JAVA = os.path.join(JAVA_HOME, "bin", "java.exe") if (JAVA_HOME := os.environ.get("JAVA_HOME")) else "java"
+DEFAULT_JDK17 = r"D:\mc\moddev\jdk\jdk-17.0.20+8\bin\java.exe"
+if os.path.exists(DEFAULT_JDK17):
+    JAVA = DEFAULT_JDK17
+elif os.environ.get("JAVA_HOME"):
+    JAVA = os.path.join(os.environ["JAVA_HOME"], "bin", "java.exe")
+else:
+    JAVA = "java"
 VERSION_ID = "测试"
 VERSION_JAR = os.path.join(VER_DIR, VERSION_ID + ".jar")
 NATIVES = os.path.join(VER_DIR, "natives")
 LOG = r"D:\mc\mod\run_client.log"
+BLOCKPILOT_CMD = os.path.join(VER_DIR, "blockpilot", "blockpilot.cmd")
+BLOCKPILOT_ENDPOINT = os.path.join(VER_DIR, "blockpilot", "endpoint.json")
+
+parser = argparse.ArgumentParser(add_help=True)
+parser.add_argument("--dry", action="store_true", help="只打印启动命令，不启动")
+parser.add_argument("--wait-ready", action="store_true", help="后台拉起并等待 Blockpilot 就绪后立刻返回")
+parser.add_argument("--restart", action="store_true", help="若客户端正在运行，先通过 Blockpilot 优雅退出")
+parser.add_argument("--player", default="heimaoshichen", help="离线玩家名（默认 heimaoshichen）")
+parser.add_argument("--ready-timeout", type=float, default=120.0, help="--wait-ready 最长等待秒数（默认 120）")
+args = parser.parse_args()
 
 with open(os.path.join(VER_DIR, VERSION_ID + ".json"), "r", encoding="utf-8") as f:
     meta = json.load(f)
@@ -115,8 +134,8 @@ var = {
     "launcher_name": "dsh-test",
     "launcher_version": "1.0",
     "version_name": VERSION_ID,
-    "auth_player_name": "ModTester",
-    "auth_uuid": str(uuid.UUID(int=0)).replace("-", ""),
+    "auth_player_name": args.player,
+    "auth_uuid": str(uuid.uuid3(uuid.NAMESPACE_DNS, f"OfflinePlayer:{args.player}")).replace("-", ""),
     "auth_access_token": "0",
     "clientid": "",
     "auth_xuid": "",
@@ -154,22 +173,74 @@ if os.environ.get("BSL_DEBUG"):
 
 cmd = [JAVA] + jvm_final + [meta["mainClass"]] + [subst(a) for a in game_args]
 
-if "--dry" in sys.argv:
+if args.dry:
     print("JAVA:", JAVA)
+    print("PLAYER:", args.player)
     print("参数数:", len(cmd))
     print("\n".join(cmd[:40]))
     print("...")
     print("\n".join(cmd[-25:]))
     sys.exit(0)
 
-print(f"[启动] {JAVA}")
-print(f"[日志] {LOG}")
-with open(LOG, "w", encoding="utf-8", errors="replace") as lf:
-    p = subprocess.Popen(cmd, cwd=VER_DIR, stdout=lf, stderr=subprocess.STDOUT,
-                         creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
-    print(f"[PID] {p.pid}")
+
+def blockpilot_status():
+    if not os.path.exists(BLOCKPILOT_CMD) or not os.path.exists(BLOCKPILOT_ENDPOINT):
+        return None
     try:
-        rc = p.wait(timeout=float(os.environ.get("LAUNCH_TIMEOUT", "260")))
-        print(f"[退出] 进程结束，退出码 {rc}")
-    except subprocess.TimeoutExpired:
-        print("[超时] 客户端仍在运行（可能已进主菜单），保留进程供检查，pid =", p.pid)
+        r = subprocess.run([BLOCKPILOT_CMD, "status"], capture_output=True, text=True, timeout=5)
+        out = (r.stdout or "").strip()
+        # 跳过启动加载页（ok menu none），等到主菜单（ok menu title）或已在游戏内才算就绪
+        if r.returncode == 0 and out.startswith("ok") and not out.startswith("ok menu none"):
+            return out
+        return None
+    except Exception:
+        return None
+
+
+if args.restart and os.path.exists(BLOCKPILOT_ENDPOINT) and os.path.exists(BLOCKPILOT_CMD):
+    print("[重启] 检测到正在运行的客户端，发送 Blockpilot quit 优雅退出...")
+    subprocess.run([BLOCKPILOT_CMD, "quit"], capture_output=True, text=True, timeout=15)
+    deadline = time.time() + 30.0
+    while time.time() < deadline and os.path.exists(BLOCKPILOT_ENDPOINT):
+        time.sleep(0.5)
+    time.sleep(1.5)
+
+print(f"[启动] {JAVA} (player={args.player})")
+print(f"[日志] {LOG}")
+creation_flags = 0
+if os.name == "nt":
+    creation_flags = subprocess.CREATE_NEW_PROCESS_GROUP
+    if args.wait_ready:
+        creation_flags |= subprocess.DETACHED_PROCESS
+
+lf = open(LOG, "w", encoding="utf-8", errors="replace")
+p = subprocess.Popen(cmd, cwd=VER_DIR, stdout=lf, stderr=subprocess.STDOUT,
+                     close_fds=(os.name != "nt"), creationflags=creation_flags)
+print(f"[PID] {p.pid}", flush=True)
+
+if args.wait_ready:
+    start = time.time()
+    deadline = start + args.ready_timeout
+    while time.time() < deadline:
+        if p.poll() is not None:
+            lf.close()
+            print(f"[失败] 客户端提前退出，退出码 {p.returncode}，请检查 {LOG}", file=sys.stderr)
+            sys.exit(p.returncode or 1)
+        st = blockpilot_status()
+        if st:
+            elapsed = time.time() - start
+            print(f"[就绪] Blockpilot 已连通（{elapsed:.1f}s）: {st}")
+            lf.close()
+            sys.exit(0)
+        time.sleep(1.5)
+    lf.close()
+    print(f"[超时] 等待 {args.ready_timeout:.0f}s 仍未等到 Blockpilot 就绪（进程仍在运行 pid={p.pid}）", file=sys.stderr)
+    sys.exit(2)
+
+try:
+    rc = p.wait(timeout=float(os.environ.get("LAUNCH_TIMEOUT", "260")))
+    print(f"[退出] 进程结束，退出码 {rc}")
+except subprocess.TimeoutExpired:
+    print("[超时] 客户端仍在运行（可能已进主菜单），保留进程供检查，pid =", p.pid)
+finally:
+    lf.close()
