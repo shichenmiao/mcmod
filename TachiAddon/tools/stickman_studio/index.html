@@ -86,6 +86,7 @@
     <div class="sep"></div>
     <label class="chk"><input type="checkbox" id="chkFollow" checked />镜头跟随</label>
     <label class="chk"><input type="checkbox" id="chkTwoHand" checked />双手握剑</label>
+    <label class="chk"><input type="checkbox" id="chkExtraHandles" checked />肘/膝/视线/刃面点</label>
     <label class="chk"><input type="checkbox" id="chkOnion" checked />洋葱皮</label>
     <label class="chk"><input type="checkbox" id="chkTrail" checked />剑尖轨迹</label>
     <div class="sep"></div>
@@ -132,6 +133,9 @@
           </select>
         </div>
         <div class="row"><span>胸口扭腰 (°)</span><input type="number" id="inpYaw" step="2" min="-90" max="90" /></div>
+        <div class="row"><span>头左右转 (°)</span><input type="range" id="rngHeadYaw" min="-85" max="85" step="1" value="0" /></div>
+        <div class="row"><span>头上下俯仰 (°)</span><input type="range" id="rngHeadPitch" min="-60" max="60" step="1" value="0" /></div>
+        <div class="row"><span>武器刃面自转 (°)</span><input type="range" id="rngWeaponRoll" min="-180" max="180" step="5" value="0" /></div>
         <div class="row">
           <label class="chk"><input type="checkbox" id="chkMoveWhole" checked />拖骨盆带动全身</label>
         </div>
@@ -156,11 +160,17 @@
       <div class="sec">
         <h3>控制点图例</h3>
         <div class="legend">
-          <span><i class="dot" style="background:#b975ff"></i>骨盆(送胯/跳)</span>
+          <span><i class="dot" style="background:#b975ff"></i>骨盆</span>
           <span><i class="dot" style="background:#38d9ff"></i>胸口</span>
+          <span><i class="dot" style="background:#51cf66"></i>头部视线</span>
           <span><i class="dot" style="background:#ff9f43"></i>右手/剑柄</span>
           <span><i class="dot" style="background:#74b9ff"></i>左手</span>
           <span><i class="dot" style="background:#ffd32a"></i>剑尖</span>
+          <span><i class="dot" style="background:#fff3bf"></i>刃面朝向</span>
+          <span><i class="dot" style="background:#22b8cf"></i>左肘</span>
+          <span><i class="dot" style="background:#ffa94d"></i>右肘</span>
+          <span><i class="dot" style="background:#339af0"></i>左膝</span>
+          <span><i class="dot" style="background:#fa5252"></i>右膝</span>
           <span><i class="dot" style="background:#4dabf7"></i>左脚</span>
           <span><i class="dot" style="background:#ff6b6b"></i>右脚</span>
         </div>

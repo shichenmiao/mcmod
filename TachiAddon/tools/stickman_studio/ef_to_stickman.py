@@ -80,8 +80,11 @@ def convert(input_path: Path, output_path: Path, step: int, name: str):
 
         root_w = get_world("Root")
         chest_w = get_world("Chest")
+        head_w = get_world("Head")
         hand_r_w = get_world("Hand_R")
         hand_l_w = get_world("Hand_L")
+        elbow_r_w = get_world("Elbow_R")
+        elbow_l_w = get_world("Elbow_L")
         tool_r_w = get_world("Tool_R")
         leg_l_w = get_world("Leg_L")
         leg_r_w = get_world("Leg_R")
@@ -90,6 +93,12 @@ def convert(input_path: Path, output_path: Path, step: int, name: str):
         # In EF Biped rest pose, Chest local +X is actor right (+X).
         cx_x, cx_y = chest_w[0], chest_w[4]
         chest_yaw_deg = round(math.degrees(math.atan2(-cx_y, cx_x)), 1)
+        hx_x, hx_y = head_w[0], head_w[4]
+        head_total_yaw = math.degrees(math.atan2(-hx_y, hx_x))
+        head_yaw_deg = round(max(-85.0, min(85.0, head_total_yaw - chest_yaw_deg)), 1)
+        # Head local +Y is up, local -Z is forward
+        head_fwd_z = max(-0.95, min(0.95, -head_w[10]))
+        head_pitch_deg = round(max(-60.0, min(60.0, math.degrees(math.asin(head_fwd_z)))), 1)
 
         keyframes.append({
             "time": round(float(t), 4),
@@ -102,13 +111,20 @@ def convert(input_path: Path, output_path: Path, step: int, name: str):
             "swordTip": mat_point(tool_r_w, OFFICIAL_TIP_LOCAL),
             "footL": mat_point(leg_l_w, (0.0, SHIN_LENGTH, 0.0)),
             "footR": mat_point(leg_r_w, (0.0, SHIN_LENGTH, 0.0)),
+            "elbowL": mat_point(elbow_l_w, (0.0, 0.0, 0.0)),
+            "elbowR": mat_point(elbow_r_w, (0.0, 0.0, 0.0)),
+            "kneeL": mat_point(leg_l_w, (0.0, 0.0, 0.0)),
+            "kneeR": mat_point(leg_r_w, (0.0, 0.0, 0.0)),
             "chestYawDeg": chest_yaw_deg,
+            "headYawDeg": head_yaw_deg,
+            "headPitchDeg": head_pitch_deg,
+            "weaponRollDeg": 0.0,
             "trail": False,
             "fracture": False,
         })
 
     out = {
-        "schema": "tachiaddon.stickman.v1",
+        "schema": "tachiaddon.stickman.v2",
         "name": name or input_path.stem,
         "fps": 60,
         "weapon": "greatsword",

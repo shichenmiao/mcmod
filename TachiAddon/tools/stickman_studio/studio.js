@@ -2,14 +2,24 @@
   "use strict";
 
   const WEAPON_LEN = { greatsword: 1.62, tachi: 1.25, none: 0.0 };
+  const CORE_POINT_KEYS = [
+    "pelvis", "chest", "handR", "handL", "swordTip", "footL", "footR",
+    "elbowL", "elbowR", "kneeL", "kneeR",
+  ];
   const HANDLES = [
-    { key: "pelvis", label: "骨盆", color: "#b975ff", r: 9 },
-    { key: "chest", label: "胸口", color: "#38d9ff", r: 8 },
-    { key: "handR", label: "右手", color: "#ff9f43", r: 8 },
-    { key: "handL", label: "左手", color: "#74b9ff", r: 7 },
-    { key: "swordTip", label: "剑尖", color: "#ffd32a", r: 9 },
-    { key: "footL", label: "左脚", color: "#4dabf7", r: 8 },
-    { key: "footR", label: "右脚", color: "#ff6b6b", r: 8 },
+    { key: "pelvis", label: "骨盆", color: "#b975ff", r: 9, extra: false },
+    { key: "chest", label: "胸口", color: "#38d9ff", r: 8, extra: false },
+    { key: "handR", label: "右手/剑柄", color: "#ff9f43", r: 8, extra: false },
+    { key: "handL", label: "左手", color: "#74b9ff", r: 7, extra: false },
+    { key: "swordTip", label: "剑尖", color: "#ffd32a", r: 9, extra: false },
+    { key: "footL", label: "左脚", color: "#4dabf7", r: 8, extra: false },
+    { key: "footR", label: "右脚", color: "#ff6b6b", r: 8, extra: false },
+    { key: "elbowL", label: "左肘", color: "#22b8cf", r: 6.5, extra: true },
+    { key: "elbowR", label: "右肘", color: "#ffa94d", r: 6.5, extra: true },
+    { key: "kneeL", label: "左膝", color: "#339af0", r: 7, extra: true },
+    { key: "kneeR", label: "右膝", color: "#fa5252", r: 7, extra: true },
+    { key: "headLook", label: "头部视线", color: "#51cf66", r: 6.5, extra: true, virtual: true },
+    { key: "bladeEdge", label: "刃面朝向", color: "#fff3bf", r: 6.5, extra: true, virtual: true },
   ];
 
   // ---------------- 3D Vector Math (+X right, +Y forward, +Z up) ----------------
@@ -38,16 +48,21 @@
     Math.round(p[1] * 10000) / 10000,
     Math.round(p[2] * 10000) / 10000,
   ];
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-  // Analytic 2-bone IK solver
-  function solveIK(root, target, l1, l2, poleDir) {
+  function solveIK(root, target, l1, l2, poleTargetOrDir, isWorldPoint) {
     const d = vsub(target, root);
     const maxLen = l1 + l2 - 0.002;
     const minLen = Math.abs(l1 - l2) + 0.002;
-    const dist = Math.max(minLen, Math.min(maxLen, vlen(d)));
+    const dist = clamp(vlen(d), minLen, maxLen);
     const n = vnorm(d);
+    const midChord = vadd(root, vmul(n, dist * 0.5));
+    let poleDir = isWorldPoint ? vsub(poleTargetOrDir, midChord) : poleTargetOrDir;
     let p = vsub(poleDir, vmul(n, vdot(poleDir, n)));
-    if (vlen(p) < 1e-4) p = [0, 1, 0];
+    if (vlen(p) < 1e-4) {
+      p = vsub([0, 1, 0], vmul(n, vdot([0, 1, 0], n)));
+      if (vlen(p) < 1e-4) p = [1, 0, 0];
+    }
     p = vnorm(p);
     const along = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
     const perp = Math.sqrt(Math.max(0, l1 * l1 - along * along));
@@ -57,7 +72,7 @@
   }
 
   function applyEasing(t, easing) {
-    t = Math.max(0, Math.min(1, t));
+    t = clamp(t, 0, 1);
     switch (easing) {
       case "linear": return t;
       case "easeOut": return 1 - Math.pow(1 - t, 3);
@@ -68,11 +83,64 @@
     }
   }
 
+  function getWeaponBasis(handR, swordTip, rollDeg) {
+    const dir = vnorm(vsub(swordTip, handR));
+    let ref = [0, 0, 1];
+    if (Math.abs(vdot(dir, ref)) > 0.94) ref = [1, 0, 0];
+    const side0 = vnorm(vcross(dir, ref));
+    const up0 = vnorm(vcross(side0, dir));
+    const r = ((rollDeg || 0) * Math.PI) / 180;
+    const c = Math.cos(r), s = Math.sin(r);
+    // edgeDir = blade sharp edge / wide plane direction; flatNormal = perpendicular to flat side
+    const edgeDir = vnorm(vadd(vmul(up0, c), vmul(side0, s)));
+    const flatNormal = vnorm(vcross(dir, edgeDir));
+    return { dir, edgeDir, flatNormal, side0, up0 };
+  }
+
+  function getHeadLookDir(chestYawDeg, headYawDeg, headPitchDeg) {
+    const totalYaw = (((chestYawDeg || 0) + (headYawDeg || 0)) * Math.PI) / 180;
+    const pitch = ((headPitchDeg || 0) * Math.PI) / 180;
+    const cp = Math.cos(pitch);
+    // +Y is forward, +X is right, +Z is up
+    return [Math.sin(totalYaw) * cp, Math.cos(totalYaw) * cp, Math.sin(pitch)];
+  }
+
+  // Fill in default elbow/knee pole points for v1 keyframes or freshly created frames
+  function ensureExtraJoints(kf) {
+    kf.chestYawDeg = typeof kf.chestYawDeg === "number" ? kf.chestYawDeg : 0;
+    kf.headYawDeg = typeof kf.headYawDeg === "number" ? kf.headYawDeg : 0;
+    kf.headPitchDeg = typeof kf.headPitchDeg === "number" ? kf.headPitchDeg : 0;
+    kf.weaponRollDeg = typeof kf.weaponRollDeg === "number" ? kf.weaponRollDeg : 0;
+
+    const yawRad = (kf.chestYawDeg * Math.PI) / 180;
+    const rightAxis = [Math.cos(yawRad), -Math.sin(yawRad), 0];
+    const fwdAxis = [Math.sin(yawRad), Math.cos(yawRad), 0];
+    const shL = vsub(kf.chest, vmul(rightAxis, 0.24));
+    const shR = vadd(kf.chest, vmul(rightAxis, 0.24));
+    const hipL = vsub(kf.pelvis, vmul(rightAxis, 0.14));
+    const hipR = vadd(kf.pelvis, vmul(rightAxis, 0.14));
+
+    if (!kf.kneeL) {
+      kf.kneeL = solveIK(hipL, kf.footL, 0.42, 0.42, vadd(fwdAxis, vmul(rightAxis, -0.35)), false).mid;
+    }
+    if (!kf.kneeR) {
+      kf.kneeR = solveIK(hipR, kf.footR, 0.42, 0.42, vadd(fwdAxis, vmul(rightAxis, 0.35)), false).mid;
+    }
+    if (!kf.elbowL) {
+      kf.elbowL = solveIK(shL, kf.handL, 0.34, 0.34, vadd(vmul(fwdAxis, -0.8), vmul(rightAxis, -0.65)), false).mid;
+    }
+    if (!kf.elbowR) {
+      kf.elbowR = solveIK(shR, kf.handR, 0.34, 0.34, vadd(vmul(fwdAxis, -0.8), vmul(rightAxis, 0.65)), false).mid;
+    }
+    return kf;
+  }
+
   // ---------------- Built-in Presets ----------------
   function makePreset(type) {
+    let raw;
     if (type === "charge_pulse") {
-      return {
-        schema: "tachiaddon.stickman.v1",
+      raw = {
+        schema: "tachiaddon.stickman.v2",
         name: "greatsword_charge_pulse",
         fps: 60,
         weapon: "greatsword",
@@ -84,7 +152,8 @@
             handR: [-0.34, 0.24, 1.32], handL: [-0.26, 0.28, 1.24],
             swordTip: [-1.42, -0.42, 2.34],
             footL: [-0.24, 0.16, 0.0], footR: [0.24, -0.18, 0.0],
-            chestYawDeg: -28, trail: false, fracture: false,
+            chestYawDeg: -28, headYawDeg: 24, headPitchDeg: -4, weaponRollDeg: -20,
+            trail: false, fracture: false,
           },
           {
             time: 0.12, label: "PULSE", easing: "easeOut",
@@ -92,7 +161,8 @@
             handR: [-0.42, 0.14, 1.16], handL: [-0.33, 0.19, 1.09],
             swordTip: [-1.62, -0.62, 1.96],
             footL: [-0.26, 0.18, 0.0], footR: [0.26, -0.22, 0.0],
-            chestYawDeg: -42, trail: false, fracture: false,
+            chestYawDeg: -42, headYawDeg: 36, headPitchDeg: -8, weaponRollDeg: -30,
+            trail: false, fracture: false,
           },
           {
             time: 0.34, label: "HOLD_END", easing: "smooth",
@@ -100,96 +170,103 @@
             handR: [-0.34, 0.24, 1.32], handL: [-0.26, 0.28, 1.24],
             swordTip: [-1.42, -0.42, 2.34],
             footL: [-0.24, 0.16, 0.0], footR: [0.24, -0.18, 0.0],
-            chestYawDeg: -28, trail: false, fracture: false,
+            chestYawDeg: -28, headYawDeg: 24, headPitchDeg: -4, weaponRollDeg: -20,
+            trail: false, fracture: false,
+          },
+        ],
+      };
+    } else {
+      raw = {
+        schema: "tachiaddon.stickman.v2",
+        name: "greatsword_flying_diagonal_slash",
+        fps: 60,
+        weapon: "greatsword",
+        weaponLength: 1.62,
+        keyframes: [
+          {
+            time: 0.0, label: "READY", easing: "easeIn",
+            pelvis: [-0.06, 0.0, 0.62], chest: [-0.08, 0.04, 1.16],
+            handR: [-0.34, 0.24, 1.32], handL: [-0.26, 0.28, 1.24],
+            swordTip: [-1.42, -0.42, 2.34],
+            footL: [-0.24, 0.16, 0.0], footR: [0.24, -0.18, 0.0],
+            chestYawDeg: -28, headYawDeg: 24, headPitchDeg: 0, weaponRollDeg: -20,
+            trail: false, fracture: false,
+          },
+          {
+            time: 0.17, label: "LOAD", easing: "easeOut",
+            pelvis: [-0.18, 0.0, 0.44], chest: [-0.22, 0.08, 0.94],
+            handR: [-0.44, 0.16, 1.14], handL: [-0.36, 0.21, 1.07],
+            swordTip: [-1.62, -0.62, 1.98],
+            footL: [-0.28, 0.20, 0.0], footR: [0.28, -0.24, 0.0],
+            chestYawDeg: -44, headYawDeg: 38, headPitchDeg: -6, weaponRollDeg: -30,
+            trail: false, fracture: false,
+          },
+          {
+            time: 0.36, label: "LEAP", easing: "easeOut",
+            pelvis: [-0.34, 2.70, 1.56], chest: [-0.28, 2.80, 2.08],
+            handR: [-0.56, 2.88, 2.26], handL: [-0.48, 2.94, 2.18],
+            swordTip: [-1.76, 2.22, 3.12],
+            footL: [-0.62, 3.04, 1.12], footR: [0.32, 2.10, 0.92],
+            kneeL: [-0.74, 3.38, 1.50], kneeR: [0.10, 2.42, 1.24],
+            chestYawDeg: -42, headYawDeg: 38, headPitchDeg: -10, weaponRollDeg: -25,
+            trail: false, fracture: false,
+          },
+          {
+            time: 0.80, label: "HANG", easing: "easeIn",
+            pelvis: [-0.42, 3.78, 1.66], chest: [-0.34, 3.88, 2.18],
+            handR: [-0.62, 3.92, 2.34], handL: [-0.54, 3.98, 2.26],
+            swordTip: [-1.88, 3.24, 3.14],
+            footL: [-0.70, 4.10, 1.24], footR: [0.30, 3.10, 0.98],
+            kneeL: [-0.84, 4.46, 1.64], kneeR: [0.06, 3.44, 1.32],
+            chestYawDeg: -46, headYawDeg: 42, headPitchDeg: -12, weaponRollDeg: -25,
+            trail: true, fracture: false,
+          },
+          {
+            time: 1.00, label: "IMPACT", easing: "easeOut",
+            pelvis: [0.06, 4.20, 0.44], chest: [0.14, 4.44, 0.86],
+            handR: [0.32, 4.74, 0.62], handL: [0.22, 4.66, 0.68],
+            swordTip: [1.18, 5.96, 0.02],
+            footL: [-0.30, 4.52, 0.0], footR: [0.36, 3.86, 0.0],
+            chestYawDeg: 32, headYawDeg: -22, headPitchDeg: -24, weaponRollDeg: 0,
+            trail: true, fracture: true,
+          },
+          {
+            time: 1.33, label: "SETTLE", easing: "smooth",
+            pelvis: [0.06, 4.68, 0.44], chest: [0.14, 4.92, 0.86],
+            handR: [0.32, 5.22, 0.62], handL: [0.22, 5.14, 0.68],
+            swordTip: [1.18, 6.44, 0.02],
+            footL: [-0.30, 5.00, 0.0], footR: [0.36, 4.34, 0.0],
+            chestYawDeg: 28, headYawDeg: -20, headPitchDeg: -20, weaponRollDeg: 0,
+            trail: false, fracture: false,
+          },
+          {
+            time: 1.70, label: "RECOVER", easing: "smooth",
+            pelvis: [0.0, 4.70, 0.68], chest: [0.0, 4.74, 1.24],
+            handR: [0.22, 5.02, 1.18], handL: [0.12, 5.06, 1.12],
+            swordTip: [0.58, 6.26, 2.16],
+            footL: [-0.22, 4.82, 0.0], footR: [0.22, 4.58, 0.0],
+            chestYawDeg: 0, headYawDeg: 0, headPitchDeg: 0, weaponRollDeg: 0,
+            trail: false, fracture: false,
           },
         ],
       };
     }
-
-    // Default: Left-top -> Right-bottom flying diagonal slash matching user's sketch
-    return {
-      schema: "tachiaddon.stickman.v1",
-      name: "greatsword_flying_diagonal_slash",
-      fps: 60,
-      weapon: "greatsword",
-      weaponLength: 1.62,
-      keyframes: [
-        {
-          time: 0.0, label: "READY", easing: "easeIn",
-          pelvis: [-0.06, 0.0, 0.62], chest: [-0.08, 0.04, 1.16],
-          handR: [-0.34, 0.24, 1.32], handL: [-0.26, 0.28, 1.24],
-          swordTip: [-1.42, -0.42, 2.34],
-          footL: [-0.24, 0.16, 0.0], footR: [0.24, -0.18, 0.0],
-          chestYawDeg: -28, trail: false, fracture: false,
-        },
-        {
-          time: 0.17, label: "LOAD", easing: "easeOut",
-          pelvis: [-0.18, 0.0, 0.44], chest: [-0.22, 0.08, 0.94],
-          handR: [-0.44, 0.16, 1.14], handL: [-0.36, 0.21, 1.07],
-          swordTip: [-1.62, -0.62, 1.98],
-          footL: [-0.28, 0.20, 0.0], footR: [0.28, -0.24, 0.0],
-          chestYawDeg: -44, trail: false, fracture: false,
-        },
-        {
-          time: 0.36, label: "LEAP", easing: "easeOut",
-          pelvis: [-0.34, 2.70, 1.56], chest: [-0.28, 2.80, 2.08],
-          handR: [-0.56, 2.88, 2.26], handL: [-0.48, 2.94, 2.18],
-          swordTip: [-1.76, 2.22, 3.12],
-          footL: [-0.62, 3.04, 1.12], footR: [0.32, 2.10, 0.92],
-          chestYawDeg: -42, trail: false, fracture: false,
-        },
-        {
-          time: 0.80, label: "HANG", easing: "easeIn",
-          pelvis: [-0.42, 3.78, 1.66], chest: [-0.34, 3.88, 2.18],
-          handR: [-0.62, 3.92, 2.34], handL: [-0.54, 3.98, 2.26],
-          swordTip: [-1.88, 3.24, 3.14],
-          footL: [-0.70, 4.10, 1.24], footR: [0.30, 3.10, 0.98],
-          chestYawDeg: -46, trail: true, fracture: false,
-        },
-        {
-          time: 1.00, label: "IMPACT", easing: "easeOut",
-          pelvis: [0.06, 4.20, 0.44], chest: [0.14, 4.44, 0.86],
-          handR: [0.32, 4.74, 0.62], handL: [0.22, 4.66, 0.68],
-          swordTip: [1.18, 5.96, 0.02],
-          footL: [-0.30, 4.52, 0.0], footR: [0.36, 3.86, 0.0],
-          chestYawDeg: 32, trail: true, fracture: true,
-        },
-        {
-          time: 1.33, label: "SETTLE", easing: "smooth",
-          pelvis: [0.06, 4.68, 0.44], chest: [0.14, 4.92, 0.86],
-          handR: [0.32, 5.22, 0.62], handL: [0.22, 5.14, 0.68],
-          swordTip: [1.18, 6.44, 0.02],
-          footL: [-0.30, 5.00, 0.0], footR: [0.36, 4.34, 0.0],
-          chestYawDeg: 28, trail: false, fracture: false,
-        },
-        {
-          time: 1.70, label: "RECOVER", easing: "smooth",
-          pelvis: [0.0, 4.70, 0.68], chest: [0.0, 4.74, 1.24],
-          handR: [0.22, 5.02, 1.18], handL: [0.12, 5.06, 1.12],
-          swordTip: [0.58, 6.26, 2.16],
-          footL: [-0.22, 4.82, 0.0], footR: [0.22, 4.58, 0.0],
-          chestYawDeg: 0, trail: false, fracture: false,
-        },
-      ],
-    };
+    raw.keyframes.forEach(ensureExtraJoints);
+    return raw;
   }
 
   // ---------------- App State ----------------
   let doc = makePreset("diagonal_slash");
-  let selectedIdx = 3; // Start at HANG so user immediately sees the flying pose
+  let selectedIdx = 3;
   let currentTime = doc.keyframes[selectedIdx].time;
   let playing = false;
   let lastTs = 0;
 
-  const cam = {
-    yaw: Math.PI, // Behind player looking +Y
-    pitch: 0.24,
-    dist: 5.2,
-    target: [0, 3.8, 1.15],
-  };
+  const cam = { yaw: Math.PI, pitch: 0.24, dist: 5.2, target: [0, 3.8, 1.15] };
 
   let dragMode = null; // null | "orbit" | "pan" | "handle"
   let dragHandleKey = null;
+  let hoverHandleKey = null;
   let lastMouse = [0, 0];
   let screenHandles = [];
 
@@ -213,9 +290,7 @@
 
   // ---------------- Camera & Projection ----------------
   function getCamBasis() {
-    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-    // Camera offset from target: yaw=PI puts cam at (0, -dist, +z) looking +Y
     const eye = [
       cam.target[0] + Math.sin(cam.yaw) * cp * cam.dist,
       cam.target[1] + Math.cos(cam.yaw) * cp * cam.dist,
@@ -232,9 +307,12 @@
     const depth = vdot(rel, basis.fwd);
     if (depth <= 0.1) return null;
     const f = Math.min(w, h) * 0.92;
-    const sx = w * 0.5 + (vdot(rel, basis.right) / depth) * f;
-    const sy = h * 0.5 - (vdot(rel, basis.up) / depth) * f;
-    return { x: sx, y: sy, depth, scale: f / depth };
+    return {
+      x: w * 0.5 + (vdot(rel, basis.right) / depth) * f,
+      y: h * 0.5 - (vdot(rel, basis.up) / depth) * f,
+      depth,
+      scale: f / depth,
+    };
   }
 
   function setPresetView(viewName) {
@@ -254,7 +332,6 @@
       const dir = vnorm(vsub(kf.swordTip, kf.handR));
       kf.swordTip = vadd(kf.handR, vmul(dir, wlen));
       if ($("chkTwoHand").checked) {
-        // Place left hand cleanly on the grip just below right hand
         kf.handL = vsub(kf.handR, vmul(dir, 0.18));
       }
     }
@@ -263,6 +340,25 @@
   function duration() {
     if (!doc.keyframes.length) return 1.0;
     return Math.max(0.1, doc.keyframes[doc.keyframes.length - 1].time);
+  }
+
+  function cloneKf(k) {
+    const out = {
+      time: k.time, label: k.label, easing: k.easing,
+      pelvis: clonePt(k.pelvis), chest: clonePt(k.chest),
+      handR: clonePt(k.handR), handL: clonePt(k.handL),
+      swordTip: clonePt(k.swordTip), footL: clonePt(k.footL), footR: clonePt(k.footR),
+      elbowL: k.elbowL ? clonePt(k.elbowL) : null,
+      elbowR: k.elbowR ? clonePt(k.elbowR) : null,
+      kneeL: k.kneeL ? clonePt(k.kneeL) : null,
+      kneeR: k.kneeR ? clonePt(k.kneeR) : null,
+      chestYawDeg: k.chestYawDeg || 0,
+      headYawDeg: k.headYawDeg || 0,
+      headPitchDeg: k.headPitchDeg || 0,
+      weaponRollDeg: k.weaponRollDeg || 0,
+      trail: !!k.trail, fracture: !!k.fracture,
+    };
+    return ensureExtraJoints(out);
   }
 
   function samplePose(t) {
@@ -277,9 +373,7 @@
         const span = Math.max(1e-5, b.time - a.time);
         const u = applyEasing((t - a.time) / span, a.easing);
         const out = {
-          time: t,
-          label: a.label,
-          easing: a.easing,
+          time: t, label: a.label, easing: a.easing,
           pelvis: vlerp(a.pelvis, b.pelvis, u),
           chest: vlerp(a.chest, b.chest, u),
           handR: vlerp(a.handR, b.handR, u),
@@ -287,9 +381,15 @@
           swordTip: vlerp(a.swordTip, b.swordTip, u),
           footL: vlerp(a.footL, b.footL, u),
           footR: vlerp(a.footR, b.footR, u),
+          elbowL: vlerp(a.elbowL, b.elbowL, u),
+          elbowR: vlerp(a.elbowR, b.elbowR, u),
+          kneeL: vlerp(a.kneeL, b.kneeL, u),
+          kneeR: vlerp(a.kneeR, b.kneeR, u),
           chestYawDeg: a.chestYawDeg + (b.chestYawDeg - a.chestYawDeg) * u,
-          trail: a.trail,
-          fracture: a.fracture,
+          headYawDeg: (a.headYawDeg || 0) + ((b.headYawDeg || 0) - (a.headYawDeg || 0)) * u,
+          headPitchDeg: (a.headPitchDeg || 0) + ((b.headPitchDeg || 0) - (a.headPitchDeg || 0)) * u,
+          weaponRollDeg: (a.weaponRollDeg || 0) + ((b.weaponRollDeg || 0) - (a.weaponRollDeg || 0)) * u,
+          trail: a.trail, fracture: a.fracture,
         };
         const wlen = WEAPON_LEN[doc.weapon] ?? 1.62;
         if (wlen > 0) {
@@ -302,42 +402,43 @@
     return cloneKf(last);
   }
 
-  function cloneKf(k) {
-    return {
-      time: k.time, label: k.label, easing: k.easing,
-      pelvis: clonePt(k.pelvis), chest: clonePt(k.chest),
-      handR: clonePt(k.handR), handL: clonePt(k.handL),
-      swordTip: clonePt(k.swordTip), footL: clonePt(k.footL), footR: clonePt(k.footR),
-      chestYawDeg: k.chestYawDeg, trail: !!k.trail, fracture: !!k.fracture,
-    };
-  }
-
-  // ---------------- Stickman Drawing ----------------
+  // ---------------- Skeleton & Virtual Handle Positions ----------------
   function buildSkeleton(pose) {
+    ensureExtraJoints(pose);
     const yawRad = (pose.chestYawDeg * Math.PI) / 180;
-    // Right axis rotated by yaw (negative yaw = twist left)
     const rightAxis = [Math.cos(yawRad), -Math.sin(yawRad), 0];
-    const fwdAxis = [Math.sin(yawRad), Math.cos(yawRad), 0];
     const spineDir = vnorm(vsub(pose.chest, pose.pelvis));
 
     const head = vadd(pose.chest, vmul(spineDir, 0.34));
+    const headDir = getHeadLookDir(pose.chestYawDeg, pose.headYawDeg, pose.headPitchDeg);
+    const headLook = vadd(head, vmul(headDir, 0.55));
+
     const shL = vsub(pose.chest, vmul(rightAxis, 0.24));
     const shR = vadd(pose.chest, vmul(rightAxis, 0.24));
     const hipL = vsub(pose.pelvis, vmul(rightAxis, 0.14));
     const hipR = vadd(pose.pelvis, vmul(rightAxis, 0.14));
 
-    // Pole vectors: knees bend forward (+fwdAxis), elbows bend backward/outward
-    const legL = solveIK(hipL, pose.footL, 0.42, 0.42, vadd(fwdAxis, vmul(rightAxis, -0.25)));
-    const legR = solveIK(hipR, pose.footR, 0.42, 0.42, vadd(fwdAxis, vmul(rightAxis, 0.25)));
-    const armL = solveIK(shL, pose.handL, 0.34, 0.34, vadd(vmul(fwdAxis, -0.8), vmul(rightAxis, -0.6)));
-    const armR = solveIK(shR, pose.handR, 0.34, 0.34, vadd(vmul(fwdAxis, -0.8), vmul(rightAxis, 0.6)));
+    const legL = solveIK(hipL, pose.footL, 0.42, 0.42, pose.kneeL, true);
+    const legR = solveIK(hipR, pose.footR, 0.42, 0.42, pose.kneeR, true);
+    const armL = solveIK(shL, pose.handL, 0.34, 0.34, pose.elbowL, true);
+    const armR = solveIK(shR, pose.handR, 0.34, 0.34, pose.elbowR, true);
+
+    const wlen = WEAPON_LEN[doc.weapon] ?? 1.62;
+    let bladeEdge = null;
+    let weaponBasis = null;
+    if (wlen > 0) {
+      weaponBasis = getWeaponBasis(pose.handR, pose.swordTip, pose.weaponRollDeg);
+      const bladeMid = vadd(pose.handR, vmul(weaponBasis.dir, wlen * 0.55));
+      bladeEdge = vadd(bladeMid, vmul(weaponBasis.edgeDir, 0.38));
+    }
 
     return {
-      head, shL, shR, hipL, hipR,
+      head, headDir, headLook, shL, shR, hipL, hipR,
       kneeL: legL.mid, ankleL: legL.end,
       kneeR: legR.mid, ankleR: legR.end,
       elbowL: armL.mid, wristL: armL.end,
       elbowR: armR.mid, wristR: armR.end,
+      bladeEdge, weaponBasis,
     };
   }
 
@@ -359,7 +460,22 @@
       ctx.stroke();
     };
 
-    // Ground shadow
+    const poly = (pts, fill, stroke) => {
+      const projected = pts.map((p) => project(p, basis, w, h));
+      if (projected.some((p) => !p)) return;
+      ctx.beginPath();
+      ctx.moveTo(projected[0].x, projected[0].y);
+      for (let i = 1; i < projected.length; i++) ctx.lineTo(projected[i].x, projected[i].y);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    };
+
     if (alpha > 0.7) {
       const sp = project([pose.pelvis[0], pose.pelvis[1], 0.005], basis, w, h);
       if (sp) {
@@ -371,7 +487,7 @@
       }
     }
 
-    // Spine & hips & shoulders
+    // Spine, hips, shoulders
     seg(pose.pelvis, pose.chest, "#d8e6ff", 7);
     seg(sk.hipL, sk.hipR, "#9eb5d9", 5);
     seg(sk.shL, sk.shR, "#9eb5d9", 6);
@@ -386,7 +502,7 @@
     seg(sk.shR, sk.elbowR, "#ff9f43", 5);
     seg(sk.elbowR, sk.wristR, "#ffc078", 4.5);
 
-    // Head
+    // Head + gaze arrow
     const ph = project(sk.head, basis, w, h);
     if (ph) {
       ctx.fillStyle = "#c8dcff";
@@ -394,22 +510,36 @@
       ctx.arc(ph.x, ph.y, Math.max(5, ph.scale * 0.14), 0, Math.PI * 2);
       ctx.fill();
     }
+    seg(sk.head, sk.headLook, "#51cf66", 2.6);
 
-    // Weapon
+    // 3D flat weapon with bright sharp edge showing roll orientation
     const wlen = WEAPON_LEN[doc.weapon] ?? 1.62;
-    if (wlen > 0) {
-      const dir = vnorm(vsub(pose.swordTip, pose.handR));
+    if (wlen > 0 && sk.weaponBasis) {
+      const { dir, edgeDir } = sk.weaponBasis;
       const pommel = vsub(pose.handR, vmul(dir, 0.28));
       const guard = vadd(pose.handR, vmul(dir, 0.12));
       const tip = vadd(pose.handR, vmul(dir, wlen));
+      const bw = doc.weapon === "greatsword" ? 0.12 : 0.045;
+      const gw = doc.weapon === "greatsword" ? 0.22 : 0.11;
+
       seg(pommel, guard, "#c99738", 4.5);
-      // Crossguard
-      let side = vcross(dir, [0, 0, 1]);
-      if (vlen(side) < 0.1) side = vcross(dir, [1, 0, 0]);
-      side = vnorm(side);
-      const gw = doc.weapon === "greatsword" ? 0.20 : 0.11;
-      seg(vsub(guard, vmul(side, gw)), vadd(guard, vmul(side, gw)), "#f5b841", 5);
-      seg(guard, tip, doc.weapon === "greatsword" ? "#e9f0fa" : "#d0e4ff", doc.weapon === "greatsword" ? 9 : 4.5);
+      seg(vsub(guard, vmul(edgeDir, gw)), vadd(guard, vmul(edgeDir, gw)), "#f5b841", 5);
+
+      // Blade polygon: back spine -> guard edge -> tip edge -> tip
+      const baseBack = vsub(guard, vmul(edgeDir, bw * 0.65));
+      const baseSharp = vadd(guard, vmul(edgeDir, bw));
+      const nearTip = vadd(pose.handR, vmul(dir, wlen * 0.88));
+      const tipBack = vsub(nearTip, vmul(edgeDir, bw * 0.45));
+      const tipSharp = vadd(nearTip, vmul(edgeDir, bw * 0.85));
+      poly([baseBack, baseSharp, tipSharp, tip, tipBack], "rgba(218, 232, 250, 0.88)", "#7b93b5");
+      // Highlight sharp blade edge in bright gold-white so roll angle is unmistakable
+      seg(baseSharp, tipSharp, "#fff3bf", 2.8);
+      seg(tipSharp, tip, "#fff3bf", 2.5);
+
+      if (alpha > 0.7 && sk.bladeEdge && $("chkExtraHandles").checked) {
+        const bladeMid = vadd(pose.handR, vmul(dir, wlen * 0.55));
+        seg(bladeMid, sk.bladeEdge, "rgba(255, 243, 191, 0.6)", 1.6);
+      }
     }
 
     ctx.restore();
@@ -433,7 +563,6 @@
         ctx.beginPath(); ctx.moveTo(a2.x, a2.y); ctx.lineTo(b2.x, b2.y); ctx.stroke();
       }
     }
-    // +Y Forward arrow at origin
     const o = project([0, 0, 0.02], basis, w, h);
     const f = project([0, 1.2, 0.02], basis, w, h);
     if (o && f) {
@@ -497,6 +626,16 @@
     }
   }
 
+  function getHandleWorldPos(pose, sk, key) {
+    if (key === "headLook") return sk.headLook;
+    if (key === "bladeEdge") return sk.bladeEdge;
+    if (key === "kneeL") return sk.kneeL;
+    if (key === "kneeR") return sk.kneeR;
+    if (key === "elbowL") return sk.elbowL;
+    if (key === "elbowR") return sk.elbowR;
+    return pose[key];
+  }
+
   function render(ts) {
     requestAnimationFrame(render);
     if (playing) {
@@ -528,40 +667,54 @@
     drawGrid(basis, w, h);
     drawSwordTrail(basis, w, h);
 
-    // Onion skin of previous keyframe when editing
     if (!playing && $("chkOnion").checked && selectedIdx > 0) {
       drawStickman(doc.keyframes[selectedIdx - 1], basis, w, h, 0.25);
     }
     drawStickman(pose, basis, w, h, 1.0);
 
-    // Draw interactive handles when paused
     screenHandles = [];
     if (!playing) {
-      const twoHand = $("chkTwoHand").checked && (WEAPON_LEN[doc.weapon] ?? 0) > 0;
+      const sk = buildSkeleton(pose);
+      const showExtra = $("chkExtraHandles").checked;
+      const hasWeapon = (WEAPON_LEN[doc.weapon] ?? 0) > 0;
+      const twoHand = $("chkTwoHand").checked && hasWeapon;
+
       for (const hd of HANDLES) {
-        if (hd.key === "swordTip" && (WEAPON_LEN[doc.weapon] ?? 0) <= 0) continue;
+        if (hd.extra && !showExtra) continue;
+        if ((hd.key === "swordTip" || hd.key === "bladeEdge") && !hasWeapon) continue;
         if (hd.key === "handL" && twoHand) continue;
-        const pr = project(pose[hd.key], basis, w, h);
+        const wp = getHandleWorldPos(pose, sk, hd.key);
+        if (!wp) continue;
+        const pr = project(wp, basis, w, h);
         if (!pr) continue;
         screenHandles.push({ ...hd, x: pr.x, y: pr.y, depth: pr.depth });
       }
       screenHandles.sort((a, b) => b.depth - a.depth);
       for (const sh of screenHandles) {
+        const active = dragHandleKey === sh.key || hoverHandleKey === sh.key;
         ctx.fillStyle = sh.color;
-        ctx.strokeStyle = dragHandleKey === sh.key ? "#ffffff" : "#11161f";
-        ctx.lineWidth = dragHandleKey === sh.key ? 3 : 2;
+        ctx.strokeStyle = active ? "#ffffff" : "#11161f";
+        ctx.lineWidth = active ? 3 : 2;
         ctx.beginPath();
-        ctx.arc(sh.x, sh.y, sh.r, 0, Math.PI * 2);
+        ctx.arc(sh.x, sh.y, active ? sh.r + 1.5 : sh.r, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+
+        if (active) {
+          ctx.font = "12px 'Microsoft YaHei', sans-serif";
+          const tw = ctx.measureText(sh.label).width;
+          ctx.fillStyle = "rgba(17,22,31,0.86)";
+          ctx.fillRect(sh.x + 10, sh.y - 11, tw + 10, 20);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillText(sh.label, sh.x + 15, sh.y + 3);
+        }
       }
     }
 
-    // Update HUD & playhead
     const dur = duration();
     playhead.style.left = `${Math.min(100, Math.max(0, (currentTime / dur) * 100))}%`;
     hud.textContent =
-      `时间: ${currentTime.toFixed(3)}s / ${dur.toFixed(2)}s  |  前冲 Y: ${pose.pelvis[1].toFixed(2)} 格  |  骨盆 Z: ${pose.pelvis[2].toFixed(2)} 格  |  剑尖 Z: ${pose.swordTip[2].toFixed(2)} 格`;
+      `时间: ${currentTime.toFixed(3)}s / ${dur.toFixed(2)}s | 前冲 Y: ${pose.pelvis[1].toFixed(2)} | 骨盆 Z: ${pose.pelvis[2].toFixed(2)} | 剑尖 Z: ${pose.swordTip[2].toFixed(2)} | 刃面: ${Math.round(pose.weaponRollDeg || 0)}°`;
   }
 
   // ---------------- Timeline & Sidebar Sync ----------------
@@ -590,13 +743,16 @@
     $("inpTime").value = kf.time;
     $("inpLabel").value = kf.label;
     $("selEasing").value = kf.easing;
-    $("inpYaw").value = kf.chestYawDeg;
+    $("inpYaw").value = Math.round(kf.chestYawDeg || 0);
+    $("rngHeadYaw").value = Math.round(kf.headYawDeg || 0);
+    $("rngHeadPitch").value = Math.round(kf.headPitchDeg || 0);
+    $("rngWeaponRoll").value = Math.round(kf.weaponRollDeg || 0);
     $("chkKfTrail").checked = !!kf.trail;
     $("chkKfFracture").checked = !!kf.fracture;
   }
 
   function selectKeyframe(idx) {
-    selectedIdx = Math.max(0, Math.min(doc.keyframes.length - 1, idx));
+    selectedIdx = clamp(idx, 0, doc.keyframes.length - 1);
     playing = false;
     updatePlayButton();
     currentTime = doc.keyframes[selectedIdx].time;
@@ -612,6 +768,14 @@
   // ---------------- Mouse & Keyboard Interaction ----------------
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
+  function pickHandle(mx, my) {
+    for (let i = screenHandles.length - 1; i >= 0; i--) {
+      const sh = screenHandles[i];
+      if (Math.hypot(mx - sh.x, my - sh.y) <= sh.r + 5) return sh.key;
+    }
+    return null;
+  }
+
   canvas.addEventListener("mousedown", (e) => {
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left, my = e.clientY - rect.top;
@@ -623,15 +787,12 @@
       return;
     }
     if (e.button === 0 && !playing) {
-      // Pick closest handle (front-most)
-      for (let i = screenHandles.length - 1; i >= 0; i--) {
-        const sh = screenHandles[i];
-        if (Math.hypot(mx - sh.x, my - sh.y) <= sh.r + 5) {
-          dragMode = "handle";
-          dragHandleKey = sh.key;
-          canvas.classList.add("dragging");
-          return;
-        }
+      const hit = pickHandle(mx, my);
+      if (hit) {
+        dragMode = "handle";
+        dragHandleKey = hit;
+        canvas.classList.add("dragging");
+        return;
       }
     }
     if (e.button === 0) {
@@ -641,15 +802,19 @@
   });
 
   window.addEventListener("mousemove", (e) => {
-    if (!dragMode) return;
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    if (!dragMode) {
+      hoverHandleKey = playing ? null : pickHandle(mx, my);
+      canvas.style.cursor = hoverHandleKey ? "pointer" : "grab";
+      return;
+    }
     const dx = mx - lastMouse[0], dy = my - lastMouse[1];
     lastMouse = [mx, my];
 
     if (dragMode === "orbit") {
       cam.yaw -= dx * 0.008;
-      cam.pitch = Math.max(-0.45, Math.min(1.35, cam.pitch + dy * 0.008));
+      cam.pitch = clamp(cam.pitch + dy * 0.008, -0.45, 1.35);
     } else if (dragMode === "pan") {
       const basis = getCamBasis();
       const s = cam.dist * 0.002;
@@ -657,24 +822,41 @@
     } else if (dragMode === "handle" && dragHandleKey) {
       const kf = doc.keyframes[selectedIdx];
       if (!kf) return;
+      const sk = buildSkeleton(kf);
       const basis = getCamBasis();
       const w = canvas.clientWidth, h = canvas.clientHeight;
-      const pr = project(kf[dragHandleKey], basis, w, h);
+      const curWp = getHandleWorldPos(kf, sk, dragHandleKey);
+      const pr = project(curWp, basis, w, h);
       const scale = pr ? 1 / pr.scale : cam.dist * 0.002;
+      const delta = e.shiftKey
+        ? [0, 0, -dy * scale]
+        : vadd(vmul(basis.right, dx * scale), vmul(basis.up, -dy * scale));
 
-      let delta;
-      if (e.shiftKey) {
-        // Shift locks drag to pure vertical Z axis
-        delta = [0, 0, -dy * scale];
-      } else {
-        delta = vadd(vmul(basis.right, dx * scale), vmul(basis.up, -dy * scale));
-      }
-
-      if (dragHandleKey === "pelvis" && $("chkMoveWhole").checked) {
-        for (const hd of HANDLES) {
-          kf[hd.key] = vadd(kf[hd.key], delta);
+      if (dragHandleKey === "headLook") {
+        const nextLook = vadd(sk.headLook, delta);
+        const dir = vnorm(vsub(nextLook, sk.head));
+        const totalYaw = (Math.atan2(dir[0], dir[1]) * 180) / Math.PI;
+        const pitch = (Math.asin(clamp(dir[2], -0.95, 0.95)) * 180) / Math.PI;
+        kf.headYawDeg = clamp(totalYaw - (kf.chestYawDeg || 0), -85, 85);
+        kf.headPitchDeg = clamp(pitch, -60, 60);
+        refreshSidebar();
+      } else if (dragHandleKey === "bladeEdge" && sk.weaponBasis) {
+        const nextPt = vadd(sk.bladeEdge, delta);
+        const wlen = WEAPON_LEN[doc.weapon] ?? 1.62;
+        const bladeMid = vadd(kf.handR, vmul(sk.weaponBasis.dir, wlen * 0.55));
+        let v = vsub(nextPt, bladeMid);
+        v = vsub(v, vmul(sk.weaponBasis.dir, vdot(v, sk.weaponBasis.dir)));
+        if (vlen(v) > 1e-4) {
+          v = vnorm(v);
+          const angle = Math.atan2(vdot(v, sk.weaponBasis.side0), vdot(v, sk.weaponBasis.up0));
+          kf.weaponRollDeg = Math.round((angle * 180) / Math.PI);
+          refreshSidebar();
         }
-      } else {
+      } else if (dragHandleKey === "pelvis" && $("chkMoveWhole").checked) {
+        for (const k of CORE_POINT_KEYS) {
+          if (kf[k]) kf[k] = vadd(kf[k], delta);
+        }
+      } else if (kf[dragHandleKey]) {
         kf[dragHandleKey] = vadd(kf[dragHandleKey], delta);
       }
       enforceWeaponConstraints(kf);
@@ -689,12 +871,12 @@
 
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
-    cam.dist = Math.max(1.8, Math.min(16, cam.dist * (e.deltaY > 0 ? 1.09 : 0.92)));
+    cam.dist = clamp(cam.dist * (e.deltaY > 0 ? 1.09 : 0.92), 1.8, 16);
   }, { passive: false });
 
   timeline.addEventListener("click", (e) => {
     const rect = timeline.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const ratio = clamp((e.clientX - rect.left) / rect.width, 0, 1);
     playing = false;
     updatePlayButton();
     currentTime = ratio * duration();
@@ -780,13 +962,15 @@
   });
   $("selEasing").addEventListener("change", (e) => { doc.keyframes[selectedIdx].easing = e.target.value; });
   $("inpYaw").addEventListener("input", (e) => { doc.keyframes[selectedIdx].chestYawDeg = parseFloat(e.target.value) || 0; });
+  $("rngHeadYaw").addEventListener("input", (e) => { doc.keyframes[selectedIdx].headYawDeg = parseFloat(e.target.value) || 0; });
+  $("rngHeadPitch").addEventListener("input", (e) => { doc.keyframes[selectedIdx].headPitchDeg = parseFloat(e.target.value) || 0; });
+  $("rngWeaponRoll").addEventListener("input", (e) => { doc.keyframes[selectedIdx].weaponRollDeg = parseFloat(e.target.value) || 0; });
   $("chkKfTrail").addEventListener("change", (e) => { doc.keyframes[selectedIdx].trail = e.target.checked; });
   $("chkKfFracture").addEventListener("change", (e) => {
     doc.keyframes[selectedIdx].fracture = e.target.checked;
     refreshTimeline();
   });
 
-  // Reference Video (Plan C zero-dependency overlay)
   $("btnLoadVideo").addEventListener("click", () => $("fileVideo").click());
   $("fileVideo").addEventListener("change", (e) => {
     const file = e.target.files[0];
@@ -803,7 +987,6 @@
     showToast("已清除参考视频");
   });
 
-  // Import / Export JSON
   $("btnImport").addEventListener("click", () => $("fileImport").click());
   $("fileImport").addEventListener("change", (e) => {
     const file = e.target.files[0];
@@ -816,6 +999,7 @@
         doc = parsed;
         doc.weapon = doc.weapon || "greatsword";
         doc.weaponLength = WEAPON_LEN[doc.weapon] ?? 1.62;
+        doc.keyframes.forEach(ensureExtraJoints);
         selectKeyframe(0);
         setPresetView("back");
         showToast("已导入：" + file.name + "（" + doc.keyframes.length + " 帧）");
@@ -829,26 +1013,36 @@
 
   function buildExportObject() {
     return {
-      schema: "tachiaddon.stickman.v1",
+      schema: "tachiaddon.stickman.v2",
       name: doc.name,
       fps: doc.fps || 60,
       weapon: doc.weapon,
       weaponLength: WEAPON_LEN[doc.weapon] ?? 1.62,
-      keyframes: doc.keyframes.map((k) => ({
-        time: Math.round(k.time * 10000) / 10000,
-        label: k.label,
-        easing: k.easing,
-        pelvis: roundPt(k.pelvis),
-        chest: roundPt(k.chest),
-        handR: roundPt(k.handR),
-        handL: roundPt(k.handL),
-        swordTip: roundPt(k.swordTip),
-        footL: roundPt(k.footL),
-        footR: roundPt(k.footR),
-        chestYawDeg: Math.round(k.chestYawDeg * 10) / 10,
-        trail: !!k.trail,
-        fracture: !!k.fracture,
-      })),
+      keyframes: doc.keyframes.map((k) => {
+        const sk = buildSkeleton(k);
+        return {
+          time: Math.round(k.time * 10000) / 10000,
+          label: k.label,
+          easing: k.easing,
+          pelvis: roundPt(k.pelvis),
+          chest: roundPt(k.chest),
+          handR: roundPt(k.handR),
+          handL: roundPt(k.handL),
+          swordTip: roundPt(k.swordTip),
+          footL: roundPt(k.footL),
+          footR: roundPt(k.footR),
+          elbowL: roundPt(sk.elbowL),
+          elbowR: roundPt(sk.elbowR),
+          kneeL: roundPt(sk.kneeL),
+          kneeR: roundPt(sk.kneeR),
+          chestYawDeg: Math.round((k.chestYawDeg || 0) * 10) / 10,
+          headYawDeg: Math.round((k.headYawDeg || 0) * 10) / 10,
+          headPitchDeg: Math.round((k.headPitchDeg || 0) * 10) / 10,
+          weaponRollDeg: Math.round((k.weaponRollDeg || 0) * 10) / 10,
+          trail: !!k.trail,
+          fracture: !!k.fracture,
+        };
+      }),
     };
   }
 
@@ -865,7 +1059,7 @@
 
   $("btnCopyPrompt").addEventListener("click", () => {
     const kfs = doc.keyframes.map((k) => `${k.label}@${k.time.toFixed(2)}s(${k.easing}${k.fracture ? ",砸地开裂" : ""})`).join(" -> ");
-    const text = `请把导出的火柴人动作文件 \`${doc.name}.stickman.json\` 交给 GPT-6.3，严格按其中的关键帧坐标、剑尖方向（官方 Tool_R 剑轴）与缓动节奏重定向到 Epic Fight 模板并导出游戏动画。关键帧流程：${kfs}`;
+    const text = `请把导出的火柴人动作文件 \`${doc.name}.stickman.json\` 交给 GPT-6.3，严格按其中的关键帧坐标（含双肘/双膝极点、头部朝向与武器刃面自转、官方 Tool_R 剑轴）与缓动节奏重定向到 Epic Fight 模板并导出游戏动画。关键帧流程：${kfs}`;
     navigator.clipboard?.writeText(text).then(() => showToast("已复制转换指令到剪贴板")).catch(() => showToast("请先导出 JSON 发给 AGY"));
   });
 
