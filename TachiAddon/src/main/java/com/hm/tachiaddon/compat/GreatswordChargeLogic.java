@@ -101,4 +101,26 @@ public final class GreatswordChargeLogic {
         ParryResult second = incoming == null ? ParryResult.NONE : incoming;
         return first.bonus >= second.bonus ? first : second;
     }
+
+    /** 蓄力斩空中慢放镜头拉近倍率：起跳滞空段（0.28s~0.78s）平滑拉近至 0.76x，砸地瞬间（1.00s）外弹至 1.06x，收势（1.33s）恢复 1.00x。 */
+    public static double slashFovMultiplier(float elapsedSec) {
+        if (Float.isNaN(elapsedSec) || elapsedSec <= 0.28F || elapsedSec >= 1.33F) {
+            return 1.0D;
+        }
+        if (elapsedSec < 0.78F) {
+            double u = smoothstep((elapsedSec - 0.28D) / (0.78D - 0.28D));
+            return 1.0D + (0.76D - 1.0D) * u;
+        }
+        if (elapsedSec < 1.00F) {
+            double u = smoothstep((elapsedSec - 0.78D) / (1.00D - 0.78D));
+            return 0.76D + (1.06D - 0.76D) * u;
+        }
+        double u = smoothstep((elapsedSec - 1.00D) / (1.33D - 1.00D));
+        return 1.06D + (1.0D - 1.06D) * u;
+    }
+
+    private static double smoothstep(double t) {
+        double c = Math.max(0.0D, Math.min(1.0D, t));
+        return c * c * (3.0D - 2.0D * c);
+    }
 }

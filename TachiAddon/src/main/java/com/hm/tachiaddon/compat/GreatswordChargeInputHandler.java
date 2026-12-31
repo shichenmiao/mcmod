@@ -1,15 +1,19 @@
 package com.hm.tachiaddon.compat;
 
 import com.hm.tachiaddon.Tachiaddon;
+import com.hm.tachiaddon.gameasset.AddonAnimations;
 import com.hm.tachiaddon.network.GreatswordChargePacket;
 import com.hm.tachiaddon.network.TachiNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
+import yesman.epicfight.api.animation.AnimationPlayer;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch;
 import yesman.epicfight.skill.SkillSlot;
 import yesman.epicfight.skill.SkillSlots;
@@ -105,6 +109,38 @@ public final class GreatswordChargeInputHandler {
         if (!charging && holdTicks >= GreatswordChargeLogic.CHARGE_START_TICKS) {
             charging = true;
             TachiNetwork.sendToServer(new GreatswordChargePacket(GreatswordChargePacket.Action.START));
+        }
+    }
+
+    /** 蓄力斩空中慢放镜头拉近：跟随客户端动画播放进度平滑缩放 FOV，砸地瞬间微弹后恢复。 */
+    @SubscribeEvent
+    public static void onComputeFov(ViewportEvent.ComputeFov event) {
+        if (!event.usedConfiguredFov() || AddonAnimations.GREATSWORD_CHARGE_SLASH == null) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
+        if (player == null) {
+            return;
+        }
+        LocalPlayerPatch playerPatch = EpicFightCapabilities.getEntityPatch(player, LocalPlayerPatch.class);
+        if (playerPatch == null || playerPatch.getAnimator() == null) {
+            return;
+        }
+        AnimationPlayer animPlayer = playerPatch.getAnimator().getPlayerFor(null);
+        if (animPlayer == null || animPlayer.isEnd()
+                || !AddonAnimations.GREATSWORD_CHARGE_SLASH.equals(animPlayer.getRealAnimation())) {
+            return;
+        }
+        float cur = animPlayer.getElapsedTime();
+        float prev = animPlayer.getPrevElapsedTime();
+        if (prev > cur || prev < 0.0F) {
+            prev = cur;
+        }
+        float elapsed = Mth.lerp((float) event.getPartialTick(), prev, cur);
+        double mult = GreatswordChargeLogic.slashFovMultiplier(elapsed);
+        if (Math.abs(mult - 1.0D) > 1.0E-4D) {
+            event.setFOV(event.getFOV() * mult);
         }
     }
 

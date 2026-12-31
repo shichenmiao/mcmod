@@ -24,6 +24,7 @@ public final class GreatswordChargeSelfTest {
         allMultipliers();
         mergeRules();
         abnormalBounds();
+        slashFovCurve();
 
         System.out.println("SELFCHECK " + (failed == 0 ? "OK" : "FAILED") + ": " + passed + " passed, "
                 + failed + " failed");
@@ -166,6 +167,16 @@ public final class GreatswordChargeSelfTest {
                 GreatswordChargeLogic.multiplier(99, ParryResult.PERFECT), 2.0F);
         check("stage=3 + parry=null 视作 NONE -> 1.6F", GreatswordChargeLogic.multiplier(3, null), 1.6F);
         check("stage=2 + parry=null -> 1.4F", GreatswordChargeLogic.multiplier(2, null), 1.4F);
+    }
+
+    private static void slashFovCurve() {
+        check("FOV 0.00s 保持 1.0", Math.abs(GreatswordChargeLogic.slashFovMultiplier(0.0F) - 1.0D) < 1.0E-6D, true);
+        check("FOV 0.28s 起跳前仍 1.0", Math.abs(GreatswordChargeLogic.slashFovMultiplier(0.28F) - 1.0D) < 1.0E-6D, true);
+        check("FOV 0.53s 空中慢放中段明显拉近", GreatswordChargeLogic.slashFovMultiplier(0.53F) < 0.90D, true);
+        check("FOV 0.78s 慢放顶点达最深拉近 0.76", Math.abs(GreatswordChargeLogic.slashFovMultiplier(0.78F) - 0.76D) < 1.0E-6D, true);
+        check("FOV 1.00s 砸地瞬间外弹至 1.06", Math.abs(GreatswordChargeLogic.slashFovMultiplier(1.00F) - 1.06D) < 1.0E-6D, true);
+        check("FOV 1.33s 收势恢复 1.0", Math.abs(GreatswordChargeLogic.slashFovMultiplier(1.33F) - 1.0D) < 1.0E-6D, true);
+        check("FOV NaN 兜底 1.0", Math.abs(GreatswordChargeLogic.slashFovMultiplier(Float.NaN) - 1.0D) < 1.0E-6D, true);
     }
 
     private static void check(String name, boolean actual, boolean expected) {
