@@ -4,7 +4,7 @@
   "masks": [
     {
       "livingmotion": "ALL",
-      "type": "root_upper_joints"
+      "type": "none"
     }
   ]
 }

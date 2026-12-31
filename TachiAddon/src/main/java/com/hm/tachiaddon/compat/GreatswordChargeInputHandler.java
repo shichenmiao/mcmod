@@ -89,7 +89,8 @@ public final class GreatswordChargeInputHandler {
         }
 
         long window = minecraft.getWindow().getWindow();
-        boolean leftDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        boolean leftDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS
+                || minecraft.options.keyAttack.isDown();
 
         if (!leftDown) {
             if (charging) {
@@ -168,7 +169,8 @@ public final class GreatswordChargeInputHandler {
             return;
         }
         boolean physicalLeftDown = GLFW.glfwGetMouseButton(minecraft.getWindow().getWindow(),
-                GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+                GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS
+                || minecraft.options.keyAttack.isDown();
         if (isHoldingGreatsword(player) && (holdTicks >= INNATE_CANCEL_HOLD_TICKS || charging
                 || (physicalLeftDown && holdTicks >= 1))) {
             event.setCanceled(true);
