@@ -45,9 +45,11 @@ public final class NetworkHandler {
      * <b>32 = 首次进入世界的苏醒过场</b>（StartWorldIntroCutscenePacket，S2C）；
      * <b>33 = 主线系统 Phase 2A</b>（全量同步 SyncMainlinePacket [S2C]、单任务进度增量
      * SyncMainlineProgressPacket [S2C]、主线操作意图 MainlineActionPacket [C2S]、
-     * 主线排版保存 SaveMainlineLayoutPacket [C2S]）。</p>
+     * 主线排版保存 SaveMainlineLayoutPacket [C2S]）；
+     * <b>34 = 全量章节保存</b>（SaveMainlineChaptersPacket [C2S]，仅 OP2+，整份章节 JSON
+     * 保存到当前世界覆写层）。</p>
      */
-    private static final String PROTOCOL = "33";
+    private static final String PROTOCOL = "34";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))
@@ -309,6 +311,12 @@ public final class NetworkHandler {
                 MainlinePackets.SaveMainlineLayoutPacket::encode,
                 MainlinePackets.SaveMainlineLayoutPacket::decode,
                 MainlinePackets.SaveMainlineLayoutPacket::handle);
+
+        // 全量章节保存（C2S，v34 新增）：仅 OP2+；整份章节 JSON 走服务器严格校验后写世界覆写。
+        register(MainlinePackets.SaveMainlineChaptersPacket.class, id++, NetworkDirection.PLAY_TO_SERVER,
+                MainlinePackets.SaveMainlineChaptersPacket::encode,
+                MainlinePackets.SaveMainlineChaptersPacket::decode,
+                MainlinePackets.SaveMainlineChaptersPacket::handle);
     }
 
     private static <T> void register(Class<T> type, int id, NetworkDirection direction,

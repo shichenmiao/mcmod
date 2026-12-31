@@ -292,6 +292,31 @@ public class MainlineTreeScreen extends Screen {
         return p != null ? p : new int[]{quest.treeX(), quest.treeY()};
     }
 
+    /** 为新任务挑选一个不与本章现有节点重叠的默认坐标（列 120px、行 64px）。 */
+    private int[] nextQuestPosition(MainlineChapter chapter) {
+        for (int row = 0; row < 30; row++) {
+            for (int col = -2; col <= 2; col++) {
+                int cx = col * 120;
+                int cy = row * 64;
+                boolean free = true;
+                for (MainlineQuest quest : chapter.quests()) {
+                    if (quest == null) {
+                        continue;
+                    }
+                    int[] p = position(quest);
+                    if (Math.abs(p[0] - cx) < 100 && Math.abs(p[1] - cy) < 50) {
+                        free = false;
+                        break;
+                    }
+                }
+                if (free) {
+                    return new int[]{cx, cy};
+                }
+            }
+        }
+        return new int[]{0, chapter.quests().size() * 64};
+    }
+
     private static NodeState stateOf(MainlineQuest quest, QuestProgressDto dto) {
         if (dto.completed() && dto.claimedVersion() >= quest.rewardVersion()) {
             return NodeState.CLAIMED;
@@ -396,6 +421,26 @@ public class MainlineTreeScreen extends Screen {
                     editLayoutMode ? Style.SELECTED : Style.NORMAL, this::toggleLayoutMode));
             if (editLayoutMode) {
                 buttons.add(new ToolButton("保存排版", Style.PRIMARY, this::saveLayout));
+                buttons.add(new ToolButton("+章节", Style.NORMAL,
+                        () -> Minecraft.getInstance().setScreen(
+                                MainlineQuestEditorScreen.forChapter(this, null))));
+                if (selectedChapter() != null) {
+                    buttons.add(new ToolButton("改章节", Style.NORMAL, () -> {
+                        MainlineChapter active = selectedChapter();
+                        if (active != null) {
+                            Minecraft.getInstance().setScreen(
+                                    MainlineQuestEditorScreen.forChapter(this, active));
+                        }
+                    }));
+                    buttons.add(new ToolButton("+任务", Style.NORMAL, () -> {
+                        MainlineChapter active = selectedChapter();
+                        if (active != null) {
+                            int[] next = nextQuestPosition(active);
+                            Minecraft.getInstance().setScreen(MainlineQuestEditorScreen.forQuest(
+                                    this, active.id(), null, next[0], next[1]));
+                        }
+                    }));
+                }
             }
             buttons.add(new ToolButton("重载", Style.NORMAL, () -> sendAction("reload", "")));
             if (ClientMainlineCache.canExportGlobal()) {
@@ -1134,6 +1179,20 @@ public class MainlineTreeScreen extends Screen {
 
     private void drawClaimButton(GuiGraphics g, MainlineQuest quest, QuestProgressDto dto,
                                  int x, int y, int bw, int bh, int mouseX, int mouseY) {
+        if (editLayoutMode) {
+            boolean editable = quest != null && !quest.hasCommandReward();
+            boolean hot = editable && mouseX >= x && mouseX < x + bw && mouseY >= y && mouseY < y + bh;
+            String label = quest == null ? "暂无任务"
+                    : quest.hasCommandReward() ? "指令节点只读" : "编辑任务";
+            int rim = !editable ? 0xff364252 : hot ? TEAL : GOLD;
+            int light = !editable ? 0xff202938 : hot ? 0xff37617a : 0xff265760;
+            int dark = !editable ? 0xff121923 : 0xff102d37;
+            int textColor = !editable ? 0xff8994a2 : hot ? 0xffffffff : 0xffffe1a1;
+            card(g, x, y, bw, bh, rim, light, dark);
+            g.fill(x + 2, y + 1, x + bw - 2, y + 2, hot ? 0x80ffffff : 0x24ffffff);
+            g.drawCenteredString(font, label, x + bw / 2, y + 5, textColor);
+            return;
+        }
         String label;
         int rim;
         int light;
@@ -1263,12 +1322,22 @@ public class MainlineTreeScreen extends Screen {
         }
         if (inRect(mx, my, detailX, contentY, detailW, contentH)) {
             if (button == 0 && claimButtonHit(mx, my)) {
-                MainlineQuest q = selectedQuest();
-                if (q != null) {
-                    QuestProgressDto dto = ClientMainlineCache.progress(q.id());
-                    if (stateOf(q, dto) == NodeState.CLAIMABLE) {
-                        NetworkHandler.sendToServer(new MainlinePackets.MainlineActionPacket("claim", q.id()));
+                if (editLayoutMode) {
+                    MainlineChapter active = selectedChapter();
+                    MainlineQuest q = selectedQuest();
+                    if (active != null && q != null && !q.hasCommandReward()) {
+                        Minecraft.getInstance().setScreen(MainlineQuestEditorScreen.forQuest(
+                                this, active.id(), q, q.treeX(), q.treeY()));
                         playClick();
+                    }
+                } else {
+                    MainlineQuest q = selectedQuest();
+                    if (q != null) {
+                        QuestProgressDto dto = ClientMainlineCache.progress(q.id());
+                        if (stateOf(q, dto) == NodeState.CLAIMABLE) {
+                            NetworkHandler.sendToServer(new MainlinePackets.MainlineActionPacket("claim", q.id()));
+                            playClick();
+                        }
                     }
                 }
             }

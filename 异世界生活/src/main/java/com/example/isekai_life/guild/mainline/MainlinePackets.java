@@ -7,6 +7,8 @@ import com.example.isekai_life.guild.mainline.MainlineModels.MainlineQuest;
 import com.example.isekai_life.guild.mainline.MainlineModels.MainlineSnapshot;
 import com.example.isekai_life.network.NetworkHandler;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -33,7 +35,7 @@ import java.util.function.Supplier;
 /**
  * 主线系统（Phase 2A）的网络包与服务端同步入口。
  *
- * <p>包都在 {@link NetworkHandler} 里按协议版本 33 注册。服务端只负责下发「已计算好的
+ * <p>包都在 {@link NetworkHandler} 里按协议版本 34 注册。服务端只负责下发「已计算好的
  * 进度视图」（是否完成 / 可领奖 / 是否解锁），客户端缓存照单展示；任何写操作都回到
  * 服务端重判，客户端提交的只有意图与排版坐标。</p>
  *
@@ -599,6 +601,70 @@ public final class MainlinePackets {
             }
             Guild.say(p, "主线排版已保存至当前世界配置");
             syncAll(p.server);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 5. 全量章节保存（C2S）
+    // ------------------------------------------------------------------
+
+    /**
+     * 客户端 → 服务端：提交整份章节 JSON。先校验 OP2 权限，再经
+     * {@link MainlineConfigManager#saveWorldOverride} 内的严格编辑校验（含 DFS 环检测）
+     * 后写入当前世界的覆写层；失败时只向玩家回传前 3 条错误。
+     */
+    public record SaveMainlineChaptersPacket(String chaptersJson) {
+
+        public void encode(FriendlyByteBuf b) {
+            b.writeUtf(this.chaptersJson == null ? "[]" : this.chaptersJson, 262144);
+        }
+
+        public static SaveMainlineChaptersPacket decode(FriendlyByteBuf b) {
+            return new SaveMainlineChaptersPacket(b.readUtf(262144));
+        }
+
+        public void handle(Supplier<NetworkEvent.Context> supplier) {
+            NetworkEvent.Context context = supplier.get();
+            ServerPlayer p = context.getSender();
+            if (p == null || p.server == null) {
+                context.setPacketHandled(true);
+                return;
+            }
+            try {
+                if (!p.hasPermissions(2)) {
+                    Guild.say(p, "仅管理员可编辑主线");
+                    return;
+                }
+                JsonElement root = JsonParser.parseString(
+                        this.chaptersJson == null ? "[]" : this.chaptersJson);
+                if (!root.isJsonArray()) {
+                    Guild.say(p, "保存失败：章节数据不是 JSON 数组");
+                    return;
+                }
+                List<MainlineChapter> proposed = new ArrayList<>();
+                for (JsonElement elem : root.getAsJsonArray()) {
+                    proposed.add(MainlineCodec.parseChapter("", elem.getAsJsonObject()));
+                }
+                // 现有 Manager 返回 boolean（内部已走 validateClientEdit），失败详情从 lastErrors() 取前 3 条。
+                boolean ok = MainlineConfigManager.saveWorldOverride(p.server, proposed, false);
+                if (ok) {
+                    Guild.say(p, "主线配置已保存至当前世界覆写（点击「导出JSON」可同步至全局配置）");
+                    syncAll(p.server);
+                } else {
+                    List<String> errors = MainlineConfigManager.lastErrors();
+                    if (errors == null || errors.isEmpty()) {
+                        Guild.say(p, "保存失败：未知错误");
+                    } else {
+                        Guild.say(p, "保存失败：" + String.join("；",
+                                errors.subList(0, Math.min(3, errors.size()))));
+                    }
+                }
+            } catch (RuntimeException ex) {
+                LOGGER.warn("保存主线章节异常: error={}", ex.toString());
+                Guild.say(p, "保存失败：" + errorMessage(ex));
+            } finally {
+                context.setPacketHandled(true);
+            }
         }
     }
 }

@@ -37,13 +37,14 @@ public final class MainlineCommands {
                 : a[1].trim().toLowerCase(Locale.ROOT);
         switch (sub) {
             case "status" -> status(p);
+            case "open", "tree" -> MainlinePackets.syncToPlayer(p, true);
             case "claim", "submit" -> claim(p, a);
             case "reload" -> reload(p);
             case "export" -> export(p);
             case "reset" -> reset(p);
             case "grant" -> grant(p, a);
             default -> Guild.say(p, "未知主线命令：" + sub
-                    + "（可用：status / claim <id> / submit <id> / reload / export / reset / grant <type> <value>）");
+                    + "（可用：open / status / claim <id> / submit <id> / reload / export / reset / grant <type> <value>）");
         }
     }
 
