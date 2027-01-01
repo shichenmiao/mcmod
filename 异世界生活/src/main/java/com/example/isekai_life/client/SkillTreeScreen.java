@@ -1,6 +1,7 @@
 package com.example.isekai_life.client;
 
 import com.example.isekai_life.IsekaiLife;
+import com.example.isekai_life.client.gui.GuildUiTheme;
 import com.example.isekai_life.compat.WeaponGate;
 import com.example.isekai_life.network.NetworkHandler;
 import com.example.isekai_life.network.RequestForgetSkillPacket;
@@ -25,18 +26,14 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 职业技能树界面：左边一棵树，右边节点详情 + 学习/遗忘按钮，底部可以回到职业列表。
+ * 职业技能树界面：左侧星辰技能树视口，右侧节点详情卡片与学习/遗忘按钮，底部返回职业列表。
  *
- * <h2>布局（相对面板左上角）</h2>
- * <pre>
- * x=20                      x=98                      x=176          x=248
- * y=36   [根 0,1]──────────[分支 A 1,0]────────────[终端 A 2,0]     名称/状态/消耗/简介
- * y=96                          │                        │            原因行
- * y=156                     [分支 B 1,2]────────────[终端 B 2,2]     [学习] [遗忘] (y=150)
- *                                                                     [返回职业列表] (y=176)
- * </pre>
- * 树的连线由 {@code requiredId} 决定，节点的位置由 {@code column/row} 决定——
- * 加节点只改数据，不用动这个类。
+ * <h2>响应式布局（相对面板左上角）</h2>
+ * 面板宽 = {@code min(窗口宽 - 12, 480)}、高 = {@code min(窗口高 - 10, 230)}，
+ * 在默认 427×240 的 GUI 下为 415×230，整块面板落在屏幕内，不再左右裁切。
+ * 右侧详情区宽 {@code min(144, max(122, panelW / 3))}，左侧星图视口从 (10, 26) 到
+ * (detailX - 8, panelH - 12)，两者同高、底部对齐。所有控件位置都在 {@link #init()}
+ * 里由面板尺寸重新计算，窗口缩放后自动重排。
  *
  * <h2>互斥与「缺前置」同态</h2>
  * 两种拒绝在界面上都走 {@link SkillTreeRules.DisplayState#LOCKED}：同样的灰框、同一句「未解锁」，
@@ -49,37 +46,31 @@ import java.util.Optional;
  * 客户端这份只是给玩家看的预估。
  *
  * <h2>可拖动（技能多了看不见的解法）</h2>
- * 树区是一个固定大小的<b>视口</b>（{@link SkillTreeViewport} 定义边界），节点通过
+ * 树区是一个动态大小的<b>视口</b>（{@link SkillTreeViewport} 定义边界），节点通过
  * {@code panX/panY} 平移，绘制时用 {@code enableScissor} 裁到视口内。
  * <ul>
  *   <li>拖动：在视口内按下并移动 ≥ {@link #DRAG_THRESHOLD} 像素 → 平移；没超过阈值就当点击选节点，
  *       所以「点一下」和「拖一下」不会互相吃掉。</li>
  *   <li>滚轮：视口内滚轮纵向平移，按住 Shift 横向。</li>
  *   <li>Home：复位到初始位置；方向键微调。</li>
- *   <li>只有内容真的超出视口时才在右下角显示提示（小树不提示，免得玩家以为能拖却没反应）。</li>
+ *   <li>只有内容真的超出视口时才在顶部显示提示，并在底边/右边显示星图滚动条。</li>
+ *   <li>标题栏仍可拖动整个面板，兼顾极端超小屏。</li>
  * </ul>
  * 平移范围由 {@code SkillTreeViewport} 夹死：拖到头时内容边缘刚好贴住视口边缘，
  * <b>不会把树拖出屏幕</b>。pan=0 时坐标与旧版固定布局逐像素一致，所以这次改动不会移动任何现有节点。
- *
- * <p>为什么坐标计算不放这里：本工程路径含中文跑不了 Gradle test worker，断言只能挂在
- * {@code gradlew selfCheck} 的纯 Java main 上；把整数运算抽到 {@link SkillTreeViewport}
- * 才能被 {@code SkillTreeViewportChecks} 覆盖（拖动的边界 bug 肉眼极难发现）。</p>
  */
 public class SkillTreeScreen extends Screen {
 
-    private static final int PANEL_WIDTH = 526;
-    private static final int PANEL_HEIGHT = 228;
+    /** 标题栏下沿 / 视口与详情卡的共同顶边（面板相对）。 */
+    private static final int DETAIL_TOP = 26;
+    /** 详情卡内部左右留白。 */
+    private static final int DETAIL_PADDING = 6;
+    private static final int BUTTON_H = 18;
+    private static final int BUTTON_GAP = 4;
 
     private static final int NODE_SIZE = SkillTreeViewport.NODE_SIZE;
     private static final int ICON_SIZE = 32;
     private static final int ICON_INSET = (NODE_SIZE - ICON_SIZE) / 2;
-
-    private static final int DETAIL_X = 372;
-    private static final int DETAIL_WIDTH = 120;
-
-    private static final int BUTTON_Y = 150;
-    private static final int BUTTON_W = 58;
-    private static final int BUTTON_H = 20;
 
     /** 拖动判定阈值（像素，曼哈顿距离）：小于它算点击，大于等于它算拖动。 */
     private static final int DRAG_THRESHOLD = 4;
@@ -91,14 +82,28 @@ public class SkillTreeScreen extends Screen {
     private static final int PANEL_MIN_VISIBLE = 120;
     /** 「整棵树已全部可见」提示持续多少 tick（2 秒）。 */
     private static final int NO_NEED_HINT_TICKS = 40;
-
     /** 遗忘确认的有效时间（tick）：5 秒。 */
     private static final int FORGET_CONFIRM_TICKS = 100;
+
+    /** 星图暗网格步长与颜色（随 panX/panY 平移）。 */
+    private static final int GRID_STEP = 30;
+    private static final int GRID_COLOR = 0x1682eadc;
+    /** 简介单行步高与最多显示行数。 */
+    private static final int DESC_LINE_H = 10;
+    private static final int DESC_MAX_LINES = 5;
+    /** 遗忘确认提示单行步高。 */
+    private static final int HINT_LINE_H = 9;
 
     private final BloodOath job;
 
     private int panelX;
     private int panelY;
+    private int panelW;
+    private int panelH;
+    private int detailX;
+    private int detailW;
+    private int detailH;
+
     private Button learnButton;
     private Button forgetButton;
     private Button backButton;
@@ -109,7 +114,7 @@ public class SkillTreeScreen extends Screen {
     private SkillNode pendingForget;
     private int pendingTicks;
 
-    /** 树视口的平移与裁剪（纯数学，见 {@link SkillTreeViewport}）。 */
+    /** 树视口动态边界、平移与裁剪（纯数学，见 {@link SkillTreeViewport}）。 */
     private final SkillTreeViewport viewport = new SkillTreeViewport();
 
     /** 鼠标在视口内按下了（还没决定是点击还是拖动）。 */
@@ -123,13 +128,10 @@ public class SkillTreeScreen extends Screen {
     private int pressPanY;
 
     /**
-     * 拖标题栏移动<b>整个面板</b>。
+     * 拖标题栏移动整个面板。
      *
-     * <p>为什么需要它：面板固定 526×228，而默认窗口 GUI 只有 427×240（854×480 / 缩放 2），
-     * 面板左右各被裁掉约 49px —— 左边「无惧痛苦」少一半、右边说明文字被切。
-     * 这跟「树里节点多」是两回事：树视口拖动解决后者，这里解决前者。</p>
-     *
-     * <p>拖动区只取<b>标题栏</b>（面板顶部 20px）：那一带没有任何按钮，
+     * <p>响应式尺寸已经保证常规屏幕（含 427×240）下面板完整落在视口内；这里保留拖动是给
+     * 极端超小屏的兜底。拖动区只取标题栏（面板顶部 24px）：那一带没有按钮，
      * 不会和「学习 / 遗忘 / 返回」抢点击；树视口从 y=26 开始，也不重叠。</p>
      */
     private boolean pressingPanel;
@@ -149,8 +151,20 @@ public class SkillTreeScreen extends Screen {
 
     @Override
     protected void init() {
-        this.panelX = (this.width - PANEL_WIDTH) / 2;
-        this.panelY = (this.height - PANEL_HEIGHT) / 2;
+        // 响应式尺寸：窄屏完全落在屏幕内，宽屏舒展到 480×230，不再写死 526 顶出屏幕。
+        this.panelW = Math.min(this.width - 12, 480);
+        this.panelH = Math.min(this.height - 10, 230);
+        this.panelX = (this.width - this.panelW) / 2;
+        this.panelY = (this.height - this.panelH) / 2;
+
+        this.detailW = Math.min(144, Math.max(122, this.panelW / 3));
+        this.detailX = this.panelW - this.detailW - 10;
+        int viewLeft = 10;
+        int viewTop = DETAIL_TOP;
+        int viewRight = this.detailX - 8;
+        int viewBottom = this.panelH - 12;
+        this.detailH = viewBottom - viewTop;
+        this.viewport.setViewBounds(viewLeft, viewTop, viewRight, viewBottom);
 
         // 内容规模交给视口：它据此算出「最多能拖多远」，并在内容装得下时把 pan 固定为 0。
         // 每次 init 都重设（切换职业、窗口尺寸变化都会重新 init），但保留玩家已经拖出的位置，
@@ -164,7 +178,7 @@ public class SkillTreeScreen extends Screen {
         this.viewport.setContent(maxCol, maxRow);
 
         // 学了血魔流（血魔之怒）却还没学承伤流（无惧痛苦）时，初始就把视口滚到底。
-        // 血魔流整排在 row 3（视口外），不滚的话玩家学完三个天赋回到这里，屏幕上只有承伤流，
+        // 血魔流整排在 row 3（旧视口外），不滚的话玩家学完三个天赋回到这里，屏幕上只有承伤流，
         // 会以为「我学的天赋没了」。反过来学承伤流的人初始停在顶部，看到的是自己的分支。
         // 两个都没学（新玩家）时 pan 保持 0，看到的是最上面的根节点。
         if (ClientSkillTreeData.has(SkillNode.BLOOD_DEMON_WRATH)
@@ -172,24 +186,28 @@ public class SkillTreeScreen extends Screen {
             this.viewport.panBy(0, this.viewport.minPanY());
         }
 
-        this.learnButton = this.addRenderableWidget(Button.builder(
-                        Component.translatable("isekai.screen.skill.learn"),
-                        button -> this.onLearnPressed())
-                .bounds(this.panelX + DETAIL_X, this.panelY + BUTTON_Y, BUTTON_W, BUTTON_H)
-                .build());
+        int innerX = this.panelX + this.detailX + DETAIL_PADDING;
+        int innerW = Math.max(1, this.detailW - DETAIL_PADDING * 2);
+        int btnW = Math.max(1, (innerW - BUTTON_GAP) / 2);
+        int actionY = this.actionButtonY();
 
-        this.forgetButton = this.addRenderableWidget(Button.builder(
-                        Component.translatable("isekai.screen.skill.forget"),
-                        button -> this.onForgetPressed())
-                .bounds(this.panelX + DETAIL_X + BUTTON_W + 4, this.panelY + BUTTON_Y,
-                        BUTTON_W, BUTTON_H)
-                .build());
+        this.learnButton = this.addRenderableWidget(new GuildUiTheme.GoldButton(
+                innerX, actionY, btnW, BUTTON_H,
+                Component.translatable("isekai.screen.skill.learn"),
+                GuildUiTheme.Style.PRIMARY,
+                this::onLearnPressed));
 
-        this.backButton = this.addRenderableWidget(Button.builder(
-                        Component.translatable("isekai.screen.skill.back"),
-                        button -> this.onBackPressed())
-                .bounds(this.panelX + DETAIL_X, this.panelY + 176, DETAIL_WIDTH, 20)
-                .build());
+        this.forgetButton = this.addRenderableWidget(new GuildUiTheme.GoldButton(
+                innerX + btnW + BUTTON_GAP, actionY, btnW, BUTTON_H,
+                Component.translatable("isekai.screen.skill.forget"),
+                GuildUiTheme.Style.NORMAL,
+                this::onForgetPressed));
+
+        this.backButton = this.addRenderableWidget(new GuildUiTheme.GoldButton(
+                innerX, this.backButtonY(), innerW, BUTTON_H,
+                Component.translatable("isekai.screen.skill.back"),
+                GuildUiTheme.Style.NORMAL,
+                this::onBackPressed));
 
         this.refreshButtons();
     }
@@ -289,34 +307,49 @@ public class SkillTreeScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         this.renderBackground(graphics);
 
-        graphics.fill(this.panelX - 1, this.panelY - 1,
-                this.panelX + PANEL_WIDTH + 1, this.panelY + PANEL_HEIGHT + 1, 0xFF3A2A2A);
-        graphics.fill(this.panelX, this.panelY,
-                this.panelX + PANEL_WIDTH, this.panelY + PANEL_HEIGHT, 0xF0181010);
-
-        graphics.drawCenteredString(this.font, this.title,
-                this.panelX + 10 + (PANEL_WIDTH - 20) / 2, this.panelY + 8, 0xFFE0C0C0);
-
-        String points = Component.translatable("isekai.screen.skill.points",
-                ClientSkillTreeData.points()).getString();
-        // 左上角而不是右上角：右上角会被原版的「移动教程」浮层盖住（实测在 GUI 缩放 2 时正好压住）
-        graphics.drawString(this.font, points, this.panelX + 12, this.panelY + 8, 0xFFC8A0A0, false);
+        // 深海蓝双层金框 + 四角宝石铆钉
+        GuildUiTheme.frame(graphics, this.panelX, this.panelY, this.panelW, this.panelH);
+        this.renderHeader(graphics);
 
         SkillNode[] nodes = SkillNode.tree(this.job);
         if (nodes.length == 0) {
             this.renderEmptyState(graphics);
         } else {
             this.renderTree(graphics, nodes, mouseX, mouseY);
-            // 边框与「可拖动」提示必须画在树之后（否则会被节点盖住），且刻意放在 scissor 之外
+            // 滚动条与提示画在树之后（否则会被节点盖住），且刻意放在 scissor 之外
             this.renderViewportChrome(graphics);
             this.renderDetail(graphics);
         }
 
         super.render(graphics, mouseX, mouseY, partialTick);
 
-        // 悬浮框必须画在最后：super.render 会画三个按钮、renderViewportChrome 会画视口边框，
+        // 悬浮框必须画在最后：super.render 会画三个按钮、renderViewportChrome 会画滚动条，
         // 早一步画都会被它们盖住——tooltip 的语义就是「最上层」。
         this.renderWeaponTooltip(graphics, mouseX, mouseY);
+    }
+
+    /** 顶部 24px 标题栏：职业图标 + 金色标题 + 右侧星辰青技能点，底部 1px 古金分隔线。 */
+    private void renderHeader(GuiGraphics graphics) {
+        int iconX = this.panelX + 8;
+        int titleX = iconX;
+        String jobIcon = this.job.iconPath();
+        if (jobIcon != null && !jobIcon.isEmpty()) {
+            ResourceLocation icon = new ResourceLocation(IsekaiLife.MOD_ID, jobIcon);
+            graphics.blit(icon, iconX, this.panelY + 4, 0.0F, 0.0F, 16, 16, 16, 16);
+            titleX += 21;
+        }
+
+        String points = Component.translatable("isekai.screen.skill.points",
+                ClientSkillTreeData.points()).getString();
+        int pointsW = this.font.width(points);
+        int pointsX = this.panelX + this.panelW - 10 - pointsW;
+
+        String title = this.font.plainSubstrByWidth(this.title.getString(),
+                Math.max(0, pointsX - titleX - 8));
+        graphics.drawString(this.font, title, titleX, this.panelY + 8, GuildUiTheme.GOLD, false);
+        graphics.drawString(this.font, points, pointsX, this.panelY + 8, GuildUiTheme.TEAL, false);
+
+        GuildUiTheme.divider(graphics, this.panelX + 8, this.panelY + 23, this.panelW - 16);
     }
 
     /**
@@ -421,25 +454,41 @@ public class SkillTreeScreen extends Screen {
 
     /** 筹备中职业：只说明情况，不画任何可点的节点。 */
     private void renderEmptyState(GuiGraphics graphics) {
-        int centerX = this.panelX + PANEL_WIDTH / 2;
+        int left = this.viewport.viewLeft();
+        int right = Math.max(left + 1, this.viewport.viewRight());
+        int top = this.viewport.viewTop();
+        int bottom = Math.max(top + 1, this.viewport.viewBottom());
+        int centerX = this.panelX + (left + right) / 2;
+        int centerY = this.panelY + (top + bottom) / 2;
         graphics.drawCenteredString(this.font,
                 Component.translatable("isekai.screen.skill.empty"),
-                centerX, this.panelY + 92, 0xFFD8B070);
+                centerX, centerY - 12, GuildUiTheme.GOLD);
         graphics.drawCenteredString(this.font,
                 Component.translatable("isekai.screen.skill.empty_hint"),
-                centerX, this.panelY + 108, 0xFF9C9C9C);
+                centerX, centerY + 2, GuildUiTheme.MUTED);
     }
 
     private void renderTree(GuiGraphics graphics, SkillNode[] nodes, int mouseX, int mouseY) {
+        int clipX0 = this.panelX + this.viewport.viewLeft();
+        int clipY0 = this.panelY + this.viewport.viewTop();
+        int clipX1 = this.panelX + this.viewport.viewRight();
+        int clipY1 = this.panelY + this.viewport.viewBottom();
+        int viewW = clipX1 - clipX0;
+        int viewH = clipY1 - clipY0;
+        if (viewW <= 0 || viewH <= 0) {
+            return;
+        }
+
+        // 深邃凹陷底槽：拖动时变亮，给玩家「正在拖动星图」的即时反馈
+        GuildUiTheme.slot(graphics, clipX0, clipY0, viewW, viewH, this.draggingTree);
+
         // 把树裁到视口里：拖出去的部分必须被切掉，否则会盖住右边的详情区与下面的按钮。
         // enableScissor 收的是 GUI 坐标（内部自己乘 scale），与 fill/blit 同一套口径。
-        int clipX0 = this.panelX + SkillTreeViewport.VIEW_LEFT;
-        int clipY0 = this.panelY + SkillTreeViewport.VIEW_TOP;
-        int clipX1 = this.panelX + SkillTreeViewport.VIEW_RIGHT;
-        int clipY1 = this.panelY + SkillTreeViewport.VIEW_BOTTOM;
         graphics.enableScissor(clipX0, clipY0, clipX1, clipY1);
         try {
-            // 先画连线再画节点，节点会盖住线头，看起来是从节点边缘长出来的
+            // 星图网格与星点最底层，连线其次，节点最后（节点盖住线头，像从节点边缘长出来）
+            this.renderStarGrid(graphics, clipX0, clipY0, clipX1, clipY1);
+
             for (SkillNode node : nodes) {
                 SkillNode parent = node.required();
                 if (parent != null) {
@@ -462,37 +511,133 @@ public class SkillTreeScreen extends Screen {
         }
     }
 
-    /** 一条前置连线的三种颜色：已学通（绿）/ 只学了前置（棕）/ 都没学（暗）。 */
+    /**
+     * 星图暗网格 + 少量微弱星点：都在 scissor 内、连线之前绘制。
+     * 网格步长 30px，随 panX/panY 同步平移；星点也在内容坐标里跟着视口一起移动。
+     */
+    private void renderStarGrid(GuiGraphics graphics, int clipX0, int clipY0, int clipX1, int clipY1) {
+        int startX = this.panelX + SkillTreeViewport.TREE_X
+                + Math.floorMod(this.viewport.panX(), GRID_STEP) - GRID_STEP;
+        for (int x = startX; x < clipX1; x += GRID_STEP) {
+            graphics.fill(x, clipY0, x + 1, clipY1, GRID_COLOR);
+        }
+        int startY = this.panelY + SkillTreeViewport.ROW0_Y
+                + Math.floorMod(this.viewport.panY(), GRID_STEP) - GRID_STEP;
+        for (int y = startY; y < clipY1; y += GRID_STEP) {
+            graphics.fill(clipX0, y, clipX1, y + 1, GRID_COLOR);
+        }
+
+        int viewW = clipX1 - clipX0;
+        int viewH = clipY1 - clipY0;
+        int contentW = this.viewport.contentRight() - this.viewport.viewLeft();
+        int contentH = this.viewport.contentBottom() - this.viewport.viewTop();
+        int starW = Math.max(1, Math.max(contentW, viewW + 120));
+        int starH = Math.max(1, Math.max(contentH, viewH + 120));
+        for (int i = 0; i < 24; i++) {
+            int sx = this.panelX + this.viewport.viewLeft() - 60
+                    + (int) ((long) (i * 67 + 13) % 97 * starW / 97)
+                    + this.viewport.panX();
+            int sy = this.panelY + this.viewport.viewTop() - 60
+                    + (int) ((long) (i * 43 + 7) % 89 * starH / 89)
+                    + this.viewport.panY();
+            if (i % 6 == 0) {
+                // 极少量十字星芒，其余只是 1px 微光点
+                graphics.fill(sx - 1, sy, sx + 2, sy + 1, 0x4C82eadc);
+                graphics.fill(sx, sy - 1, sx + 1, sy + 2, 0x4C82eadc);
+                graphics.fill(sx, sy, sx + 1, sy + 1, 0x6682eadc);
+            } else {
+                graphics.fill(sx, sy, sx + 1, sy + 1, 0x3382eadc);
+            }
+        }
+    }
+
+    /** 一条前置连线的三种颜色：已学通（星辰青）/ 只学了前置（暖古金）/ 未解锁（深海蓝暗线）。 */
     private void drawPrerequisite(GuiGraphics graphics, SkillNode parent, SkillNode child) {
         boolean lit = ClientSkillTreeData.has(parent) && ClientSkillTreeData.has(child);
         boolean half = ClientSkillTreeData.has(parent);
-        int color = lit ? 0xFF3FA34D : (half ? 0xFF7A6A3A : 0xFF3A3034);
+        int color = lit ? 0xFF63e6c8 : (half ? 0xFFc89d54 : 0xFF2a3d55);
         this.drawLink(graphics, parent, child, color);
     }
 
+    /** 双层星轨折线：先 4px 深色底影，再 2px 彩色核心，让连线浮在星图槽底之上。 */
     private void drawLink(GuiGraphics graphics, SkillNode parent, SkillNode child, int color) {
         int px = this.nodeScreenX(parent.column()) + NODE_SIZE / 2;
         int py = this.nodeScreenY(parent.row()) + NODE_SIZE / 2;
         int cx = this.nodeScreenX(child.column()) + NODE_SIZE / 2;
         int cy = this.nodeScreenY(child.row()) + NODE_SIZE / 2;
         int midX = (px + cx) / 2;
+        int yMin = Math.min(py, cy);
+        int yMax = Math.max(py, cy);
 
-        graphics.fill(px, py - 1, midX, py + 1, color);
-        graphics.fill(midX - 1, Math.min(py, cy), midX + 1, Math.max(py, cy), color);
-        graphics.fill(midX, cy - 1, cx + 1, cy + 1, color);
+        // 4px 深色底影
+        graphics.fill(px, py - 2, midX + 2, py + 2, 0xAA060c18);
+        graphics.fill(midX - 2, yMin - 2, midX + 2, yMax + 2, 0xAA060c18);
+        graphics.fill(midX - 2, cy - 2, cx + 2, cy + 2, 0xAA060c18);
+
+        // 2px 彩色核心
+        graphics.fill(px, py - 1, midX + 1, py + 1, color);
+        graphics.fill(midX - 1, yMin, midX + 1, yMax + 1, color);
+        graphics.fill(midX - 1, cy - 1, cx + 1, cy + 1, color);
     }
 
     private void renderNode(GuiGraphics graphics, SkillNode node, int mouseX, int mouseY) {
         int x = this.nodeScreenX(node.column());
         int y = this.nodeScreenY(node.row());
         SkillTreeRules.DisplayState state = this.displayOf(node);
-        boolean learned = state == SkillTreeRules.DisplayState.LEARNED;
         boolean hovered = hitTest(x, y, NODE_SIZE, NODE_SIZE, mouseX, mouseY);
         boolean isSelected = node == this.selected;
 
-        int fillColor = isSelected ? 0xFF2C1A1C : (hovered ? 0xFF241618 : 0xFF1A1012);
-        graphics.fill(x, y, x + NODE_SIZE, y + NODE_SIZE, fillColor);
-        drawBorder(graphics, x, y, NODE_SIZE, NODE_SIZE, stateColor(state, isSelected));
+        int edge;
+        int light;
+        int dark;
+        switch (state) {
+            case LEARNED -> {
+                edge = 0xFF5cd69a;
+                light = hovered ? 0xFF2a6661 : 0xFF1c4a4b;
+                dark = 0xFF0b2330;
+            }
+            case LEARNABLE -> {
+                edge = GuildUiTheme.GOLD;
+                light = hovered ? 0xFF2d577f : 0xFF1f4266;
+                dark = 0xFF0d2036;
+            }
+            case LOCKED -> {
+                edge = 0xFF334458;
+                light = hovered ? 0xFF223244 : 0xFF182736;
+                dark = 0xFF0a111b;
+            }
+            case NO_POINTS -> {
+                edge = 0xFFc87a3b;
+                light = hovered ? 0xFF3a3c46 : 0xFF2b3240;
+                dark = 0xFF141a24;
+            }
+            case SEALED -> {
+                edge = 0xFF8b5fbf;
+                light = hovered ? 0xFF322a52 : 0xFF25203b;
+                dark = 0xFF100c1d;
+            }
+            default -> {
+                edge = GuildUiTheme.EDGE;
+                light = 0xFF1a2d44;
+                dark = GuildUiTheme.INK;
+            }
+        }
+        GuildUiTheme.card(graphics, x, y, NODE_SIZE, NODE_SIZE, edge, light, dark);
+
+        if (state == SkillTreeRules.DisplayState.LEARNED) {
+            // 已学：顶部 1px 亮金高光条
+            graphics.fill(x + 2, y + 2, x + NODE_SIZE - 2, y + 3, 0xFFFFF0B0);
+        }
+
+        if (isSelected) {
+            // 当前选中：外侧 1px 亮青/亮金外框 + 一圈同色柔光，一眼锁定
+            int glow = (state == SkillTreeRules.DisplayState.LOCKED
+                    || state == SkillTreeRules.DisplayState.SEALED)
+                    ? 0xFFFFF0B0 : GuildUiTheme.TEAL;
+            drawBorder(graphics, x - 2, y - 2, NODE_SIZE + 4, NODE_SIZE + 4,
+                    (glow & 0x00FFFFFF) | 0x66000000);
+            drawBorder(graphics, x - 1, y - 1, NODE_SIZE + 2, NODE_SIZE + 2, glow);
+        }
 
         ResourceLocation icon = new ResourceLocation(IsekaiLife.MOD_ID, node.iconPath());
         // ⚠ 必须用 9 参 blit：7 参重载把 UV 基准写死成 256×256，32×32 图标只会画出左上 1/8
@@ -500,81 +645,116 @@ public class SkillTreeScreen extends Screen {
         graphics.blit(icon, x + ICON_INSET, y + 2, 0.0F, 0.0F,
                 ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
         if (state == SkillTreeRules.DisplayState.LOCKED) {
-            // 未解锁（含互斥冲突）：压暗，但保持能看清是什么图标
+            // 未解锁（含互斥冲突）：压 55% 黑，但保持能看清是什么图标
             graphics.fill(x + ICON_INSET, y + 2,
-                    x + ICON_INSET + ICON_SIZE, y + 2 + ICON_SIZE, 0x99000000);
+                    x + ICON_INSET + ICON_SIZE, y + 2 + ICON_SIZE, 0x8C000000);
         } else if (state == SkillTreeRules.DisplayState.SEALED) {
-            // 封印中（P3-2）：比 LOCKED 再暗一档（0xCC 对 0x99）。
-            // 两档必须能一眼分开：LOCKED 的下一步是「回去点前置」，SEALED 是「去打 Boss / 找秘典」，
-            // 混成同一种灰会让玩家在树里反复找根本不存在的可点前置。
+            // 封印中（P3-2）：压 75% 黑，比 LOCKED 更暗一档，与「缺前置」一眼分开。
             graphics.fill(x + ICON_INSET, y + 2,
-                    x + ICON_INSET + ICON_SIZE, y + 2 + ICON_SIZE, 0xCC000000);
+                    x + ICON_INSET + ICON_SIZE, y + 2 + ICON_SIZE, 0xBF000000);
             // 右上角的锁标。用字符而不是新贴图：本模组不为单个显示态再加一张 32×32 资源，
             // 而 "🔒" 走原版字体的回退字形，零资源成本。
             // ⚠ 位置压在图标右上角外面一点（x + NODE_SIZE - 11），不遮节点中部的图标主体。
             graphics.drawString(this.font, "🔒", x + NODE_SIZE - 11, y + 1, 0xFFFFE080, false);
         }
 
-        graphics.drawCenteredString(this.font, node.displayName(),
-                x + NODE_SIZE / 2, y + NODE_SIZE - 9,
-                learned ? 0xFF8CE89A : 0xFFD8C8C8);
-    }
-
-    /** 颜色只按 5 个显示态走：互斥与缺前置同色，红框已经取消；封印中单独一档紫色。 */
-    private int stateColor(SkillTreeRules.DisplayState state, boolean selected) {
-        return switch (state) {
-            case LEARNED -> selected ? 0xFFE0B060 : 0xFF3FA34D;
-            case LEARNABLE -> selected ? 0xFFE0B060 : 0xFFB08A40;
-            case LOCKED -> 0xFF4A4046;
-            case NO_POINTS -> 0xFFB0602A;
-            // 封印中：紫灰。不用红色——红色在本界面是「出错了」的语义，封印是进度状态不是错误
-            case SEALED -> 0xFF5C3E6E;
+        int labelColor = switch (state) {
+            case LEARNED -> 0xFFB9F5D6;
+            case LEARNABLE -> GuildUiTheme.PAPER;
+            case LOCKED -> GuildUiTheme.MUTED;
+            case NO_POINTS -> 0xFFE4B481;
+            case SEALED -> 0xFFD2B3EF;
         };
+        String label = this.font.plainSubstrByWidth(node.displayName().getString(), NODE_SIZE - 4);
+        graphics.drawCenteredString(this.font, label,
+                x + NODE_SIZE / 2, y + NODE_SIZE - 10, labelColor);
     }
 
+    /**
+     * 右侧详情卡：全部由 {@link GuildUiTheme} 承托。
+     *
+     * <p>纵向从下往上排：返回按钮贴卡片底部，学习/遗忘在其上方一行，遗忘确认提示贴在
+     * 学习/遗忘按钮上方，原因行在提示上方，简介再往上。简介行数按「原因行上沿」的可用空间
+     * 动态截断（上限 {@link #DESC_MAX_LINES} 行），所以任何高度都不会压到原因行、
+     * 确认提示或按钮。</p>
+     */
     private void renderDetail(GuiGraphics graphics) {
-        int x = this.panelX + DETAIL_X;
-        int y = this.panelY + 36;
-
-        if (this.selected == null) {
+        SkillNode node = this.selected;
+        if (node == null) {
             return;
         }
-        SkillNode node = this.selected;
+        int rx = this.panelX + this.detailX;
+        int ry = this.panelY + DETAIL_TOP;
+        int innerX = rx + DETAIL_PADDING;
+        int innerW = Math.max(1, this.detailW - DETAIL_PADDING * 2);
+        GuildUiTheme.card(graphics, rx, ry, this.detailW, this.detailH,
+                GuildUiTheme.EDGE, 0xff132236, GuildUiTheme.INK);
+
         SkillTreeRules.Check check = this.checkOf(node);
         SkillTreeRules.DisplayState state = this.displayOf(node);
 
-        graphics.drawString(this.font, node.displayName(), x, y, 0xFFE8D8D8, false);
-        graphics.drawString(this.font, this.stateLabel(state), x, y + 12,
-                this.stateTextColor(state), false);
-        graphics.drawString(this.font,
-                Component.translatable("isekai.screen.skill.cost", node.cost()),
-                x, y + 24, 0xFFA89A8A, false);
+        // 顶部：20×20 图标 + 金色节点名
+        ResourceLocation icon = new ResourceLocation(IsekaiLife.MOD_ID, node.iconPath());
+        graphics.blit(icon, innerX, ry + 6, 0.0F, 0.0F, 20, 20, 20, 20);
+        int nameX = innerX + 25;
+        String name = this.font.plainSubstrByWidth(node.displayName().getString(),
+                Math.max(0, rx + this.detailW - DETAIL_PADDING - nameX));
+        graphics.drawString(this.font, name, nameX, ry + 7, GuildUiTheme.GOLD, false);
 
-        // 简介最多 5 行：y+40 起，每行 11，落到 y+95；原因行在 y+106
-        List<FormattedCharSequence> lines = this.font.split(node.description(), DETAIL_WIDTH);
-        for (int i = 0; i < Math.min(lines.size(), 5); i++) {
-            graphics.drawString(this.font, lines.get(i), x, y + 40 + i * 11, 0xFFB0A0A0, false);
-        }
+        // 第二行：状态小标签（左，绿/金/灰/琥珀/紫）+ 消耗点数（右，星辰青）
+        String costText = Component.translatable("isekai.screen.skill.cost", node.cost()).getString();
+        int costW = this.font.width(costText);
+        int costX = rx + this.detailW - DETAIL_PADDING - costW;
+        int tagY = ry + 28;
+        int stateColor = this.stateTextColor(state);
+        int tagMaxW = Math.max(20, innerW - costW - 6);
+        String stateText = this.font.plainSubstrByWidth(this.stateLabel(state).getString(),
+                Math.max(0, tagMaxW - 8));
+        int tagW = Math.max(8, Math.min(tagMaxW, this.font.width(stateText) + 8));
+        GuildUiTheme.card(graphics, innerX, tagY, tagW, 14, stateColor, 0xff182d45, GuildUiTheme.INK);
+        graphics.drawString(this.font, stateText, innerX + 4, tagY + 3, stateColor, false);
+        graphics.drawString(this.font, costText, costX, tagY + 3, GuildUiTheme.TEAL, false);
 
-        // 拒绝原因：互斥的说明写在这里（界面上不再用红框区分）
-        Component reason = this.reasonLine(node, check);
-        if (reason != null) {
-            graphics.drawString(this.font, reason, x, y + 106, 0xFFC07A5A, false);
-        }
+        GuildUiTheme.divider(graphics, innerX, ry + 46, innerW);
 
-        // 遗忘的二次确认提示：列出级联数量与退点（客户端预估，服务端会再算一次）。
-        // 画在面板底部（按钮下方那片空区），按整块面板宽度换行——
-        // 详情区右侧只有 120px 宽、纵向又被描述和按钮挤满，写在那边一定会被按钮压住。
-        if (this.pendingForget == node) {
+        int actionY = this.actionButtonY();
+        int descTop = ry + 52;
+
+        // 遗忘二次确认提示：最多两行，贴在底部按钮上方（不与按钮重叠）
+        boolean pending = this.pendingForget == node;
+        List<FormattedCharSequence> hintLines = List.of();
+        if (pending) {
             SkillTreeRules.ForgetPlan plan =
                     SkillTreeRules.forgetPlan(node, ClientSkillTreeData.learned());
             Component hint = Component.translatable("isekai.screen.skill.forget_confirm_hint",
                     plan.nodes().size(), plan.refund());
-            List<FormattedCharSequence> hintLines = this.font.split(hint, PANEL_WIDTH - 24);
-            int hintY = this.panelY + PANEL_HEIGHT - 26;
-            for (int i = 0; i < Math.min(hintLines.size(), 2); i++) {
-                graphics.drawString(this.font, hintLines.get(i), this.panelX + 12,
-                        hintY + i * 10, 0xFFD0A050, false);
+            hintLines = this.font.split(hint, innerW);
+        }
+        int hintCount = Math.min(2, hintLines.size());
+        int hintH = hintCount * HINT_LINE_H;
+        int hintTop = actionY - 5 - hintH;
+        for (int i = 0; i < hintCount; i++) {
+            graphics.drawString(this.font, hintLines.get(i), innerX,
+                    hintTop + i * HINT_LINE_H, 0xFFE6BC72, false);
+        }
+
+        // 解锁 / 互斥原因行：单行，超宽由 GuildUiTheme.line 省略，绝不溢出详情卡
+        Component reason = this.reasonLine(node, check);
+        int reasonY = hintTop - 11;
+        if (reason != null) {
+            GuildUiTheme.line(graphics, reason.getString(), innerX, reasonY, innerW, 0xFFE3A77C);
+        }
+
+        // 技能简介：按 detailW-12 自动换行，颜色为暖羊皮纸；行数动态截断，保证不压下方内容
+        int descLimit = hintTop - (reason != null ? 13 : 2);
+        int available = descLimit - 2 - (descTop + 9);
+        int maxDescLines = available < 0
+                ? 0 : Math.min(DESC_MAX_LINES, available / DESC_LINE_H + 1);
+        if (maxDescLines > 0) {
+            List<FormattedCharSequence> lines = this.font.split(node.description(), innerW);
+            for (int i = 0; i < maxDescLines && i < lines.size(); i++) {
+                graphics.drawString(this.font, lines.get(i), innerX,
+                        descTop + i * DESC_LINE_H, GuildUiTheme.PAPER, false);
             }
         }
     }
@@ -591,12 +771,11 @@ public class SkillTreeScreen extends Screen {
 
     private int stateTextColor(SkillTreeRules.DisplayState state) {
         return switch (state) {
-            case LEARNED -> 0xFF66DD66;
-            case LEARNABLE -> 0xFFE0B060;
-            case LOCKED -> 0xFF8C8C8C;
-            case NO_POINTS -> 0xFFD08040;
-            // 比边框亮一档：文字要能压在同色系背景上读清
-            case SEALED -> 0xFFB98CE0;
+            case LEARNED -> GuildUiTheme.GREEN;
+            case LEARNABLE -> GuildUiTheme.GOLD;
+            case LOCKED -> GuildUiTheme.MUTED;
+            case NO_POINTS -> 0xFFE0A060;
+            case SEALED -> 0xFFC79BE8;
         };
     }
 
@@ -616,8 +795,7 @@ public class SkillTreeScreen extends Screen {
                     other == null ? Component.empty() : other.displayName());
             case NOT_ENOUGH_POINTS -> Component.translatable("isekai.screen.skill.need_points");
             // 封印中：说明行必须写清「差的是 Boss 进度 / 秘典」，否则玩家会以为界面卡了。
-            // 具体的 Boss 名与秘典 id 在悬浮框里给（见 renderWeaponTooltip 的 gate 分支）——
-            // 详情区只有 120px 宽，塞整串 id 会溢出。
+            // 具体的 Boss 名与秘典 id 在悬浮框里给（见 renderWeaponTooltip 的 gate 分支）。
             case BOSS_GATE_LOCKED -> Component.translatable("isekai.screen.skill.boss_locked");
             default -> null;
         };
@@ -626,9 +804,7 @@ public class SkillTreeScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
-            // ① 标题栏：拖动整个面板。
-            // 面板固定 526 宽，窄屏（GUI 427）会左右各裁掉约 49px，右侧说明与左侧根节点都看不全；
-            // 这一条让玩家能把面板拖回来看。标题栏没有按钮，不会和「学习/遗忘/返回」抢点击。
+            // ① 标题栏：拖动整个面板（极端超小屏兜底）。标题栏没有按钮，不会和学习/遗忘/返回抢点击。
             if (this.inTitleBar(mouseX, mouseY)) {
                 this.pressingPanel = true;
                 this.draggingPanel = false;
@@ -775,22 +951,22 @@ public class SkillTreeScreen extends Screen {
         }
     }
 
-    /** 鼠标是否在标题栏（面板顶部 20px，这一带没有任何按钮）。 */
+    /** 鼠标是否在标题栏（面板顶部 24px，这一带没有任何按钮）。 */
     private boolean inTitleBar(double mouseX, double mouseY) {
-        return mouseX >= this.panelX && mouseX < this.panelX + PANEL_WIDTH
-                && mouseY >= this.panelY && mouseY < this.panelY + 20;
+        return mouseX >= this.panelX && mouseX < this.panelX + this.panelW
+                && mouseY >= this.panelY && mouseY < this.panelY + 24;
     }
 
     /**
      * 移动整个面板并同步三个按钮。
      *
      * <p>clamp 保证至少 {@link #PANEL_MIN_VISIBLE} 像素横竖都留在屏幕内——
-     * 面板比窄屏宽是常态，但拖丢了就再也抓不回来了。</p>
+     * 极端超小屏下面板仍可能大于视口，但拖丢了就再也抓不回来了。</p>
      */
     private void movePanelTo(int x, int y) {
-        int minX = PANEL_MIN_VISIBLE - PANEL_WIDTH;
+        int minX = PANEL_MIN_VISIBLE - this.panelW;
         int maxX = this.width - PANEL_MIN_VISIBLE;
-        int minY = -(PANEL_HEIGHT - 40);
+        int minY = -(this.panelH - 40);
         int maxY = this.height - 40;
         this.panelX = Math.max(minX, Math.min(maxX, x));
         this.panelY = Math.max(minY, Math.min(maxY, y));
@@ -799,52 +975,117 @@ public class SkillTreeScreen extends Screen {
 
     /** 按钮是独立 widget（有自己的 bounds），面板移动后必须手动跟过去。 */
     private void syncWidgetPositions() {
+        int innerX = this.panelX + this.detailX + DETAIL_PADDING;
+        int innerW = Math.max(1, this.detailW - DETAIL_PADDING * 2);
+        int btnW = Math.max(1, (innerW - BUTTON_GAP) / 2);
+        int actionY = this.actionButtonY();
         if (this.learnButton != null) {
-            this.learnButton.setX(this.panelX + DETAIL_X);
-            this.learnButton.setY(this.panelY + BUTTON_Y);
+            this.learnButton.setX(innerX);
+            this.learnButton.setY(actionY);
         }
         if (this.forgetButton != null) {
-            this.forgetButton.setX(this.panelX + DETAIL_X + BUTTON_W + 4);
-            this.forgetButton.setY(this.panelY + BUTTON_Y);
+            this.forgetButton.setX(innerX + btnW + BUTTON_GAP);
+            this.forgetButton.setY(actionY);
         }
         if (this.backButton != null) {
-            this.backButton.setX(this.panelX + DETAIL_X);
-            this.backButton.setY(this.panelY + 176);
+            this.backButton.setX(innerX);
+            this.backButton.setY(this.backButtonY());
         }
     }
 
+    /** 详情区学习/遗忘按钮的屏幕 Y（返回按钮上方一行）。 */
+    private int actionButtonY() {
+        return this.panelY + DETAIL_TOP + this.detailH - 46;
+    }
+
+    /** 返回职业列表按钮的屏幕 Y（贴详情卡底部、留 6px 内边距）。 */
+    private int backButtonY() {
+        return this.panelY + DETAIL_TOP + this.detailH - 24;
+    }
+
     /**
-     * 视口边框（拖动时变亮）+ 两种提示。
+     * 视口滚动条（内容溢出时）与顶部柔和提示。
      *
      * <ul>
-     *   <li>内容溢出 → 边框 +「拖动查看 · 滚轮平移 · Home 复位」；</li>
+     *   <li>内容溢出 → 底边/右边 2px 古金滚动指示条 +「拖动查看 · 滚轮平移 · Home 复位」；</li>
      *   <li>装得下但玩家刚拖过 → 「整棵树已全部可见」，告诉他不是拖动坏了。</li>
      * </ul>
      */
     private void renderViewportChrome(GuiGraphics graphics) {
-        if (this.viewport.overflows()) {
-            int x0 = this.panelX + SkillTreeViewport.VIEW_LEFT;
-            int y0 = this.panelY + SkillTreeViewport.VIEW_TOP;
-            int x1 = this.panelX + SkillTreeViewport.VIEW_RIGHT;
-            int y1 = this.panelY + SkillTreeViewport.VIEW_BOTTOM;
-            int border = this.draggingTree ? 0xFFB08A40 : 0xFF4A3A38;
-            drawBorder(graphics, x0, y0, x1 - x0, y1 - y0, border);
-
-            // 画在视口「顶部空带」（VIEW_TOP 到第一行节点 36 之间那 10px）：
-            // 放右下角会压住最后一排节点的名称，放视口外又会和底部的遗忘确认提示抢位置。
-            Component hint = Component.translatable("isekai.screen.skill.drag_hint");
-            int hintWidth = this.font.width(hint);
-            graphics.drawString(this.font, hint, x1 - hintWidth - 4, y0 + 1, 0xFF8A7A6A, false);
+        if (this.viewport.viewRight() <= this.viewport.viewLeft()
+                || this.viewport.viewBottom() <= this.viewport.viewTop()) {
             return;
         }
-
-        if (this.noNeedHintTicks > 0) {
+        int x0 = this.panelX + this.viewport.viewLeft();
+        int y0 = this.panelY + this.viewport.viewTop();
+        int x1 = this.panelX + this.viewport.viewRight();
+        int y1 = this.panelY + this.viewport.viewBottom();
+        if (this.viewport.overflows()) {
+            this.renderScrollbars(graphics, x0, y0, x1, y1);
+            this.drawViewportHint(graphics,
+                    Component.translatable("isekai.screen.skill.drag_hint"), x0, x1, y0);
+        } else if (this.noNeedHintTicks > 0) {
             // 只在玩家尝试拖动后的 2 秒内出现，平时不占屏幕
-            Component hint = Component.translatable("isekai.screen.skill.drag_no_need");
-            int hintWidth = this.font.width(hint);
-            graphics.drawString(this.font, hint,
-                    this.panelX + SkillTreeViewport.VIEW_RIGHT - hintWidth - 4,
-                    this.panelY + SkillTreeViewport.VIEW_TOP + 1, 0xFF8A7A6A, false);
+            this.drawViewportHint(graphics,
+                    Component.translatable("isekai.screen.skill.drag_no_need"), x0, x1, y0);
+        }
+    }
+
+    /** 顶角柔和提示：右上对齐，超宽自动截断，不压出视口。 */
+    private void drawViewportHint(GuiGraphics graphics, Component hint, int x0, int x1, int y0) {
+        int maxWidth = Math.max(0, x1 - x0 - 8);
+        String text = this.font.plainSubstrByWidth(hint.getString(), maxWidth);
+        graphics.drawString(this.font, text, x1 - this.font.width(text) - 4, y0 + 1,
+                GuildUiTheme.MUTED, false);
+    }
+
+    /** 在视口底边/右边画 2px 古金滚动指示条：长度与位置表达当前可见区域在整棵树中的位置。 */
+    private void renderScrollbars(GuiGraphics graphics, int x0, int y0, int x1, int y1) {
+        boolean overflowX = this.viewport.overflowsX();
+        boolean overflowY = this.viewport.overflowsY();
+
+        if (overflowX) {
+            int trackX0 = x0 + 4;
+            int trackX1 = x1 - (overflowY ? 6 : 4);
+            int trackLen = trackX1 - trackX0;
+            if (trackLen > 0) {
+                int y = y1 - 5;
+                graphics.fill(trackX0, y, trackX1, y + 2, 0x6632445a);
+                int viewW = this.viewport.viewRight() - this.viewport.viewLeft();
+                int contentW = Math.max(1, this.viewport.contentRight() - this.viewport.viewLeft());
+                int thumb = Math.min(trackLen, Math.max(14,
+                        (int) ((long) trackLen * viewW / contentW)));
+                int minPan = this.viewport.minPanX();
+                int pos = minPan < 0
+                        ? (int) Math.round((double) (trackLen - thumb)
+                        * this.viewport.panX() / minPan)
+                        : 0;
+                pos = Math.max(0, Math.min(trackLen - thumb, pos));
+                graphics.fill(trackX0 + pos, y, trackX0 + pos + thumb, y + 2, GuildUiTheme.GOLD);
+                graphics.fill(trackX0 + pos, y, trackX0 + pos + thumb, y + 1, GuildUiTheme.PAPER);
+            }
+        }
+
+        if (overflowY) {
+            int trackY0 = y0 + 4;
+            int trackY1 = y1 - (overflowX ? 6 : 4);
+            int trackLen = trackY1 - trackY0;
+            if (trackLen > 0) {
+                int x = x1 - 5;
+                graphics.fill(x, trackY0, x + 2, trackY1, 0x6632445a);
+                int viewH = this.viewport.viewBottom() - this.viewport.viewTop();
+                int contentH = Math.max(1, this.viewport.contentBottom() - this.viewport.viewTop());
+                int thumb = Math.min(trackLen, Math.max(14,
+                        (int) ((long) trackLen * viewH / contentH)));
+                int minPan = this.viewport.minPanY();
+                int pos = minPan < 0
+                        ? (int) Math.round((double) (trackLen - thumb)
+                        * this.viewport.panY() / minPan)
+                        : 0;
+                pos = Math.max(0, Math.min(trackLen - thumb, pos));
+                graphics.fill(x, trackY0 + pos, x + 2, trackY0 + pos + thumb, GuildUiTheme.GOLD);
+                graphics.fill(x, trackY0 + pos, x + 1, trackY0 + pos + thumb, GuildUiTheme.PAPER);
+            }
         }
     }
 

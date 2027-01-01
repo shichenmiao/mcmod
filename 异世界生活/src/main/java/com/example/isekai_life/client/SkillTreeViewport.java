@@ -11,7 +11,9 @@ package com.example.isekai_life.client;
  *
  * <h2>坐标口径</h2>
  * 本类所有返回值都是<b>相对面板左上角</b>的像素坐标，Screen 负责再加 {@code panelX/panelY}。
- * 视口 = 面板内留给树的那块矩形；右侧 x≥372 是详情区，所以视口右边界止于 368（留 4px）。
+ * 视口 = 面板内留给树的那块矩形。默认边界是静态常量（右侧 x≥372 是详情区，所以默认止于 368）；
+ * 屏幕按窄屏/宽屏计算后可以用 {@link #setViewBounds(int, int, int, int)} 换成动态视口，
+ * 未调用时所有行为与原实现完全一致。
  *
  * <h2>平移规则（为什么只往负方向）</h2>
  * {@code panX=0, panY=0} 表示「内容左上角在固定起点」，与旧版固定布局完全一致。
@@ -43,11 +45,45 @@ public final class SkillTreeViewport {
     private int panX;
     private int panY;
 
+    /** 动态视口边界（面板相对）；默认值与 VIEW_* 常量逐像素一致。 */
+    private int viewLeft = VIEW_LEFT;
+    private int viewTop = VIEW_TOP;
+    private int viewRight = VIEW_RIGHT;
+    private int viewBottom = VIEW_BOTTOM;
+
     /** 设置内容规模（最大列 / 最大行），并把当前平移夹回合法区间。 */
     public void setContent(int maxCol, int maxRow) {
         this.maxCol = Math.max(0, maxCol);
         this.maxRow = Math.max(0, maxRow);
         this.clamp();
+    }
+
+    /**
+     * 设置动态视口范围（面板相对），并把当前平移夹回新边界内。
+     * 不调用时等价于默认的 VIEW_LEFT/VIEW_TOP/VIEW_RIGHT/VIEW_BOTTOM。
+     */
+    public void setViewBounds(int left, int top, int right, int bottom) {
+        this.viewLeft = left;
+        this.viewTop = top;
+        this.viewRight = right;
+        this.viewBottom = bottom;
+        this.clamp();
+    }
+
+    public int viewLeft() {
+        return this.viewLeft;
+    }
+
+    public int viewTop() {
+        return this.viewTop;
+    }
+
+    public int viewRight() {
+        return this.viewRight;
+    }
+
+    public int viewBottom() {
+        return this.viewBottom;
     }
 
     public int panX() {
@@ -70,12 +106,12 @@ public final class SkillTreeViewport {
 
     /** 横向平移下限：让内容右边缘贴住视口右边缘所需的最小 pan（≤ 0）。 */
     public int minPanX() {
-        return Math.min(0, VIEW_RIGHT - this.contentRight());
+        return Math.min(0, this.viewRight - this.contentRight());
     }
 
     /** 纵向平移下限：让内容下边缘贴住视口下边缘所需的最小 pan（≤ 0）。 */
     public int minPanY() {
-        return Math.min(0, VIEW_BOTTOM - this.contentBottom());
+        return Math.min(0, this.viewBottom - this.contentBottom());
     }
 
     /** 横向是否有内容露在视口外（决定要不要提示「可拖动」）。 */
@@ -138,8 +174,8 @@ public final class SkillTreeViewport {
 
     /** 鼠标是否在树视口内（面板相对坐标，左闭右开，与 {@code hitTest} 同口径）。 */
     public boolean contains(double mouseX, double mouseY) {
-        return mouseX >= VIEW_LEFT && mouseX < VIEW_RIGHT
-                && mouseY >= VIEW_TOP && mouseY < VIEW_BOTTOM;
+        return mouseX >= this.viewLeft && mouseX < this.viewRight
+                && mouseY >= this.viewTop && mouseY < this.viewBottom;
     }
 
     /**
@@ -149,12 +185,12 @@ public final class SkillTreeViewport {
      * 留着是因为它把「可达性」写成了可断言的纯函数（见 {@code SkillTreeViewportChecks}）。</p>
      */
     public int panToRevealX(int column) {
-        return clamp(VIEW_LEFT - (TREE_X + column * COL_STEP), this.minPanX(), 0);
+        return clamp(this.viewLeft - (TREE_X + column * COL_STEP), this.minPanX(), 0);
     }
 
     /** 纵向版本。 */
     public int panToRevealY(int row) {
-        return clamp(VIEW_TOP - (ROW0_Y + row * ROW_STEP), this.minPanY(), 0);
+        return clamp(this.viewTop - (ROW0_Y + row * ROW_STEP), this.minPanY(), 0);
     }
 
     private void clamp() {
