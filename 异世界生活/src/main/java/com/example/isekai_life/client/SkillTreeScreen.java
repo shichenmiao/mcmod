@@ -139,6 +139,10 @@ public class SkillTreeScreen extends Screen {
     private int pressPanelX;
     private int pressPanelY;
 
+    /** 详情区简介滚动偏移（像素）与当前最大可滚动量。 */
+    private int descScroll;
+    private int maxDescScroll;
+
     /** 「整棵树已全部可见」提示的剩余 tick（拖动被 clamp 拦住时给一次解释）。 */
     private int noNeedHintTicks;
 
@@ -745,17 +749,37 @@ public class SkillTreeScreen extends Screen {
             GuildUiTheme.line(graphics, reason.getString(), innerX, reasonY, innerW, 0xFFE3A77C);
         }
 
-        // 技能简介：按 detailW-12 自动换行，颜色为暖羊皮纸；行数动态截断，保证不压下方内容
+        // 技能简介：占满详情卡可用高度（不再硬截断 5 行），超出时支持滚轮滚动并绘制迷你滚动条
         int descLimit = hintTop - (reason != null ? 13 : 2);
-        int available = descLimit - 2 - (descTop + 9);
-        int maxDescLines = available < 0
-                ? 0 : Math.min(DESC_MAX_LINES, available / DESC_LINE_H + 1);
-        if (maxDescLines > 0) {
-            List<FormattedCharSequence> lines = this.font.split(node.description(), innerW);
-            for (int i = 0; i < maxDescLines && i < lines.size(); i++) {
-                graphics.drawString(this.font, lines.get(i), innerX,
-                        descTop + i * DESC_LINE_H, GuildUiTheme.PAPER, false);
+        int descHeight = Math.max(0, descLimit - descTop);
+        if (descHeight > 0) {
+            List<FormattedCharSequence> lines = this.font.split(node.description(), innerW - 4);
+            int totalH = lines.size() * DESC_LINE_H;
+            this.maxDescScroll = Math.max(0, totalH - descHeight);
+            this.descScroll = Math.max(0, Math.min(this.descScroll, this.maxDescScroll));
+            graphics.enableScissor(innerX, descTop, innerX + innerW, descLimit);
+            try {
+                for (int i = 0; i < lines.size(); i++) {
+                    int lineY = descTop + i * DESC_LINE_H - this.descScroll;
+                    if (lineY + DESC_LINE_H < descTop || lineY > descLimit) {
+                        continue;
+                    }
+                    graphics.drawString(this.font, lines.get(i), innerX,
+                            lineY, GuildUiTheme.PAPER, false);
+                }
+            } finally {
+                graphics.disableScissor();
             }
+            if (this.maxDescScroll > 0) {
+                int barX = innerX + innerW - 2;
+                int thumbH = Math.max(10, descHeight * descHeight / Math.max(1, totalH));
+                int thumbY = descTop + (descHeight - thumbH) * this.descScroll / this.maxDescScroll;
+                graphics.fill(barX, descTop, barX + 2, descLimit, 0x661a2a3e);
+                graphics.fill(barX, thumbY, barX + 2, thumbY + thumbH, GuildUiTheme.GOLD);
+            }
+        } else {
+            this.maxDescScroll = 0;
+            this.descScroll = 0;
         }
     }
 
@@ -884,9 +908,15 @@ public class SkillTreeScreen extends Screen {
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
-    /** 视口内滚轮平移：默认纵向，按住 Shift 横向。 */
+    /** 视口内滚轮平移：默认纵向，按住 Shift 横向；右侧详情区内滚轮滚动技能简介。 */
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        if (hitTest(this.panelX + this.detailX, this.panelY + DETAIL_TOP,
+                this.detailW, this.detailH, mouseX, mouseY) && this.maxDescScroll > 0) {
+            int step = (int) Math.round(-delta * DESC_LINE_H * 2);
+            this.descScroll = Math.max(0, Math.min(this.maxDescScroll, this.descScroll + step));
+            return true;
+        }
         if (this.viewport.contains(mouseX - this.panelX, mouseY - this.panelY)) {
             int step = (int) Math.round(delta * SCROLL_STEP);
             if (Screen.hasShiftDown()) {
@@ -941,8 +971,9 @@ public class SkillTreeScreen extends Screen {
             int y = this.nodeScreenY(node.row());
             if (hitTest(x, y, NODE_SIZE, NODE_SIZE, mouseX, mouseY)) {
                 if (this.selected != node) {
-                    // 换节点就取消待确认的遗忘，避免「看着 A 却确认了 B」
+                    // 换节点就取消待确认的遗忘并重置简介滚动
                     this.pendingForget = null;
+                    this.descScroll = 0;
                 }
                 this.selected = node;
                 this.refreshButtons();

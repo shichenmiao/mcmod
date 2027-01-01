@@ -232,16 +232,16 @@ public final class AssassinHandler {
         // 必须放在下面「显形 → return」之前：这个技能的一生都在显形状态里。
         tickExtremeSlash(player);
 
-        // ---- 隐身激活条件 = 影子形态（常驻开关） 或 暗影天性（一次，出手即破） ----
-        if (!isStealthActive(player)) {
-            AssassinAttributes.removeSneakSpeed(player);
-            return;
-        }
-
+        // 潜行移速 +50% 是「暗杀专家」常驻被动，与是否开启影子形态/隐身无关。
         if (player.isShiftKeyDown()) {
             AssassinAttributes.applySneakSpeed(player, SkillEffects.ASSASSIN_SNEAK_SPEED_BONUS);
         } else {
             AssassinAttributes.removeSneakSpeed(player);
+        }
+
+        // ---- 隐身激活条件 = 影子形态（常驻开关） 或 暗影天性（一次，出手即破） ----
+        if (!isStealthActive(player)) {
+            return;
         }
 
         // ---- 0.5.2：不再「被锁定就破影」----
@@ -1835,7 +1835,6 @@ public final class AssassinHandler {
             maintainStealth(player);
         } else if (before) {
             releaseInvisibility(player);
-            AssassinAttributes.removeSneakSpeed(player);
             BLINK_IN_PROGRESS.remove(player.getUUID());
         }
         if (before != active) {
