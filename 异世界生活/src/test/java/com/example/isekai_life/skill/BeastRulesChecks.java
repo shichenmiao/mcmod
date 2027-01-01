@@ -49,6 +49,7 @@ public final class BeastRulesChecks {
 
         checkConstants();
         checkCapacity();
+        checkStable();
         checkXpCurve();
         checkLevelUp();
         checkSkillCatalog();
@@ -228,6 +229,31 @@ public final class BeastRulesChecks {
     // ------------------------------------------------------------------
     // 属性倍率
     // ------------------------------------------------------------------
+
+    private static void checkStable() {
+        BeastStableState state = new BeastStableState();
+        var first = new BeastStableState.BeastEntry();
+        var active = new BeastStableState.BeastEntry();
+        var last = new BeastStableState.BeastEntry();
+        state.addEntry(first);
+        state.addEntry(active);
+        state.addEntry(last);
+        state.setActiveSlot(1);
+        first.setSleepUntilTick(500);
+        last.setSleepUntilTick(300);
+        check("优先最近苏醒", state.nextSleeping(100) == last);
+        check("忽略已到期休眠", state.nextSleeping(300) == first);
+        check("没有休眠", state.nextSleeping(500) == null);
+        state.removeEntry(2);
+        checkEq("删除后方槽位", 1, state.activeSlot());
+        state.removeEntry(0);
+        checkEq("删除前方槽位", 0, state.activeSlot());
+        check("出战兽未变", state.getActiveEntry() == active);
+        active.setRank(BeastRules.BeastSkill.SWIFT_POUNCE.id(), 2);
+        checkNear("迅捷突袭二级扑咬", 3.9D, BeastRules.dashDamageMultiplier(active.rank("swift_pounce")));
+        state.removeEntry(0);
+        checkEq("删除出战槽位", -1, state.activeSlot());
+    }
 
     private static void checkMultipliers() {
         checkNear("1 级生命倍率 1.0", 1.0D, BeastRules.healthMultiplier(1, 0));

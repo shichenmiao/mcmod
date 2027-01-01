@@ -17,6 +17,12 @@ public final class ClientBeastStableData {
 
     private static BeastStableState state = new BeastStableState();
     private static long lastServerTick;
+    private static long receivedAt;
+
+    private static long clientTime() {
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        return level == null ? 0L : level.getGameTime();
+    }
 
     private ClientBeastStableData() {
     }
@@ -25,6 +31,7 @@ public final class ClientBeastStableData {
     public static void apply(CompoundTag tag, long serverTick) {
         state = BeastStableState.fromNetworkTag(tag);
         lastServerTick = serverTick;
+        receivedAt = clientTime();
     }
 
     /** 断线 / 换存档时清空，防止在主菜单看到上一个存档的兽栏。 */
@@ -38,6 +45,6 @@ public final class ClientBeastStableData {
     }
 
     public static long serverTick() {
-        return lastServerTick;
+        return lastServerTick + Math.max(0L, clientTime() - receivedAt);
     }
 }

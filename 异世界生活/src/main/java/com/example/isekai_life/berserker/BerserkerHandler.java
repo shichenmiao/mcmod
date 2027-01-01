@@ -159,6 +159,7 @@ public final class BerserkerHandler {
             return false;
         }
         PlayerData.setOath(player, BloodOath.NONE);
+        com.example.isekai_life.skill.BeastStableHandler.stashIfIneligible(player);
         PlayerData.setPoints(player, PlayerData.getPoints(player) + current.pointCost());
         PlayerData.setPool(player, 0.0D);
         PlayerData.setCap(player, 0.0D);

@@ -62,6 +62,8 @@ public class BeastStableScreen extends Screen {
     private int left;
     private int top;
     private int selected;
+    private String pendingRelease;
+    private long confirmUntil;
 
     private Button actionButton;
     private Button releaseButton;
@@ -87,7 +89,7 @@ public class BeastStableScreen extends Screen {
                 .bounds(left + 10, top + PANEL_H - 30, 84, 20).build());
 
         this.releaseButton = this.addRenderableWidget(Button.builder(
-                        Component.literal("放生"), b -> send(RequestBeastActionPacket.Action.RELEASE, selected, ""))
+                Component.literal("放生"), b -> confirmRelease())
                 .bounds(left + 104, top + PANEL_H - 30, 80, 20).build());
 
         for (int i = 0; i < skillButtons.length; i++) {
@@ -109,6 +111,7 @@ public class BeastStableScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         BeastStableState state = ClientBeastStableData.state();
         if (state != null && this.selected >= state.size()) {
+            pendingRelease = null;
             this.selected = Math.max(0, state.size() - 1);
         }
 
@@ -219,6 +222,20 @@ public class BeastStableScreen extends Screen {
     // 按钮状态
     // ------------------------------------------------------------------
 
+    private void confirmRelease() {
+        var entry = selectedEntry(ClientBeastStableData.state());
+        if (entry == null) return;
+        String id = entry.uuid().toString();
+        long now = net.minecraft.Util.getMillis();
+        if (id.equals(pendingRelease) && now < confirmUntil) {
+            pendingRelease = null;
+            send(RequestBeastActionPacket.Action.RELEASE, selected, id);
+        } else {
+            pendingRelease = id;
+            confirmUntil = now + 3000L;
+        }
+    }
+
     private void refreshButtons(BeastStableState state) {
         BeastStableState.BeastEntry entry = selectedEntry(state);
         boolean hasEntry = entry != null;
@@ -237,6 +254,10 @@ public class BeastStableScreen extends Screen {
         }
         if (this.releaseButton != null) {
             this.releaseButton.active = hasEntry;
+            if (!hasEntry || !entry.uuid().toString().equals(pendingRelease)
+                    || net.minecraft.Util.getMillis() >= confirmUntil) pendingRelease = null;
+            this.releaseButton.setMessage(pendingRelease == null ? Component.literal("放生")
+                    : Component.literal("确认放生?").withStyle(net.minecraft.ChatFormatting.RED));
         }
 
         this.buttonSkills[0] = BeastRules.BeastSkill.ROBUST_BODY;
@@ -310,6 +331,7 @@ public class BeastStableScreen extends Screen {
                 int y = top + LIST_TOP + i * ROW_H;
                 if (mouseX >= left + 8 && mouseX <= left + 8 + LEFT_W - 16
                         && mouseY >= y && mouseY < y + ROW_H - 2) {
+                    if (selected != i) pendingRelease = null;
                     this.selected = i;
                     return true;
                 }

@@ -141,6 +141,17 @@ public final class BeastStableState {
     // 查询
     // ------------------------------------------------------------------
 
+    public BeastEntry nextSleeping(long now) {
+        BeastEntry next = null;
+        for (BeastEntry entry : entries) {
+            if (entry.sleepRemaining(now) > 0
+                    && (next == null || entry.sleepUntilTick() < next.sleepUntilTick())) {
+                next = entry;
+            }
+        }
+        return next;
+    }
+
     public int activeSlot() {
         return activeSlot;
     }

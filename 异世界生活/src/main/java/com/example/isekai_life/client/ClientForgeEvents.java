@@ -691,5 +691,14 @@ public final class ClientForgeEvents {
         event.setCanceled(true);
     }
     @SubscribeEvent public static void walletInventory(net.minecraftforge.client.event.ScreenEvent.Render.Post e){WalletView.inventory(e);}
+    @SubscribeEvent
+    public static void beastSleepHud(net.minecraftforge.client.event.RenderGuiEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.options.hideGui || ClientBerserkerData.getOath() != BloodOath.RANGER
+                || !ClientSkillTreeData.has(SkillNode.BEAST_PACT) || !ClientRangerData.isBeastSleeping()) return;
+        event.getGuiGraphics().drawString(mc.font, Component.translatable("isekai.hud.beast_sleep",
+                ClientRangerData.getBeastSleepSeconds()), 8, event.getWindow().getGuiScaledHeight() - 58, 0xC5ACFF);
+    }
+
     @SubscribeEvent public static void walletHud(net.minecraftforge.client.event.RenderGuiEvent.Post e){WalletView.hud(e);}
 }

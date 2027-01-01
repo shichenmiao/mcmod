@@ -566,7 +566,7 @@ public final class RangerTrapHandler {
      * <p>{@code deadeyeTicks} 传 0：致命一箭（Deadeye）不在本任务卡范围内，字段先占位，
      * 免得 HUD 侧因为「没有包」而永远不刷新陷阱数。</p>
      */
-    private static void syncRanger(ServerPlayer player) {
+    static void syncRanger(ServerPlayer player) {
         RangerTrapType selected = SELECTED_TRAP.getOrDefault(player.getUUID(), RangerTrapType.BEAR_TRAP);
         int active = countActive(player.getUUID(), serverTime(player));
         int sleepSeconds = RangerBeastHandler.getSleepRemainingSeconds(player);

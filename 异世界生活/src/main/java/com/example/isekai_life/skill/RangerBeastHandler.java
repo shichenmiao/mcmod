@@ -44,31 +44,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * 游侠 P2-2「灵兽契约」一期：绑定 / 喂肉减 CD / 免误伤 / 濒死休眠复活 / 流派协同 / 冲刺扑咬。
- *
- * <h2>为什么灵兽不新开 Entity</h2>
- * 一期直接复用一个<b>已经被玩家驯服的原版 {@link TamableAnimal}</b>（狼、猫、马……），
- * 只把「它是谁的契约灵兽」记在玩家 ForgeData 里：
- * <ul>
- *   <li>不引入新实体 = 不需要新模型 / 新属性 / 新音效 / 新刷怪蛋，资源卡零改动；</li>
- *   <li>玩家已经养熟的宠物直接转正，体感比「凭空刷出一只」自然；</li>
- *   <li>原版 AI（跟随、攻击主人打的目标）全部免费复用，本类只加四件事：
- *       免误伤、濒死休眠、挑衅分担、瞬移扑咬。</li>
- * </ul>
- *
- * <h2>为什么绑定记在 ForgeData 而不是 Capability</h2>
- * 与 {@link RangerState} 同一个口径（见其类注释）：本项目所有职业的运行时状态都用
- * {@link PlayerData#tag} 里的一串 {@code isekai:*} 键，再开一套 Capability 会让「玩家数据」
- * 分裂成两个存储面。代价是读 NBT 比读字段慢，所以本类额外维护 {@link #PACT_BEAST} /
- * {@link #BEAST_OWNER} 两张内存缓存，只在缓存未命中时才回读 NBT。
- *
- * <h2>「灵魂休眠」为什么必须取消死亡而不是等它死后重建</h2>
- * 原版宠物死亡后实体就被移除，重建只能靠 {@code EntityType.loadEntityRecursive} 从快照还原，
- * 而<b>快照里不含任何外部模组挂在实体上的运行时状态</b>。取消 {@link LivingDeathEvent}
- * 并在移除前抓一次完整 NBT，是唯一能保住「同一只宠物」口径的做法。
- *
- * <p>⚠ 坑：{@code saveWithoutId} 不含 UUID，{@code loadEntityRecursive} 也会给新实体重新生成 UUID，
- * 所以复活后<b>不能用旧 UUID</b> 硬塞回绑定表，必须用新实体的 UUID 重新绑定（见 {@link #revive}）。</p>
+ * 游侠灵兽联动。新契约统一由兽栏管理，旧 UUID 与休眠快照仅供存量宠物迁移和回落。
  */
 @Mod.EventBusSubscriber(modid = IsekaiLife.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class RangerBeastHandler {
@@ -116,6 +92,17 @@ public final class RangerBeastHandler {
                                CompoundTag entityNbt, long reviveAtTick) {
     }
 
+    private static final Map<UUID, Integer> LAST_SLEEP_SECONDS = new HashMap<>();
+
+    static void syncSleep(ServerPlayer player) {
+        int seconds = isPactRanger(player) ? getSleepRemainingSeconds(player) : 0;
+        int previous = LAST_SLEEP_SECONDS.getOrDefault(player.getUUID(), 0);
+        if (previous == seconds) return;
+        if (seconds == 0) LAST_SLEEP_SECONDS.remove(player.getUUID());
+        else LAST_SLEEP_SECONDS.put(player.getUUID(), seconds);
+        RangerTrapHandler.syncRanger(player);
+    }
+
     private RangerBeastHandler() {
     }
 
@@ -144,6 +131,17 @@ public final class RangerBeastHandler {
         if (player == null) {
             return null;
         }
+        Entity active = BeastStableHandler.getActiveBeast(player);
+        return active != null ? active.getUUID() : legacyId(player);
+    }
+
+    static void clearLegacy(ServerPlayer player) {
+        UUID id = PACT_BEAST.remove(player.getUUID());
+        if (id != null) BEAST_OWNER.remove(id);
+        PlayerData.tag(player).remove(NBT_PACT_BEAST);
+    }
+
+    static UUID legacyId(ServerPlayer player) {
         UUID cached = PACT_BEAST.get(player.getUUID());
         if (cached != null) {
             return cached;
@@ -186,6 +184,8 @@ public final class RangerBeastHandler {
         if (beast == null || server == null) {
             return null;
         }
+        ServerPlayer master = BeastStableHandler.activeOwner(beast);
+        if (master != null) return master;
         UUID direct = BEAST_OWNER.get(beast.getUUID());
         if (direct != null) {
             ServerPlayer owner = server.getPlayerList().getPlayer(direct);
@@ -220,7 +220,9 @@ public final class RangerBeastHandler {
         if (player == null) {
             return null;
         }
-        UUID id = boundBeastId(player);
+        Entity active = BeastStableHandler.getActiveBeast(player);
+        if (active instanceof LivingEntity living && living.isAlive()) return living;
+        UUID id = legacyId(player);
         if (id == null) {
             return null;
         }
@@ -246,15 +248,7 @@ public final class RangerBeastHandler {
     // 绑定入口
     // ------------------------------------------------------------------
 
-    /**
-     * 游侠右键自己已驯服的动物 → 绑定为唯一契约灵兽。
-     *
-     * <p>⚠ 坑：Forge 对一次右键会派发 EntityInteract（外加一个 {@code EntityInteractSpecific}），
-     * 本方法只做「写 UUID + 提示」，重复派发的后果只是同一条 ActionBar 覆盖一次，不需要去重窗口；
-     * 真要加去重的是「会消耗资源」的交互（处决 / 喂食那种）。</p>
-     *
-     * <p>这里<b>不限制手</b>：任务卡允许空手或持物右键，限制手反而会让拿着弓的游侠绑不了。</p>
-     */
+    /** 不限制手。收编时保留原实体，重复交互交给原版处理。 */
     @SubscribeEvent
     public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
@@ -263,25 +257,16 @@ public final class RangerBeastHandler {
         if (player.level().isClientSide || player.isSpectator()) {
             return;
         }
+        if (!isPactRanger(player)) return;
+        BeastStableHandler.migrateLegacy(player);
         if (!(event.getTarget() instanceof TamableAnimal beast)) {
-            return;
-        }
-        if (!isPactRanger(player)) {
             return;
         }
         if (!beast.isTame() || !player.getUUID().equals(beast.getOwnerUUID())) {
             return;
         }
-        // 已经是同一只契约灵兽就不重复绑定：走 boundBeastId 而不是只查反向索引，
-        // 这样「服务端刚重启、缓存是空的」那一次右键也会被正确识别为「已绑定」。
-        if (beast.getUUID().equals(boundBeastId(player))) {
-            return;
-        }
-        bind(player, beast);
-        player.displayClientMessage(Component.translatable(
-                "isekai.message.beast_pact_bound", beast.getDisplayName()), true);
-        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.WOLF_AMBIENT, SoundSource.PLAYERS, 0.9F, 1.25F);
+        if (BeastStableHandler.isOwnedBeastOf(beast, player)) return;
+        BeastStableHandler.enrollTamedPet(player, beast);
     }
 
     // ------------------------------------------------------------------
@@ -303,14 +288,16 @@ public final class RangerBeastHandler {
         if (player.level().isClientSide || player.isSpectator()) {
             return;
         }
-        SleepRecord record = SLEEPING.get(player.getUUID());
-        if (record == null) {
-            return;
-        }
         ItemStack stack = event.getItemStack();
-        if (!isMeat(stack)) {
+        if (!isPactRanger(player) || !isMeat(stack)) return;
+        long stableTicks = BeastStableHandler.sleepTicks(player, true);
+        if (stableTicks >= 0) {
+            finishFeeding(player, stack, stableTicks);
+            event.setCanceled(true);
             return;
         }
+        SleepRecord record = SLEEPING.get(player.getUUID());
+        if (record == null) return;
         long now = serverTime(player);
         long remaining = record.reviveAtTick() - now;
         if (remaining <= 0L) {
@@ -323,11 +310,17 @@ public final class RangerBeastHandler {
         long nextAt = Math.max(now + 1L, record.reviveAtTick() - FEED_REDUCE_TICKS);
         SLEEPING.put(player.getUUID(), new SleepRecord(record.ownerUUID(), record.entityTypeId(),
                 record.entityNbt(), nextAt));
+        finishFeeding(player, stack, nextAt - now);
+        event.setCanceled(true);
+    }
+
+    private static void finishFeeding(ServerPlayer player, ItemStack stack, long ticks) {
+        syncSleep(player);
         if (!player.isCreative()) {
             stack.shrink(1);
         }
         player.displayClientMessage(Component.translatable(
-                "isekai.message.beast_pact_fed", seconds(nextAt - now)), true);
+                "isekai.message.beast_pact_fed", seconds(ticks)), true);
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.GENERIC_EAT, SoundSource.PLAYERS, 0.8F, 1.0F);
     }
@@ -388,18 +381,20 @@ public final class RangerBeastHandler {
         }
         MinecraftServer server = beast.level().getServer();
         ServerPlayer owner = ownerOfBoundBeast(beast, server);
-        if (owner == null) {
+        if (!isPactRanger(owner) || BeastStableHandler.isOwnedBeastOf(beast, owner)) {
             return;
         }
         CompoundTag snapshot = new CompoundTag();
         beast.saveWithoutId(snapshot);
         ResourceLocation typeId = BuiltInRegistries.ENTITY_TYPE.getKey(beast.getType());
+        snapshot.putString("id", typeId.toString());
 
         event.setCanceled(true);
         SLEEPING.put(owner.getUUID(), new SleepRecord(owner.getUUID(), typeId, snapshot,
                 serverTime(owner) + SLEEP_TICKS));
         BEAST_OWNER.remove(beast.getUUID());
         beast.discard();
+        syncSleep(owner);
 
         owner.displayClientMessage(Component.translatable(
                 "isekai.message.beast_pact_sleep", seconds(SLEEP_TICKS)), true);
@@ -425,6 +420,11 @@ public final class RangerBeastHandler {
             return;
         }
         reviveDue(server);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (LAST_SLEEP_SECONDS.containsKey(player.getUUID()) || SLEEPING.containsKey(player.getUUID())) {
+                syncSleep(player);
+            }
+        }
         if (tick % 60L == 0L) {
             tauntForExtremeRangers(server);
         }
@@ -444,7 +444,7 @@ public final class RangerBeastHandler {
                 continue;
             }
             ServerPlayer owner = server.getPlayerList().getPlayer(entry.getKey());
-            if (owner == null || !owner.isAlive() || owner.isSpectator()) {
+            if (!isPactRanger(owner) || !owner.isAlive() || owner.isSpectator()) {
                 // 主人在死亡界面 / 掉线：等下一次巡检。记录不删，否则灵兽永久丢失。
                 continue;
             }
@@ -498,6 +498,7 @@ public final class RangerBeastHandler {
             return false;
         }
         bind(owner, beast);
+        BeastStableHandler.migrateLegacy(owner);
         owner.displayClientMessage(Component.translatable("isekai.message.beast_pact_revived"), true);
         level.playSound(null, owner.getX(), owner.getY(), owner.getZ(),
                 SoundEvents.WOLF_HOWL, SoundSource.PLAYERS, 1.0F, 1.0F);
@@ -529,7 +530,7 @@ public final class RangerBeastHandler {
             AABB box = beast.getBoundingBox().inflate(TAUNT_RADIUS);
             for (Mob mob : beast.level().getEntitiesOfClass(Mob.class, box,
                     candidate -> candidate instanceof Enemy
-                            && candidate.isAlive()
+                    && candidate.isAlive() && candidate != beast && !BeastStableHandler.friendly(player, candidate)
                             && !isBoss(candidate))) {
                 mob.setTarget(beast);
             }
@@ -553,11 +554,13 @@ public final class RangerBeastHandler {
         if (victim.level().isClientSide) {
             return;
         }
-        if (!(event.getSource().getDirectEntity() instanceof TamableAnimal beast)) {
+        ServerPlayer owner = ownerOfBoundBeast(event.getSource().getEntity(), victim.getServer());
+        if (owner == null) owner = ownerOfBoundBeast(event.getSource().getDirectEntity(), victim.getServer());
+        if (!isPactRanger(owner) || BeastStableHandler.friendly(owner, victim)) {
             return;
         }
-        ServerPlayer owner = ownerOfBoundBeast(beast, beast.level().getServer());
-        if (owner == null) {
+        Entity active = BeastStableHandler.getActiveBeast(owner);
+        if (active != null && active != event.getSource().getEntity() && active != event.getSource().getDirectEntity()) {
             return;
         }
         if (RangerEffects.school(SkillTreeData.learned(owner)) != RangerEffects.School.SWIFT) {
@@ -593,18 +596,7 @@ public final class RangerBeastHandler {
             return;
         }
         LivingEntity beast = boundBeast(owner);
-        if (beast == null) {
-            // P3-1 联动回落：一期的「灵兽契约」绑定可能为空或已休眠，而二期兽栏里还有一只
-            // 正在出战的契约兽。不收这条回落的话，玩家把宠物收进兽栏之后狩猎陷阱的扑咬会
-            // 静默失效——二期功能上线反而让一期技能变弱，且从现象上完全看不出原因。
-            //
-            // 只在「存活 + LivingEntity」时采用：getActiveBeast 可能返回已移除 / 未加载的实体，
-            // 拿它去 teleportTo / hurt 会立刻炸。
-            Entity active = BeastStableHandler.getActiveBeast(owner);
-            if (active instanceof LivingEntity living && living.isAlive()) {
-                beast = living;
-            }
-        }
+        if (BeastStableHandler.friendly(owner, target)) return;
         if (beast == null || beast.level() != target.level()) {
             return;
         }
@@ -620,11 +612,15 @@ public final class RangerBeastHandler {
         if (beast instanceof Mob mob) {
             mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
         }
-        float attack = (float) beast.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        float attack = beast.getAttribute(Attributes.ATTACK_DAMAGE) == null ? FALLBACK_BEAST_ATTACK
+                : (float) beast.getAttributeValue(Attributes.ATTACK_DAMAGE);
         if (attack <= 0.0F) {
             attack = FALLBACK_BEAST_ATTACK;
         }
-        float damage = attack * DASH_DAMAGE_MULTIPLIER;
+        var entry = BeastStableHandler.isOwnedBeastOf(beast, owner)
+                ? BeastStableState.load(owner).getActiveEntry() : null;
+        float damage = attack * (entry == null ? DASH_DAMAGE_MULTIPLIER
+                : BeastRules.dashDamageMultiplier(entry.rank(BeastRules.BeastSkill.SWIFT_POUNCE.id())));
         // 清 invulnerableTime：陷阱的伤害与扑咬可能在同一 tick 结算，不清的话扑咬会被原版无敌帧吞掉。
         target.invulnerableTime = 0;
         target.hurt(owner.damageSources().mobAttack(beast), damage);
@@ -645,6 +641,8 @@ public final class RangerBeastHandler {
         if (owner == null) {
             return 0;
         }
+        long stableTicks = BeastStableHandler.sleepTicks(owner, false);
+        if (stableTicks > 0) return seconds(stableTicks);
         SleepRecord record = SLEEPING.get(owner.getUUID());
         if (record == null) {
             return 0;
@@ -658,7 +656,7 @@ public final class RangerBeastHandler {
 
     /** 玩家此刻是否处在「灵兽休眠」里（命令 / 调试用）。 */
     public static boolean isBeastSleeping(ServerPlayer owner) {
-        return owner != null && SLEEPING.containsKey(owner.getUUID());
+        return getSleepRemainingSeconds(owner) > 0;
     }
 
     // ------------------------------------------------------------------
@@ -674,6 +672,7 @@ public final class RangerBeastHandler {
     @SubscribeEvent
     public static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         UUID id = event.getEntity().getUUID();
+        LAST_SLEEP_SECONDS.remove(id);
         UUID beastId = PACT_BEAST.remove(id);
         if (beastId != null) {
             BEAST_OWNER.remove(beastId);
@@ -687,6 +686,7 @@ public final class RangerBeastHandler {
     }
 
     public static void reset() {
+        LAST_SLEEP_SECONDS.clear();
         PACT_BEAST.clear();
         BEAST_OWNER.clear();
         SLEEPING.clear();
@@ -720,7 +720,7 @@ public final class RangerBeastHandler {
 
     /** 这个 UUID 是否在某位在线游侠的契约里（供其它模块做「别打它」类判定）。 */
     public static boolean isBoundToRanger(Entity entity) {
-        return entity != null && BEAST_OWNER.containsKey(entity.getUUID());
+        return entity != null && (BeastStableHandler.activeOwner(entity) != null || BEAST_OWNER.containsKey(entity.getUUID()));
     }
 
     /** 调试：当前有多少条休眠记录（{@code /isekai} 诊断用，别在热路径里调）。 */

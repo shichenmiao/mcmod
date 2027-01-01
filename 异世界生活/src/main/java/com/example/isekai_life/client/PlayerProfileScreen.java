@@ -7,6 +7,10 @@ import com.example.isekai_life.guild.currency.IsekaiCurrency;
 import com.example.isekai_life.network.NetworkHandler;
 import com.example.isekai_life.network.RequestProfilePacket;
 import com.example.isekai_life.network.SyncProfilePacket;
+import com.example.isekai_life.network.RequestBeastActionPacket;
+import com.example.isekai_life.oath.BloodOath;
+import com.example.isekai_life.skill.SkillNode;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
@@ -32,6 +36,12 @@ public final class PlayerProfileScreen extends AdventurerCredentialScreen {
     private int oathX,oathY,oathW,oathH;
     private int jobX,jobY,jobW,jobH;
 
+    private Button stableButton;
+
+    private boolean canOpenStable() {
+        return ClientBerserkerData.getOath() == BloodOath.RANGER && ClientSkillTreeData.has(SkillNode.BEAST_PACT);
+    }
+
     public PlayerProfileScreen() { super(Component.literal("冒险者档案"), TAB_PROFILE); }
 
     @Override protected void init() {
@@ -56,6 +66,13 @@ public final class PlayerProfileScreen extends AdventurerCredentialScreen {
         jobX = leftX; jobY = cardY + 50; jobW = leftW; jobH = 46;
 
         navigation(panelY - 20);
+        stableButton = addRenderableWidget(Button.builder(Component.literal("兽栏(B)"),
+                b -> minecraft.setScreen(new BeastStableScreen()))
+                .bounds(oathX + oathW - 52, oathY + 15, 48, 15).build());
+        stableButton.visible = canOpenStable();
+        if (stableButton.visible) {
+            NetworkHandler.sendToServer(new RequestBeastActionPacket(RequestBeastActionPacket.Action.REQUEST_SYNC, -1, ""));
+        }
         if (!requested) {
             requested = true;
             state = null;
@@ -163,7 +180,12 @@ public final class PlayerProfileScreen extends AdventurerCredentialScreen {
             case RANGER -> "陷阱 " + ClientRangerData.getActiveTrapCount();
             default -> oath.isReal() ? oath.role().getString() : "点击选择战斗血誓";
         };
-        GuildUiTheme.line(g, resource, tx, oathY + 18, tw, GuildUiTheme.PAPER);
+        stableButton.visible = canOpenStable();
+        if (stableButton.visible) {
+            var stable = ClientBeastStableData.state();
+            resource += " · 兽栏 " + stable.usedSlots() + "/" + stable.capacity();
+        }
+        GuildUiTheme.line(g, resource, tx, oathY + 18, stableButton.visible ? tw - 50 : tw, GuildUiTheme.PAPER);
         GuildUiTheme.line(g, "主职业 · 点击前往血誓与技能 ›", tx, oathY + 31, tw,
                 hot ? GuildUiTheme.GOLD : GuildUiTheme.MUTED);
     }
@@ -250,6 +272,7 @@ public final class PlayerProfileScreen extends AdventurerCredentialScreen {
 
     @Override public boolean mouseClicked(double mx, double my, int button) {
         if (button == 0) {
+            if (stableButton.isMouseOver(mx, my)) return super.mouseClicked(mx, my, button);
             if (inside(oathX, oathY, oathW, oathH, mx, my)) {
                 AdventurerCredentialScreen.open(TAB_OATH);
                 return true;

@@ -84,19 +84,17 @@ public class ItemSoulPactContract extends Item {
             return InteractionResult.FAIL;
         }
         if (!SkillTreeData.has(player, SkillNode.BEAST_PACT)) {
-            notify(player, "需要先学会游侠的「野兽契约」");
+            notify(player, "需要先学会游侠的「灵兽契约」");
             return InteractionResult.FAIL;
         }
 
         // 2) 目标合法性：Boss 标签 / 可契约动物标签 / 自己已驯服的伙伴
         boolean isBossSoul = target.getType().is(SOUL_BEAST_TARGETS);
         boolean taggedTameable = target.getType().is(TAMEABLE_BEASTS);
-        boolean ownedByPlayer = target instanceof TamableAnimal tamable
-                && tamable.isTame()
-                && tamable.getOwnerUUID() != null
-                && tamable.getOwnerUUID().equals(player.getUUID());
-
-        if (!isBossSoul && !taggedTameable && !ownedByPlayer) {
+        if (target instanceof TamableAnimal pet && pet.isOwnedBy(player)) {
+            return InteractionResult.PASS;
+        }
+        if (!isBossSoul && !taggedTameable) {
             // 不是契约对象时返回 PASS：玩家手里拿着契约也能对箱子/村民正常右键
             return InteractionResult.PASS;
         }
@@ -109,15 +107,11 @@ public class ItemSoulPactContract extends Item {
             notify(player, "这只生物已被契约，无法再次收服");
             return InteractionResult.FAIL;
         }
-
-        // 3) 血量门槛：野生 / Boss 必须先压制；自己的伙伴直接签约
-        if (!ownedByPlayer) {
-            float maxHealth = target.getMaxHealth();
-            if (maxHealth <= 0.0F
-                    || target.getHealth() / maxHealth > BeastRules.SOUL_PACT_HP_THRESHOLD) {
-                notify(player, "目标还有余力，需压制到 25% 生命以下才能收服");
-                return InteractionResult.FAIL;
-            }
+        float maxHealth = target.getMaxHealth();
+        if (maxHealth <= 0.0F
+                || target.getHealth() / maxHealth > BeastRules.SOUL_PACT_HP_THRESHOLD) {
+            notify(player, "目标还有余力，需压制到 25% 生命以下才能收服");
+            return InteractionResult.FAIL;
         }
 
         // 4) 兽栏空位（Boss 魂兽占 2 格）
@@ -148,7 +142,7 @@ public class ItemSoulPactContract extends Item {
         target.discard();
 
         notify(player, "已与「" + displayName + "」签订灵魂契约"
-                + (isBossSoul ? "（Boss 魂兽 · 占 2 格）" : ""));
+                + (isBossSoul ? "（Boss 魂兽 · 占 2 格）" : "") + "，按 B 键打开兽栏查看");
         // 立即推一次兽栏状态：玩家多半会马上打开界面确认
         BeastStableHandler.sync(serverPlayer);
         return InteractionResult.CONSUME;
@@ -156,12 +150,10 @@ public class ItemSoulPactContract extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("游侠专用：对血量低于 25% 的野兽右键收服")
+        tooltip.add(Component.translatable("tooltip.isekai_life.soul_pact_contract.usage")
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("Boss 魂兽占 2 格，普通契约兽占 1 格")
+        tooltip.add(Component.translatable("tooltip.isekai_life.soul_pact_contract.open")
                 .withStyle(ChatFormatting.DARK_AQUA));
-        tooltip.add(Component.literal("需要学会「野兽契约」节点")
-                .withStyle(ChatFormatting.DARK_PURPLE));
     }
 
     private static void notify(Player player, String message) {

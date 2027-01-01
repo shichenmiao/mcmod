@@ -69,6 +69,7 @@ public final class SkillTreeHandler {
         }
 
         // 效果立刻生效：池上限倍率变了要马上重算，否则界面上的数字会滞后半秒
+        if (node == SkillNode.BEAST_PACT) BeastStableHandler.sync(player);
         reapplyEffects(player);
         sync(player);
         player.displayClientMessage(
@@ -102,6 +103,7 @@ public final class SkillTreeHandler {
     }
 
     private static void reapplyEffects(ServerPlayer player) {
+        BeastStableHandler.stashIfIneligible(player);
         BerserkerHandler.reapplySkills(player);
         AssassinHandler.reapplySkills(player);
         RangerHandler.reapplySkills(player);

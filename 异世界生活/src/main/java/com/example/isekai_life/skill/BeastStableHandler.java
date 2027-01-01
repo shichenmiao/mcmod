@@ -21,11 +21,11 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.OwnableEntity;
+import com.example.isekai_life.guild.party.GuildPartyService;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
-import net.minecraft.world.entity.ai.goal.target.OwnerHurtByTargetGoal;
-import net.minecraft.world.entity.ai.goal.target.OwnerHurtTargetGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
@@ -121,10 +121,14 @@ public final class BeastStableHandler {
         if (player == null || packet == null) {
             return;
         }
+        if (packet.action() != RequestBeastActionPacket.Action.REQUEST_SYNC
+                && !RangerBeastHandler.isPactRanger(player)) {
+            return;
+        }
         switch (packet.action()) {
             case SUMMON -> summon(player, packet.slotIndex());
             case RECALL -> recall(player);
-            case RELEASE -> release(player, packet.slotIndex());
+            case RELEASE -> release(player, packet.slotIndex(), packet.skillId());
             case LEARN_SKILL -> learnSkill(player, packet.slotIndex(), packet.skillId());
             case REQUEST_SYNC -> sync(player);
         }
@@ -152,6 +156,7 @@ public final class BeastStableHandler {
             return;
         }
         BeastStableState state = BeastStableState.load(player);
+        RangerBeastHandler.syncSleep(player);
         NetworkHandler.sendToPlayer(player, new SyncBeastStablePacket(state.toNetworkTag(), now(player)));
     }
 
@@ -161,6 +166,7 @@ public final class BeastStableHandler {
 
     /** 收起当前出战兽；没有出战兽时只提示，不动存档。 */
     public static void recall(ServerPlayer player) {
+        if (!RangerBeastHandler.isPactRanger(player)) return;
         BeastStableState state = BeastStableState.load(player);
         if (state.activeSlot() < 0 && !ACTIVE_ENTITY.containsKey(player.getUUID())) {
             notify(player, "当前没有出战中的契约兽");
@@ -183,6 +189,14 @@ public final class BeastStableHandler {
     private static boolean stashActive(ServerPlayer player, BeastStableState state, boolean clearSlot) {
         UUID ownerId = player.getUUID();
         UUID entityId = ACTIVE_ENTITY.remove(ownerId);
+        if (entityId == null && state.getActiveEntry() != null) {
+            // 重启后索引为空，只接管带本玩家归属标记的存量实体。
+            Entity saved = findEntityAnywhere(player, state.getActiveEntry().uuid());
+            if (saved != null && saved.getPersistentData().hasUUID(KEY_BEAST_OWNER)
+                    && ownerId.equals(saved.getPersistentData().getUUID(KEY_BEAST_OWNER))) {
+                entityId = saved.getUUID();
+            }
+        }
         if (entityId != null) {
             ENTITY_OWNER.remove(entityId);
         }
@@ -220,6 +234,7 @@ public final class BeastStableHandler {
 
     /** 让指定槽位的契约兽出战；会先把上一只收起来。 */
     public static void summon(ServerPlayer player, int slot) {
+        if (!RangerBeastHandler.isPactRanger(player)) return;
         BeastStableState state = BeastStableState.load(player);
         if (!state.isValidSlot(slot)) {
             notify(player, "兽栏槽位无效");
@@ -235,12 +250,6 @@ public final class BeastStableHandler {
         if (sleep > 0) {
             notify(player, "灵魂休眠中，还需 " + ((sleep + 19) / 20) + " 秒");
             return;
-        }
-
-        // 先收旧兽（同一份 state 上操作，避免「收了旧的、新的却从旧快照里读」）
-        if (state.activeSlot() >= 0 || ACTIVE_ENTITY.containsKey(player.getUUID())) {
-            stashActive(player, state, true);
-            state.setActiveSlot(-1);
         }
 
         ServerLevel level = player.serverLevel();
@@ -274,6 +283,8 @@ public final class BeastStableHandler {
             return;
         }
 
+        // 新实体成功入场后再收旧兽，避免召唤失败时丢失当前出战快照。
+        stashActive(player, state, true);
         applyModifiers(living, entry);
         living.setHealth(living.getMaxHealth());
         takeOverAi(living, player);
@@ -313,14 +324,17 @@ public final class BeastStableHandler {
     // ------------------------------------------------------------------
 
     /** 放生：删除档案；若正在出战则同时移除世界里的实体。 */
-    public static void release(ServerPlayer player, int slot) {
+    public static void release(ServerPlayer player, int slot, String expectedUuid) {
+        if (!RangerBeastHandler.isPactRanger(player)) return;
         BeastStableState state = BeastStableState.load(player);
-        if (!state.isValidSlot(slot)) {
-            notify(player, "兽栏槽位无效");
+        BeastStableState.BeastEntry entry = state.getEntry(slot);
+        if (entry == null || (expectedUuid != null && !expectedUuid.isEmpty()
+                && !entry.uuid().toString().equals(expectedUuid))) {
+            notify(player, "目标已变动，请重试");
+            sync(player);
             return;
         }
-        BeastStableState.BeastEntry entry = state.getEntry(slot);
-        if (state.activeSlot() == slot || ACTIVE_ENTITY.containsKey(player.getUUID())) {
+        if (state.activeSlot() == slot) {
             UUID entityId = ACTIVE_ENTITY.remove(player.getUUID());
             if (entityId != null) {
                 ENTITY_OWNER.remove(entityId);
@@ -338,6 +352,7 @@ public final class BeastStableHandler {
 
     /** 学一级技能；正在出战的兽要立刻重算属性修饰器，否则新学的健壮体魄要等下次召唤才生效。 */
     public static void learnSkill(ServerPlayer player, int slot, String skillId) {
+        if (!RangerBeastHandler.isPactRanger(player)) return;
         BeastStableState state = BeastStableState.load(player);
         BeastStableState.BeastEntry entry = state.getEntry(slot);
         if (entry == null) {
@@ -506,13 +521,11 @@ public final class BeastStableHandler {
         // 所以统一挂本类的轻量跟随（与原生 FollowOwnerGoal 同构）。
         mob.goalSelector.addGoal(1, new BeastFollowOwnerGoal(mob, owner.getUUID()));
 
-        if (entity instanceof TamableAnimal tamable && tamable.isTame()) {
-            // 原生护主目标：主人被谁打 / 主人在打谁，就把它设成目标
-            mob.targetSelector.addGoal(1, new OwnerHurtByTargetGoal(tamable));
-            mob.targetSelector.addGoal(2, new OwnerHurtTargetGoal(tamable));
-        } else {
-            mob.targetSelector.addGoal(1, new BeastAssistOwnerGoal(mob, owner.getUUID()));
+        for (WrappedGoal wrapped : new ArrayList<>(mob.targetSelector.getAvailableGoals())) {
+            mob.targetSelector.removeGoal(wrapped.getGoal());
         }
+        mob.setTarget(null);
+        mob.targetSelector.addGoal(1, new BeastAssistOwnerGoal(mob, owner.getUUID()));
     }
 
     /** 轻量跟随：目标为空时跟到主人 3 格外；离太远直接拽回来（跨维度另由维度事件处理）。 */
@@ -571,7 +584,23 @@ public final class BeastStableHandler {
         }
     }
 
-    /** 非 TamableAnimal 的护主目标：主人最近被谁打 / 主人在打谁 → 跟着打。 */
+    /** 统一护主选敌、陷阱扑咬和伤害过滤。 */
+    static boolean friendly(Player owner, LivingEntity candidate) {
+        if (owner == candidate || owner.isAlliedTo(candidate) || TeamRules.isAlliedCompanion(owner, candidate)) {
+            return true;
+        }
+        UUID id = ENTITY_OWNER.get(candidate.getUUID());
+        if (id == null && candidate.getPersistentData().hasUUID(KEY_BEAST_OWNER)) {
+            id = candidate.getPersistentData().getUUID(KEY_BEAST_OWNER);
+        }
+        if (id == null && candidate instanceof OwnableEntity pet) id = pet.getOwnerUUID();
+        if (candidate instanceof Player) id = candidate.getUUID();
+        if (id == null) return false;
+        Player other = owner.level().getPlayerByUUID(id);
+        return owner.getUUID().equals(id) || (other != null && owner.isAlliedTo(other))
+                || (owner.level() instanceof ServerLevel level && GuildPartyService.sameParty(level, owner.getUUID(), id));
+    }
+
     private static final class BeastAssistOwnerGoal extends Goal {
 
         private final Mob mob;
@@ -594,10 +623,10 @@ public final class BeastStableHandler {
                 return false;
             }
             LivingEntity candidate = owner.getLastHurtByMob();
-            if (candidate == null || !candidate.isAlive() || candidate == owner) {
+            if (candidate == null || !candidate.isAlive() || friendly(owner, candidate)) {
                 candidate = owner.getLastHurtMob();
             }
-            if (candidate == null || !candidate.isAlive()) {
+            if (candidate == null || !candidate.isAlive() || candidate == mob || friendly(owner, candidate)) {
                 return false;
             }
             if (candidate.distanceToSqr(this.mob) > XP_ATTEND_RANGE * XP_ATTEND_RANGE) {
@@ -609,7 +638,8 @@ public final class BeastStableHandler {
 
         @Override
         public boolean canContinueToUse() {
-            return this.target != null && this.target.isAlive()
+            Player owner = mob.level().getPlayerByUUID(ownerId);
+            return owner != null && this.target != null && this.target.isAlive() && !friendly(owner, target)
                     && this.mob.getTarget() == this.target;
         }
 
@@ -620,6 +650,7 @@ public final class BeastStableHandler {
 
         @Override
         public void stop() {
+            if (mob.getTarget() == target) mob.setTarget(null);
             this.target = null;
         }
     }
@@ -666,6 +697,12 @@ public final class BeastStableHandler {
             return;
         }
         server.execute(() -> {
+            if (!RangerBeastHandler.isPactRanger(player)) {
+                stashIfIneligible(player);
+                return;
+            }
+            migrateLegacy(player);
+            sync(player);
             BeastStableState state = BeastStableState.load(player);
             int slot = state.activeSlot();
             if (slot < 0) {
@@ -726,6 +763,12 @@ public final class BeastStableHandler {
         }
         Entity attacker = event.getSource().getEntity();
 
+        ServerPlayer master = activeOwner(attacker);
+        if (master == null) master = activeOwner(event.getSource().getDirectEntity());
+        if (master != null && friendly(master, victim)) {
+            event.setCanceled(true);
+            return;
+        }
         if (attacker instanceof ServerPlayer owner && isOwnedBeastOf(victim, owner)) {
             event.setCanceled(true);
             return;
@@ -794,10 +837,10 @@ public final class BeastStableHandler {
             return;
         }
         UUID ownerId = ENTITY_OWNER.get(dying.getUUID());
-        if (ownerId == null && dying.getPersistentData().contains(KEY_BEAST_OWNER)) {
+        if (ownerId == null && dying.getPersistentData().hasUUID(KEY_BEAST_OWNER)) {
             ownerId = dying.getPersistentData().getUUID(KEY_BEAST_OWNER);
         }
-        if (ownerId == null) {
+        if (ownerId == null || !dying.getUUID().equals(ACTIVE_ENTITY.get(ownerId))) {
             return;
         }
         MinecraftServer server = dying.getServer();
@@ -919,7 +962,7 @@ public final class BeastStableHandler {
         return server == null ? null : server.getPlayerList().getPlayer(ownerId);
     }
 
-    private static boolean isOwnedBeastOf(Entity entity, ServerPlayer owner) {
+    public static boolean isOwnedBeastOf(Entity entity, ServerPlayer owner) {
         if (entity == null || owner == null) {
             return false;
         }
@@ -956,7 +999,89 @@ public final class BeastStableHandler {
     }
 
     private static long now(ServerPlayer player) {
-        return player.serverLevel().getGameTime();
+        return player.serverLevel().getServer().overworld().getGameTime();
+    }
+
+    @SubscribeEvent
+    public static void onChangeTarget(net.minecraftforge.event.entity.living.LivingChangeTargetEvent event) {
+        LivingEntity target = event.getNewTarget();
+        if (target == null || event.getEntity().level().isClientSide) return;
+        ServerPlayer owner = activeOwner(event.getEntity());
+        if (owner != null && friendly(owner, target)) event.setNewTarget(null);
+    }
+
+    static ServerPlayer activeOwner(Entity entity) {
+        if (entity == null || entity.getServer() == null) return null;
+        UUID id = ENTITY_OWNER.get(entity.getUUID());
+        return id == null ? null : entity.getServer().getPlayerList().getPlayer(id);
+    }
+
+    public static void stashIfIneligible(ServerPlayer player) {
+        if (RangerBeastHandler.isPactRanger(player)) return;
+        RangerBeastHandler.syncSleep(player);
+        BeastStableState state = BeastStableState.load(player);
+        if (state.activeSlot() < 0 && !ACTIVE_ENTITY.containsKey(player.getUUID())) return;
+        stashActive(player, state, true);
+        BeastStableState.save(player, state);
+        sync(player);
+    }
+
+    static void migrateLegacy(ServerPlayer player) {
+        UUID id = RangerBeastHandler.legacyId(player);
+        if (id == null || !RangerBeastHandler.isPactRanger(player)) return;
+        BeastStableState state = BeastStableState.load(player);
+        for (var entry : state.entries()) {
+            if (id.equals(entry.uuid())) {
+                RangerBeastHandler.clearLegacy(player);
+                return;
+            }
+        }
+        if (state.canFit(false) && findEntityAnywhere(player, id) instanceof TamableAnimal pet) {
+            enrollTamedPet(player, pet);
+        }
+    }
+
+    public static void enrollTamedPet(ServerPlayer player, TamableAnimal pet) {
+        if (!RangerBeastHandler.isPactRanger(player) || !pet.isAlive() || !pet.isTame()
+                || !player.getUUID().equals(pet.getOwnerUUID()) || isOwnedBeastOf(pet, player)) return;
+        BeastStableState state = BeastStableState.load(player);
+        for (var existing : state.entries()) {
+            if (existing.uuid().equals(pet.getUUID())) return;
+        }
+        if (!state.canFit(false)) {
+            notify(player, "兽栏已满，按 B 键管理兽栏");
+            return;
+        }
+        CompoundTag snapshot = new CompoundTag();
+        pet.saveWithoutId(snapshot);
+        BeastStableState.stripSpatialTags(snapshot);
+        var entry = new BeastStableState.BeastEntry(pet.getUUID(), EntityType.getKey(pet.getType()).toString(),
+                pet.hasCustomName() ? pet.getCustomName().getString() : "", snapshot, false);
+        stashActive(player, state, true);
+        state.addEntry(entry);
+        pet.getPersistentData().putUUID(KEY_BEAST_OWNER, player.getUUID());
+        applyModifiers(pet, entry);
+        takeOverAi(pet, player);
+        ACTIVE_ENTITY.put(player.getUUID(), pet.getUUID());
+        ENTITY_OWNER.put(pet.getUUID(), player.getUUID());
+        state.setActiveSlot(state.size() - 1);
+        BeastStableState.save(player, state);
+        if (pet.getUUID().equals(RangerBeastHandler.legacyId(player))) RangerBeastHandler.clearLegacy(player);
+        sync(player);
+        player.displayClientMessage(Component.translatable("isekai.message.beast_pact_bound", pet.getDisplayName()), true);
+    }
+
+    static long sleepTicks(ServerPlayer player, boolean feed) {
+        BeastStableState state = BeastStableState.load(player);
+        long now = now(player);
+        var entry = state.nextSleeping(now);
+        if (entry == null) return -1L;
+        if (feed) {
+            entry.setSleepUntilTick(Math.max(now, entry.sleepUntilTick() - RangerBeastHandler.FEED_REDUCE_TICKS));
+            BeastStableState.save(player, state);
+            sync(player);
+        }
+        return entry.sleepRemaining(now);
     }
 
     private static void notify(ServerPlayer player, String message) {
