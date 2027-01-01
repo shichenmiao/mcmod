@@ -2,6 +2,7 @@ package com.hm.tachiaddon.item;
 
 import com.hm.tachiaddon.Tachiaddon;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.Tiers;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -29,4 +30,8 @@ public class TachiItems {
             ITEMS.register("s_diamond_tachi", () -> new TachiItem(new Item.Properties(), Tiers.DIAMOND));
     public static final RegistryObject<Item> S_NETHERITE_TACHI =
             ITEMS.register("s_netherite_tachi", () -> new TachiItem(new Item.Properties().fireResistant(), Tiers.NETHERITE));
+
+    /** 融合镰刀「蚀月死镰」：复用 WOM 弑神镰刀普攻+大风车 与 EpicFight-Extra 镰刀抓取派生。 */
+    public static final RegistryObject<Item> ECLIPSE_SCYTHE =
+            ITEMS.register("eclipse_scythe", () -> new SwordItem(Tiers.NETHERITE, 5, -2.5F, new Item.Properties().fireResistant()));
 }

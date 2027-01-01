@@ -33,6 +33,7 @@ public class AddonTabs {
                         accept(output, TachiItems.S_GOLDEN_TACHI.get());
                         accept(output, TachiItems.S_DIAMOND_TACHI.get());
                         accept(output, TachiItems.S_NETHERITE_TACHI.get());
+                        accept(output, TachiItems.ECLIPSE_SCYTHE.get());
                     })
                     .build());
 

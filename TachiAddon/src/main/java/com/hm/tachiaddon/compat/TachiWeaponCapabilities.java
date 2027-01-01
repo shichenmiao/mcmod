@@ -3,11 +3,19 @@ package com.hm.tachiaddon.compat;
 import com.hm.tachiaddon.Tachiaddon;
 import com.hm.tachiaddon.gameasset.TachiComboSkill;
 import net.corruptdog.cdm.world.CDWeaponCapabilityPresets;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import yesman.epicfight.api.data.reloader.SkillManager;
 import yesman.epicfight.api.forgeevent.WeaponCapabilityPresetRegistryEvent;
+import yesman.epicfight.skill.Skill;
 import yesman.epicfight.world.capabilities.item.CapabilityItem;
 import yesman.epicfight.world.capabilities.item.WeaponCapability;
+import yesman.epicfight.world.capabilities.item.WeaponCapabilityPresets;
+
+import java.util.Map;
+import java.util.function.Function;
 
 /**
  * 武器能力：复用 cdmoveset 的 S_TACHI 预设，只把固有技换成自己的连招技能。
@@ -32,6 +40,28 @@ public final class TachiWeaponCapabilities {
             CapabilityItem.Builder base = CDWeaponCapabilityPresets.S_TACHI.apply(item);
             if (base instanceof WeaponCapability.Builder weaponBuilder) {
                 weaponBuilder.innateSkill(CapabilityItem.Styles.TWO_HAND, stack -> TachiComboSkill.TACHI_COMBO);
+            }
+            return base;
+        });
+
+        // 融合镰刀「蚀月死镰」：继承 WOM 弑神镰刀（wom:antitheus）普攻/待机/奔跑/冲刺/跳劈，
+        // 并将 WEAPON_INNATE 槽替换为 EpicFight-Extra 的 ScytheSkill（60能量条 + 抓取/斩首/吸血派生）。
+        final Map<ResourceLocation, Function<Item, CapabilityItem.Builder>> entries = event.getTypeEntry();
+        entries.put(Tachiaddon.rl("eclipse_scythe"), item -> {
+            Function<Item, CapabilityItem.Builder> womAntitheus =
+                    entries.get(new ResourceLocation("wom", "antitheus"));
+            CapabilityItem.Builder base = womAntitheus != null
+                    ? womAntitheus.apply(item)
+                    : WeaponCapabilityPresets.LONGSWORD.apply(item);
+            if (base instanceof WeaponCapability.Builder weaponBuilder) {
+                Skill scytheSkill = SkillManager.getSkill("epicfightx:scythe_skill");
+                if (scytheSkill != null) {
+                    weaponBuilder.innateSkill(CapabilityItem.Styles.TWO_HAND, stack -> scytheSkill);
+                    weaponBuilder.innateSkill(CapabilityItem.Styles.OCHS, stack -> scytheSkill);
+                    weaponBuilder.innateSkill(CapabilityItem.Styles.ONE_HAND, stack -> scytheSkill);
+                } else {
+                    Tachiaddon.LOGGER.warn("[tachiaddon] epicfightx:scythe_skill not found; eclipse_scythe keeps fallback innate");
+                }
             }
             return base;
         });

@@ -33,6 +33,10 @@ public final class TachiNetwork {
                 GreatswordChargePacket::encode,
                 GreatswordChargePacket::decode,
                 GreatswordChargePacket::handle);
+        CHANNEL.registerMessage(nextMessageId++, EclipseScythePacket.class,
+                EclipseScythePacket::encode,
+                EclipseScythePacket::decode,
+                EclipseScythePacket::handle);
     }
 
     public static void sendToServer(Object packet) {

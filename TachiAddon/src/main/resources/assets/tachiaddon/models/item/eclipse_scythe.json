@@ -1,0 +1,42 @@
+{
+  "loader": "forge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "loader": "forge:obj",
+    "model": "epicfightx:models/item/obj/eternal_night_scythe.obj",
+    "flip_v": true,
+    "display": {
+      "thirdperson_righthand": {
+        "translation": [7, 3, 9],
+        "rotation": [3, 0, 3],
+        "scale": [0.95, 0.95, 0.95]
+      },
+      "firstperson_righthand": {
+        "translation": [7, 0, 0],
+        "rotation": [0, 0, 0],
+        "scale": [0.8, 0.8, 0.8]
+      }
+    }
+  },
+  "perspectives": {
+    "ground": {
+      "parent": "item/generated",
+      "textures": {
+        "layer0": "epicfightx:item/eternal_night_scythe_item_gui"
+      }
+    },
+    "gui": {
+      "parent": "item/generated",
+      "textures": {
+        "layer0": "epicfightx:item/eternal_night_scythe_item_gui"
+      },
+      "gui_light": "front"
+    },
+    "fixed": {
+      "parent": "item/generated",
+      "textures": {
+        "layer0": "epicfightx:item/eternal_night_scythe_item_gui"
+      }
+    }
+  }
+}
