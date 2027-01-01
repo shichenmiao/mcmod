@@ -24,45 +24,106 @@ public final class RangerTrapRenderer extends EntityRenderer<RangerTrapEntity> {
     }
     @Override public ResourceLocation getTextureLocation(RangerTrapEntity entity) { return TEXTURE; }
     @Override public boolean shouldRender(RangerTrapEntity entity,net.minecraft.client.renderer.culling.Frustum frustum,double x,double y,double z) {
-        return entity.shouldRender(x,y,z) && frustum.isVisible(entity.getBoundingBox().inflate(1.7));
+        return entity.shouldRender(x,y,z) && frustum.isVisible(entity.getBoundingBox().inflate(1.8));
     }
     @Override public void render(RangerTrapEntity entity,float yaw,float partial,PoseStack pose,MultiBufferSource buffers,int light) {
-        int color=entity.trapType().color();
-        float r=.25f+.75f*(color>>16&255)/255f,g=.25f+.75f*(color>>8&255)/255f,b=.25f+.75f*(color&255)/255f;
-        VertexConsumer steel=buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
-        box(pose,steel,-.40f,.035f,-.36f,.40f,.10f,.36f,1,1,1,light,0);
-        box(pose,steel,-.25f,.10f,-.23f,.25f,.145f,.23f,r,g,b,light,0);
-        for(int side:new int[]{-1,1}) {
-            float z=side*.29f;
-            box(pose,steel,-.37f,.10f,z-.045f,.37f,.18f,z+.045f,.85f,.90f,1,light,0);
-            for(int i=0;i<7;i++) tooth(pose,steel,-.32f+i*.105f,z,side,light);
-            box(pose,steel,side*.35f-.045f,.09f,-.12f,side*.35f+.045f,.21f,.12f,.8f,.85f,.9f,light,0);
-            for(int i=0;i<5;i++)box(pose,steel,side*.35f-.06f,.13f,-.10f+i*.04f,side*.35f+.06f,.16f,-.08f+i*.04f,1,1,1,light,0);
-        }
-        VertexConsumer glow=buffers.getBuffer(RenderType.entityTranslucent(TEXTURE));
-        box(pose,glow,-.16f,.15f,-.16f,.16f,.19f,.16f,r,g,b,LightTexture.FULL_BRIGHT,1);
-        ring(pose,glow,.23f,.255f,.195f,r,g,b,.9f);
-        if(entity.friendly(Minecraft.getInstance().player)) {
-            float radius=(float)com.example.isekai_life.skill.RangerTrapHandler.TRAP_TRIGGER_RADIUS;
-            ring(pose,glow,radius-.04f,radius+.04f,.055f,r,g,b,.62f);
-            pose.pushPose();
-            pose.translate(0,.91+Math.sin((entity.tickCount+partial)*.045)*.025,0);
-            pose.mulPose(Axis.YP.rotationDegrees((entity.tickCount+partial)*1.3f));
-            float[][] equator={{-.12f,0,0},{0,0,.12f},{.12f,0,0},{0,0,-.12f}};
-            for(int i=0;i<4;i++) {
-                face(pose,glow,new float[][]{{0,.15f,0},equator[i],equator[(i+1)%4],{0,.15f,0}},r,g,b,.92f,LightTexture.FULL_BRIGHT,1);
-                face(pose,glow,new float[][]{{0,-.13f,0},equator[(i+1)%4],equator[i],{0,-.13f,0}},r,g,b,.92f,LightTexture.FULL_BRIGHT,1);
+        if (!entity.friendly(Minecraft.getInstance().player)) return;
+        VertexConsumer v = buffers.getBuffer(RenderType.entityTranslucentCull(TEXTURE));
+        float time = entity.tickCount + partial;
+        float wave = (float)Math.sin(time * .11f);
+        int color = entity.trapType().color();
+        float r=.25f+.75f*(color>>16&255)/255f, g=.25f+.75f*(color>>8&255)/255f, b=.25f+.75f*(color&255)/255f;
+        float radius = (float)com.example.isekai_life.skill.RangerTrapHandler.TRAP_TRIGGER_RADIUS;
+        ring(pose,v,radius-.028f,radius+.028f,.045f,r,g,b,.38f+.14f*wave);
+
+        pose.pushPose();
+        switch (entity.trapType()) {
+            case BEAR_TRAP -> {
+                box(pose,v,-.42f,.025f,-.36f,.42f,.09f,.36f,.29f,.32f,.37f,light,0);
+                box(pose,v,-.24f,.095f,-.18f,.24f,.14f,.18f,.87f,.48f,.21f,light,0);
+                for (int side=-1; side<=1; side+=2) {
+                    float z=side*.29f;
+                    box(pose,v,-.38f,.09f,z-.05f,.38f,.17f,z+.05f,.57f,.63f,.72f,light,0);
+                    for (int i=-3; i<=3; i++)
+                        spike(pose,v,i*.106f,.17f,z,.043f,.16f,-side*.09f,.91f,.95f,1,light);
+                }
             }
-            pose.popPose();
+            case CONCUSSION_TRAP -> {
+                cross(pose,v,.46f,.14f,.32f,.52f,.73f,light);
+                box(pose,v,-.125f,.12f,-.125f,.125f,.37f,.125f,.43f,.89f,1,LightTexture.FULL_BRIGHT,1);
+                for (int i=0; i<2; i++) {
+                    float phase = (time*.028f+i*.5f)%1;
+                    float size = .2f+.45f*phase;
+                    ring(pose,v,size,size+.034f,.27f-.12f*phase,.48f,.88f,1,.69f-.48f*phase);
+                }
+            }
+            case THORN_VENOM_TRAP -> {
+                pose.mulPose(Axis.YP.rotationDegrees(45));
+                cross(pose,v,.52f,.09f,.14f,.38f,.23f,light);
+                for (int i=0; i<4; i++) {
+                    spike(pose,v,0,.12f,.38f,.082f,.32f,.16f,.55f,1,.29f,light);
+                    pose.mulPose(Axis.YP.rotationDegrees(90));
+                }
+                crystal(pose,v,.25f,.16f,.17f,.57f,1,.13f);
+            }
+            case HUNTING_TRAP -> {
+                box(pose,v,-.32f,.028f,-.32f,.32f,.09f,.32f,.57f,.26f,.09f,light,0);
+                ring(pose,v,.244f,.28f,.112f,1,.65f,.13f,.72f);
+                for (int i=0; i<4; i++) {
+                    box(pose,v,-.026f,.095f,.09f,.026f,.125f,.42f,1,.69f,.18f,LightTexture.FULL_BRIGHT,1);
+                    pose.pushPose();
+                    pose.mulPose(Axis.YP.rotationDegrees(45));
+                    box(pose,v,-.05f,.04f,.35f,.05f,.25f,.45f,.73f,.4f,.12f,light,0);
+                    spike(pose,v,0,.25f,.4f,.055f,.06f,-.17f,1,.77f,.36f,light);
+                    pose.popPose();
+                    pose.mulPose(Axis.YP.rotationDegrees(90));
+                }
+                crystal(pose,v,.18f,.1f,.09f,1,.83f,.26f);
+            }
+            case MISDIRECT_TRAP -> {
+                pose.mulPose(Axis.YP.rotationDegrees(45));
+                box(pose,v,-.32f,.026f,-.32f,.32f,.105f,.32f,.37f,.15f,.55f,light,0);
+                pose.translate(0,.39f+.024f*wave,0);
+                pose.mulPose(Axis.YP.rotationDegrees(-time*2));
+                crystal(pose,v,0,.19f,.24f,.81f,.42f,1);
+                pose.mulPose(Axis.XP.rotationDegrees(26));
+                ring(pose,v,.34f,.4f,0,.73f,.35f,1,.43f+.1f*wave);
+            }
         }
+        pose.popPose();
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(time*2.6f));
+        crystal(pose,v,.83f+.026f*wave,.079f,.115f,r,g,b);
+        pose.popPose();
         super.render(entity,yaw,partial,pose,buffers,light);
     }
-    private static void tooth(PoseStack p,VertexConsumer v,float x,float z,int side,int light) {
-        float[][] a={{x-.035f,.17f,z-.035f},{x+.035f,.17f,z-.035f},{x,.32f,z-side*.07f},
-                     {x-.035f,.17f,z+.035f},{x+.035f,.17f,z+.035f}};
-        for(int[] f:new int[][]{{0,1,2,2},{4,3,2,2},{3,0,2,2},{1,4,2,2},{0,3,4,1}})
-            face(p,v,new float[][]{a[f[0]],a[f[1]],a[f[2]],a[f[3]]},.95f,.98f,1,1,light,0);
+
+    private static void cross(PoseStack p,VertexConsumer v,float length,float width,float r,float g,float b,int light) {
+        box(p,v,-length,.03f,-width,length,.12f,width,r,g,b,light,0);
+        for (int i=-1;i<=1;i+=2) {
+            float z=i*(length+width)*.5f, half=(length-width)*.5f;
+            box(p,v,-width,.03f,z-half,width,.12f,z+half,r,g,b,light,0);
+        }
     }
+
+    private static void spike(PoseStack p,VertexConsumer v,float x,float y,float z,float w,float height,float lean,
+                              float r,float g,float b,int light) {
+        float[][] base={{x-w,y,z-w},{x-w,y,z+w},{x+w,y,z+w},{x+w,y,z-w}};
+        float[] tip={x,y+height,z+lean};
+        for (int i=0;i<4;i++)
+            face(p,v,new float[][]{base[i],base[(i+1)%4],tip,tip},r,g,b,.7f,light,0);
+    }
+
+    private static void crystal(PoseStack p,VertexConsumer v,float y,float width,float height,float r,float g,float b) {
+        float[][] rim={{-width,y,0},{0,y,width},{width,y,0},{0,y,-width}};
+        float[] top={0,y+height,0}, bottom={0,y-height,0};
+        for (int i=0;i<4;i++) {
+            float[] a=rim[i], c=rim[(i+1)%4];
+            face(p,v,new float[][]{a,c,top,top},r,g,b,.72f,LightTexture.FULL_BRIGHT,1);
+            face(p,v,new float[][]{c,a,bottom,bottom},r*.72f,g*.72f,b*.84f,.62f,LightTexture.FULL_BRIGHT,1);
+        }
+    }
+
     private static void ring(PoseStack p,VertexConsumer v,float inner,float outer,float y,float r,float g,float b,float alpha) {
         for(int i=0;i<64;i++) {
             double a=i*Math.PI/32,c=(i+1)*Math.PI/32;
@@ -73,7 +134,7 @@ public final class RangerTrapRenderer extends EntityRenderer<RangerTrapEntity> {
     private static void box(PoseStack p,VertexConsumer v,float x,float y,float z,float X,float Y,float Z,float r,float g,float b,int light,int tile) {
         float[][] a={{x,y,z},{X,y,z},{X,y,Z},{x,y,Z},{x,Y,z},{X,Y,z},{X,Y,Z},{x,Y,Z}};
         for(int[] f:new int[][]{{0,1,2,3},{4,7,6,5},{0,4,5,1},{1,5,6,2},{2,6,7,3},{3,7,4,0}})
-            face(p,v,new float[][]{a[f[0]],a[f[1]],a[f[2]],a[f[3]]},r,g,b,1,light,tile);
+            face(p,v,new float[][]{a[f[0]],a[f[1]],a[f[2]],a[f[3]]},r,g,b,.66f,light,tile);
     }
     private static void face(PoseStack p,VertexConsumer v,float[][] a,float r,float g,float b,float alpha,int light,int tile) {
         var u=new org.joml.Vector3f(a[1][0]-a[0][0],a[1][1]-a[0][1],a[1][2]-a[0][2]);

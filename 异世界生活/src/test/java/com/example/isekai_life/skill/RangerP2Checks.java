@@ -64,6 +64,7 @@ public final class RangerP2Checks {
         checkNodes();
         checkNodeRules();
         checkTrapTypes();
+        checkTrapContract();
         checkLegacyCompatibility();
 
         System.out.println("----------------------------------------");
@@ -610,6 +611,29 @@ public final class RangerP2Checks {
     // ==================================================================
     // 陷阱枚举（5 种）
     // ==================================================================
+
+    private static void checkTrapContract() {
+        check("陷阱独立伤害基数", RangerTrapHandler.TRAP_BASE_DAMAGE == 8.0F, "expected 8.0");
+        for (String lang : new String[]{"zh_cn", "en_us"}) {
+            String path = "/assets/isekai_life/lang/" + lang + ".json";
+            try (var stream = RangerP2Checks.class.getResourceAsStream(path)) {
+                if (stream == null) {
+                    check(lang, false, path);
+                    continue;
+                }
+                var json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(
+                        stream, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                for (String suffix : new String[]{"selected", "cooldown", "deployed", "need_ground"}) {
+                    String key = "isekai.message.ranger_trap_" + suffix;
+                    String value = json.has(key) ? json.get(key).getAsString() : "";
+                    int expected = suffix.equals("need_ground") ? 0 : 1;
+                    check(lang + " " + key, !value.isBlank() && value.split("%s", -1).length == expected + 1, value);
+                }
+            } catch (java.io.IOException e) {
+                check(lang, false, e.toString());
+            }
+        }
+    }
 
     private static void checkTrapTypes() {
         check("陷阱共 5 种", RangerTrapType.count() == 5,

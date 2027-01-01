@@ -23,8 +23,6 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.OwnableEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -61,8 +59,7 @@ import java.util.UUID;
  * （见 {@link #bearTrap} 注释）。</p>
  *
  * <h2>为什么用 ServerTickEvent 而不是复用 RangerHandler 的 PlayerTickEvent</h2>
- * 陷阱可能落在<b>任何人</b>脚下（包括布置者下线后），按玩家轮询会漏掉「玩家不在线但陷阱还在」的情况，
- * 而按服务端 tick 只需要一份全局表，判定源天然唯一。</p>
+ * 统一巡检各维度，主人登出时清除其陷阱。
  */
 @Mod.EventBusSubscriber(modid = IsekaiLife.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class RangerTrapHandler {
@@ -77,6 +74,8 @@ public final class RangerTrapHandler {
 
     /** 存续时间：60s。 */
     public static final int TRAP_LIFETIME_TICKS = 1200;
+
+    public static final float TRAP_BASE_DAMAGE = 8.0F;
 
     /** 触发半径：1.6 格。 */
     public static final double TRAP_TRIGGER_RADIUS = 1.6D;
@@ -122,7 +121,7 @@ public final class RangerTrapHandler {
     /**
      * 一枚活跃陷阱及其可视化代理。
      *
-     * @param owner      布置者（结算攻击力、友军过滤、灵兽扑咬都要用）
+     * @param owner      布置者（伤害归属、友军过滤、灵兽扑咬都要用）
      * @param dimension  所在维度（陷阱不在主世界时，巡检必须去对应 ServerLevel 查实体）
      * @param pos        世界坐标
      * @param type       种类
@@ -189,6 +188,14 @@ public final class RangerTrapHandler {
      */
     private static void deploy(ServerPlayer player, RangerTrapType type, long now) {
         UUID owner = player.getUUID();
+        Vec3 pos = player.position();
+        var ground=player.level().clip(new net.minecraft.world.level.ClipContext(pos.add(0,.1,0),pos.add(0,-4,0),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,player));
+        if (ground.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            player.displayClientMessage(Component.translatable("isekai.message.ranger_trap_need_ground"), true);
+            return;
+        }
+        pos = ground.getLocation();
         // 超上限：循环移除该玩家最早的那枚（正常情况只会转一次，循环是为了兼容上限被调小的存档）。
         while (countActive(owner, now) >= MAX_ACTIVE_TRAPS) {
             ActiveTrap oldest = null;
@@ -205,10 +212,6 @@ public final class RangerTrapHandler {
             ACTIVE_TRAPS.remove(oldest);
         }
 
-        Vec3 pos = player.position();
-        var ground=player.level().clip(new net.minecraft.world.level.ClipContext(pos.add(0,.1,0),pos.add(0,-4,0),
-                net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,player));
-        if (ground.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK) pos=ground.getLocation();
         var visual=new com.example.isekai_life.entity.RangerTrapEntity(com.example.isekai_life.registry.ModEntities.RANGER_TRAP.get(),player.level());
         visual.setPos(pos);
         visual.configure(owner,type);
@@ -224,10 +227,15 @@ public final class RangerTrapHandler {
         // 放置表现：一次性音效 + 一圈本色粒子（实体模型之外的瞬时反馈）。
         player.level().playSound(null, pos.x, pos.y, pos.z,
                 SoundEvents.STONE_PLACE, SoundSource.PLAYERS, 0.8F, 1.1F);
-        if (player.level() instanceof ServerLevel level) {
-            level.sendParticles(dust(type, 1.0F), pos.x, pos.y + 0.15D, pos.z,
+        ServerLevel level = player.serverLevel();
+        var allies = new net.minecraft.nbt.CompoundTag();
+        for (ServerPlayer viewer : level.players()) {
+            if (!isFriendly(player, viewer)) continue;
+            allies.putBoolean(Integer.toString(viewer.getId()), true);
+            level.sendParticles(viewer, dust(type, 1.0F), false, pos.x, pos.y + 0.15D, pos.z,
                     16, 0.35D, 0.12D, 0.35D, 0.01D);
         }
+        visual.setAllies(allies);
         LOGGER.info("[ranger_trap] 布置 owner={} type={} pos=({}, {}, {}) dim={}",
                 player.getGameProfile().getName(), type, pos.x, pos.y, pos.z,
                 player.level().dimension().location());
@@ -258,16 +266,12 @@ public final class RangerTrapHandler {
         java.util.ListIterator<ActiveTrap> it = ACTIVE_TRAPS.listIterator();
         while (it.hasNext()) {
             ActiveTrap trap = it.next();
-            if (trap.expiresAtTick() <= now) {
-                trap.visual().discard();
-                it.remove();
-                continue;
-            }
+            ServerPlayer owner = server.getPlayerList().getPlayer(trap.owner());
             ServerLevel level = server.getLevel(trap.dimension());
-            if (level == null) {
-                // 维度已卸载（或从未加载）：陷阱随之失效。
+            if (trap.expiresAtTick() <= now || level == null || owner == null) {
                 trap.visual().discard();
                 it.remove();
+                if (owner != null) syncRanger(owner);
                 continue;
             }
             if (trap.visual().isRemoved() && level.hasChunkAt(net.minecraft.core.BlockPos.containing(trap.pos()))) {
@@ -280,25 +284,22 @@ public final class RangerTrapHandler {
                 }
             }
             if (particlePhase) {
-                spawnIdleParticles(level, trap);
+                spawnIdleParticles(owner, level, trap);
             }
-            LivingEntity victim = findVictim(server, level, trap);
+            LivingEntity victim = findVictim(owner, level, trap);
             if (victim == null) {
                 continue;
             }
             // 先摘再从表里结算：结算里可能再触发灵兽 / 别的效果，不能让它被下一次巡检重复命中。
             trap.visual().discard();
-                it.remove();
-            trigger(server, level, trap, victim);
+            it.remove();
+            syncRanger(owner);
+            trigger(owner, level, trap, victim);
         }
     }
 
-    /** 找触发者：1.6 格内最近的存活非友军。主人下线时陷阱休眠（不结算），避免离线时继续杀人。 */
-    private static LivingEntity findVictim(MinecraftServer server, ServerLevel level, ActiveTrap trap) {
-        ServerPlayer owner = server.getPlayerList().getPlayer(trap.owner());
-        if (owner == null) {
-            return null;
-        }
+    /** 找触发者：1.6 格内最近的存活非友军。登出时清除陷阱。 */
+    private static LivingEntity findVictim(ServerPlayer owner, ServerLevel level, ActiveTrap trap) {
         double radiusSq = TRAP_TRIGGER_RADIUS * TRAP_TRIGGER_RADIUS;
         LivingEntity best = null;
         double bestDistSq = Double.MAX_VALUE;
@@ -309,6 +310,9 @@ public final class RangerTrapHandler {
                 continue;
             }
             if (isFriendly(owner, candidate)) {
+                continue;
+            }
+            if (trap.type() == RangerTrapType.MISDIRECT_TRAP && RangerBeastHandler.isBoss(candidate)) {
                 continue;
             }
             double distSq = candidate.position().distanceToSqr(trap.pos());
@@ -323,23 +327,20 @@ public final class RangerTrapHandler {
         return best;
     }
 
-    /**
-     * 友军判定：四个布尔喂给 {@link TeamRules}，与其它 AOE 同一口径。
-     *
-     * <p>友方 NPC 先传 {@code false}：整合包没有统一的 NPC 标记（同 {@code BerserkerP1Handler} 的选择）。</p>
-     */
     private static boolean isFriendly(ServerPlayer owner, LivingEntity target) {
-        boolean self = target.getUUID().equals(owner.getUUID());
-        boolean sameTeam = owner.isAlliedTo(target);
-        boolean owned = target instanceof OwnableEntity ownable
-                && owner.getUUID().equals(ownable.getOwnerUUID());
-        return TeamRules.isFriendly(self, sameTeam, owned, false);
+        return BeastStableHandler.friendly(owner, target);
     }
 
-    /** 陷阱待机粒子：每 12 tick 在本色 DUST 里冒一小簇，告诉队友「这里有东西」。 */
-    private static void spawnIdleParticles(ServerLevel level, ActiveTrap trap) {
-        level.sendParticles(dust(trap.type(), 0.7F), trap.pos().x, trap.pos().y + 0.1D, trap.pos().z,
-                4, 0.22D, 0.06D, 0.22D, 0.0D);
+    private static void spawnIdleParticles(ServerPlayer owner, ServerLevel level, ActiveTrap trap) {
+        var dust = dust(trap.type(), 0.7F);
+        var allies = new net.minecraft.nbt.CompoundTag();
+        for (ServerPlayer viewer : level.players()) {
+            if (!isFriendly(owner, viewer)) continue;
+            allies.putBoolean(Integer.toString(viewer.getId()), true);
+            level.sendParticles(viewer, dust, false, trap.pos().x, trap.pos().y + 0.1D, trap.pos().z,
+                    4, 0.22D, 0.06D, 0.22D, 0.0D);
+        }
+        trap.visual().setAllies(allies);
     }
 
     /** 把陷阱类型色变成 DUST 粒子（RGB 拆三通道，scale 控粒子大小）。 */
@@ -355,24 +356,21 @@ public final class RangerTrapHandler {
     // 五种陷阱结算
     // ------------------------------------------------------------------
 
-    /** 触发结算总入口。攻击力在触发瞬间取一次，五种陷阱共用同一份快照。 */
-    private static void trigger(MinecraftServer server, ServerLevel level, ActiveTrap trap, LivingEntity victim) {
-        ServerPlayer owner = server.getPlayerList().getPlayer(trap.owner());
-        if (owner == null) {
-            return;
-        }
-        float attack = (float) owner.getAttributeValue(Attributes.ATTACK_DAMAGE);
+    private static void trigger(ServerPlayer owner, ServerLevel level, ActiveTrap trap, LivingEntity victim) {
         switch (trap.type()) {
-            case BEAR_TRAP -> bearTrap(owner, victim, attack);
-            case CONCUSSION_TRAP -> concussionTrap(owner, level, trap.pos(), attack);
-            case THORN_VENOM_TRAP -> thornVenomTrap(owner, level, trap.pos(), attack);
+            case BEAR_TRAP -> bearTrap(owner, victim);
+            case CONCUSSION_TRAP -> concussionTrap(owner, level, trap.pos());
+            case THORN_VENOM_TRAP -> thornVenomTrap(owner, level, trap.pos());
             case HUNTING_TRAP -> huntingTrap(owner, victim);
             case MISDIRECT_TRAP -> misdirectTrap(owner, level, trap.pos(), victim);
         }
         level.playSound(null, trap.pos().x, trap.pos().y, trap.pos().z,
                 SoundEvents.TRIPWIRE_CLICK_ON, SoundSource.PLAYERS, 1.0F, 1.4F);
-        level.sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY() + 0.8D, victim.getZ(),
-                12, 0.3D, 0.3D, 0.3D, 0.05D);
+        for (ServerPlayer viewer : level.players()) {
+            if (!isFriendly(owner, viewer)) continue;
+            level.sendParticles(viewer, ParticleTypes.CRIT, false, victim.getX(), victim.getY() + 0.8D, victim.getZ(),
+                    12, 0.3D, 0.3D, 0.3D, 0.05D);
+        }
         LOGGER.info("[ranger_trap] 触发 owner={} type={} victim={}",
                 owner.getGameProfile().getName(), trap.type(), victim.getType());
     }
@@ -383,18 +381,18 @@ public final class RangerTrapHandler {
      * <p>⚠ 坑：每 4 tick 巡检意味着「同一 tick 里陷阱伤害 + 灵兽扑咬 + 玩家平A」很常见，
      * 不清 {@code invulnerableTime} 的话后两次结算会被原版无敌帧吃掉，表现是「夹住了但不疼」。</p>
      */
-    private static void bearTrap(ServerPlayer owner, LivingEntity victim, float attack) {
+    private static void bearTrap(ServerPlayer owner, LivingEntity victim) {
         victim.invulnerableTime = 0;
-        victim.hurt(owner.damageSources().indirectMagic(owner, owner), attack * 1.5F);
+        victim.hurt(owner.damageSources().indirectMagic(owner, owner), TRAP_BASE_DAMAGE * 1.5F);
         // 缓慢 VI = amplifier 5，3s。
         victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 5, false, true));
     }
 
     /** 震荡陷阱：4 格范围伤害 + 强力击退 + 2.5s 失明 & 缓慢 IV。 */
-    private static void concussionTrap(ServerPlayer owner, ServerLevel level, Vec3 pos, float attack) {
+    private static void concussionTrap(ServerPlayer owner, ServerLevel level, Vec3 pos) {
         for (LivingEntity target : areaTargets(owner, level, pos)) {
             target.invulnerableTime = 0;
-            target.hurt(owner.damageSources().indirectMagic(owner, owner), attack);
+            target.hurt(owner.damageSources().indirectMagic(owner, owner), TRAP_BASE_DAMAGE);
             Vec3 push = target.position().subtract(pos);
             if (push.lengthSqr() > 1.0E-4D) {
                 push = push.normalize().scale(1.2D);
@@ -408,11 +406,11 @@ public final class RangerTrapHandler {
         }
     }
 
-    /** 荆棘毒刺：4 格范围 6s 中毒 II + 缓慢 II + 攻击力 × 0.8 伤害。 */
-    private static void thornVenomTrap(ServerPlayer owner, ServerLevel level, Vec3 pos, float attack) {
+    /** 荆棘毒刺：4 格范围 6s 中毒 II + 缓慢 II + 陷阱基数 × 0.8 伤害。 */
+    private static void thornVenomTrap(ServerPlayer owner, ServerLevel level, Vec3 pos) {
         for (LivingEntity target : areaTargets(owner, level, pos)) {
             target.invulnerableTime = 0;
-            target.hurt(owner.damageSources().indirectMagic(owner, owner), attack * 0.8F);
+            target.hurt(owner.damageSources().indirectMagic(owner, owner), TRAP_BASE_DAMAGE * 0.8F);
             target.addEffect(new MobEffectInstance(MobEffects.POISON, 120, 1, false, true));
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 120, 1, false, true));
         }
@@ -453,7 +451,7 @@ public final class RangerTrapHandler {
             if (!(mob instanceof Enemy) || !mob.isAlive()) {
                 continue;
             }
-            if (mob == victim || RangerBeastHandler.isBoss(mob)) {
+            if (mob == victim || isFriendly(owner, mob) || RangerBeastHandler.isBoss(mob)) {
                 continue;
             }
             if (mob.position().distanceToSqr(pos) > MISDIRECT_RADIUS * MISDIRECT_RADIUS) {
@@ -465,9 +463,12 @@ public final class RangerTrapHandler {
             redirected++;
         }
         if (redirected > 0) {
-            level.sendParticles(dust(RangerTrapType.MISDIRECT_TRAP, 1.0F),
-                    victim.getX(), victim.getY() + 1.0D, victim.getZ(),
-                    redirected * 3, 0.4D, 0.4D, 0.4D, 0.02D);
+            for (ServerPlayer viewer : level.players()) {
+                if (!isFriendly(owner, viewer)) continue;
+                level.sendParticles(viewer, dust(RangerTrapType.MISDIRECT_TRAP, 1.0F), false,
+                        victim.getX(), victim.getY() + 1.0D, victim.getZ(),
+                        redirected * 3, 0.4D, 0.4D, 0.4D, 0.02D);
+            }
         }
     }
 
@@ -538,7 +539,7 @@ public final class RangerTrapHandler {
                 continue;
             }
             if (!(findEntity(server, forced.targetUuid()) instanceof LivingEntity target)
-                    || !target.isAlive()) {
+                    || !target.isAlive() || mob.level() != target.level()) {
                 it.remove();
                 continue;
             }
@@ -582,6 +583,13 @@ public final class RangerTrapHandler {
             }
         }
         return count;
+    }
+
+    public static void clearAndSync(ServerPlayer player) {
+        UUID id = player.getUUID();
+        boolean changed = SELECTED_TRAP.containsKey(id) || COOLDOWN_UNTIL.containsKey(id);
+        clearPlayer(id);
+        if (changed) syncRanger(player);
     }
 
     /** 把玩家从所有表里摘掉（登出 / 换职业）。误导记录不按玩家索引，让它们 5s 后自然失效。 */

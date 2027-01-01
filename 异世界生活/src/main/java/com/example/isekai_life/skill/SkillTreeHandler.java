@@ -107,6 +107,7 @@ public final class SkillTreeHandler {
         BerserkerHandler.reapplySkills(player);
         AssassinHandler.reapplySkills(player);
         RangerHandler.reapplySkills(player);
+        if (!RangerTrapHandler.isTrapRanger(player)) RangerTrapHandler.clearAndSync(player);
         PriestHandler.reapplySkills(player);
         SwordsmanHandler.reapplySkills(player);
         // 魔法师：它没有「生效中的属性修饰器」，但有一份要主动推给新生魔艺法术书的状态——

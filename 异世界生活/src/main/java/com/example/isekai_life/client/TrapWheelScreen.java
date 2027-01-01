@@ -1,5 +1,7 @@
 package com.example.isekai_life.client;
 
+import com.example.isekai_life.IsekaiLife;
+import com.example.isekai_life.client.gui.GuildUiTheme;
 import com.example.isekai_life.network.NetworkHandler;
 import com.example.isekai_life.network.RangerTrapPacket;
 import com.example.isekai_life.skill.RangerTrapType;
@@ -8,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 
 import java.util.List;
@@ -37,34 +40,39 @@ import java.util.List;
  * 联机与战斗中打开轮盘不该把世界冻住：单人时暂停会让「长按开轮盘」变成一个免费的思考时间，
  * 联机时服务端本来也不停。保持不暂停，轮盘就只是一个快速选择器。
  *
- * <h2>布局</h2>
+ * <h2>布局（427×240 下的实测像素）</h2>
  * <pre>
  *         1
- *    5        2      半径 82，从正上方（-90°）起顺时针每 72° 一格
- *    4        3      中心 96x96 的说明盘：当前 / 悬停陷阱的名字与简介
+ *    5        2      半径 93，从正上方（-90°）起顺时针每 72° 一格，按钮 54×54
+ *    4        3      中心 94×94 的主题说明盘：当前 / 悬停陷阱的名字与简介
  * </pre>
+ *
+ * <p>⚠ 方形说明盘与方形按钮要真正不重叠：盘半宽 47 + 按钮半宽 27 = 74，
+ * 下排两格（54° / 126°）的纵向偏移约 {@code R*0.809}，半径取 80 / 78 时只有 65 / 63，
+ * 两格的内上角会压进说明盘底角约 9px。取 93 后下排按钮顶 y=168、盘底 y=167（1px 缝），
+ * 上排按钮顶 y=0 仍完整在屏内，底部提示位于 y={@code height - 16}=224。</p>
  */
 public class TrapWheelScreen extends Screen {
 
-    /** 圆心到按钮中心的距离（像素）。5 格时相邻按钮间距约 96px，比按钮边长 56 宽出一圈空隙。 */
-    private static final int SLOT_RADIUS = 82;
+    /** 圆心到按钮中心的距离（像素）。94×94 方盘与 54×54 按钮下取 93，下排槽位顶边才在盘底之外。 */
+    private static final int SLOT_RADIUS = 93;
 
     /** 单个按钮的边长。 */
-    private static final int SLOT_SIZE = 56;
+    private static final int SLOT_SIZE = 54;
 
-    /** 按钮里的色块边长（没有单独的 trap 贴图，用 {@link RangerTrapType#color()} 画色块 + 序号）。 */
+    /** 陷阱专属贴图与绘制边长（5 张 trap_<id>.png 均为 32×32）。 */
     private static final int ICON_SIZE = 32;
 
     /**
      * 死区半径：松手时鼠标离圆心这么近就当「没有指向任何陷阱」。
      *
-     * <p>18px 是「中心说明盘半宽 48」的内侧一小圈：手停在圆心附近时方向角几乎是随机的，
+     * <p>18px 是「中心说明盘半宽 47」的内侧一小圈：手停在圆心附近时方向角几乎是随机的，
      * 不设死区会出现「我想取消，结果切到了完全没看的一格」。</p>
      */
     private static final int DEAD_ZONE = 18;
 
     /** 中心说明盘的边长。 */
-    private static final int HUB_SIZE = 96;
+    private static final int HUB_SIZE = 94;
 
     private int centerX;
     private int centerY;
@@ -87,6 +95,10 @@ public class TrapWheelScreen extends Screen {
      */
     private int ticksOpen;
 
+    /** 每格图标贴图是否真实存在（只查一次；缺失时走兜底记号，不因缺资源崩界面）。 */
+    private final boolean[] iconAvailable = new boolean[RangerTrapType.count()];
+    private boolean iconsChecked;
+
     public TrapWheelScreen() {
         super(Component.translatable("isekai.screen.trap_wheel"));
     }
@@ -98,6 +110,7 @@ public class TrapWheelScreen extends Screen {
         this.hovered = -1;
         this.finished = false;
         this.ticksOpen = 0;
+        this.iconsChecked = false;
     }
 
     // ------------------------------------------------------------------
@@ -197,7 +210,8 @@ public class TrapWheelScreen extends Screen {
         this.lastMouseY = mouseY;
         this.hovered = this.slotAt(mouseX, mouseY);
 
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, 14, 0xFFFFE0A0);
+        // 标题放左上角：顶部槽位的 x 跨度是 [186, 240)，与左上角标题不抢位置。
+        graphics.drawString(this.font, this.title, 8, 4, GuildUiTheme.GOLD);
 
         this.renderHub(graphics);
         for (int i = 0; i < RangerTrapType.count(); i++) {
@@ -206,7 +220,7 @@ public class TrapWheelScreen extends Screen {
 
         graphics.drawCenteredString(this.font,
                 Component.translatable("isekai.screen.trap_wheel.hint"),
-                this.width / 2, this.height - 24, 0xFF9A8A6A);
+                this.width / 2, this.height - 16, GuildUiTheme.MUTED);
 
         // widget 列表为空，但保持与其它界面同一调用顺序：自定义绘制在下、widget 在上。
         super.render(graphics, mouseX, mouseY, partialTick);
@@ -218,8 +232,7 @@ public class TrapWheelScreen extends Screen {
         int left = this.centerX - half;
         int top = this.centerY - half;
 
-        graphics.fill(left - 1, top - 1, left + HUB_SIZE + 1, top + HUB_SIZE + 1, 0xFF3A2E18);
-        graphics.fill(left, top, left + HUB_SIZE, top + HUB_SIZE, 0xE0181410);
+        GuildUiTheme.frame(graphics, left, top, HUB_SIZE, HUB_SIZE);
 
         RangerTrapType shown = this.hovered >= 0
                 ? RangerTrapType.byOrdinal(this.hovered)
@@ -227,21 +240,22 @@ public class TrapWheelScreen extends Screen {
 
         graphics.drawCenteredString(this.font,
                 Component.translatable("isekai.screen.trap_wheel.current"),
-                this.centerX, top + 8, 0xFF9A8A6A);
+                this.centerX, top + 6, GuildUiTheme.MUTED);
         graphics.drawCenteredString(this.font,
                 Component.translatable(shown.nameKey()),
-                this.centerX, top + 20, this.hovered >= 0 ? 0xFFFFD070 : 0xFFE0B060);
-        graphics.fill(left + 10, top + 32, left + HUB_SIZE - 10, top + 33, 0xFF4A3A22);
+                this.centerX, top + 17,
+                this.hovered >= 0 ? GuildUiTheme.PAPER : GuildUiTheme.GOLD);
+        GuildUiTheme.divider(graphics, left + 11, top + 29, HUB_SIZE - 22);
 
         List<FormattedCharSequence> lines = this.font.split(
-                Component.translatable(shown.descKey()), HUB_SIZE - 12);
-        for (int i = 0; i < Math.min(lines.size(), 4); i++) {
+                Component.translatable(shown.descKey()), HUB_SIZE - 18);
+        for (int i = 0; i < Math.min(lines.size(), 5); i++) {
             graphics.drawString(this.font, lines.get(i),
-                    left + 6, top + 38 + i * 10, 0xFFC8B8A0, false);
+                    left + 9, top + 35 + i * 10, GuildUiTheme.PAPER, false);
         }
     }
 
-    /** 一个陷阱按钮：色块 + 序号 + 名字首字，选中金框、悬停亮框。 */
+    /** 一个陷阱按钮：主题槽位 + 32×32 专属图标 + 2–4 字简称，选中金框、悬停青框。 */
     private void renderSlot(GuiGraphics graphics, int index, boolean isHovered) {
         RangerTrapType type = RangerTrapType.byOrdinal(index);
         int x = this.slotX(index);
@@ -250,33 +264,78 @@ public class TrapWheelScreen extends Screen {
         int top = y - SLOT_SIZE / 2;
         boolean selected = ClientRangerData.getSelectedTrapIndex() == index;
 
-        int fill = selected ? 0xF02A2014 : (isHovered ? 0xE0241E16 : 0xC0181410);
-        graphics.fill(left, top, left + SLOT_SIZE, top + SLOT_SIZE, fill);
+        GuildUiTheme.slot(graphics, left, top, SLOT_SIZE, SLOT_SIZE, selected || isHovered);
+        if (selected) {
+            // 选中：2px 古金内框；悬停且选中时再在更内侧压一圈青绿，两种状态都能看出。
+            drawBorder(graphics, left, top, SLOT_SIZE, SLOT_SIZE, GuildUiTheme.GOLD);
+            drawBorder(graphics, left + 1, top + 1, SLOT_SIZE - 2, SLOT_SIZE - 2, 0xCCFFECC0);
+        }
+        if (isHovered) {
+            int inset = selected ? 2 : 0;
+            drawBorder(graphics, left + inset, top + inset,
+                    SLOT_SIZE - inset * 2, SLOT_SIZE - inset * 2, GuildUiTheme.TEAL);
+        }
 
         int iconLeft = x - ICON_SIZE / 2;
-        int iconTop = y - 22;
-        // 外圈用陷阱本色描边、内层压暗：没有 trap 贴图时，颜色本身也是识别陷阱的线索。
+        int iconTop = top + 4;
+        // 图标下方垫一层暗色凹槽：32×32 像素画压上去更有立体感，也与暗蓝古金槽位更统一。
         graphics.fill(iconLeft - 1, iconTop - 1,
-                iconLeft + ICON_SIZE + 1, iconTop + ICON_SIZE + 1, 0xFF000000 | type.color());
+                iconLeft + ICON_SIZE + 1, iconTop + ICON_SIZE + 1, 0xAA030A15);
         graphics.fill(iconLeft, iconTop,
-                iconLeft + ICON_SIZE, iconTop + ICON_SIZE, darken(type.color()));
-        graphics.drawCenteredString(this.font, Component.literal(String.valueOf(index + 1)),
-                x, iconTop + 12, 0xFFFFFFFF);
+                iconLeft + ICON_SIZE, iconTop + ICON_SIZE, 0xCC0B1728);
 
-        String name = Component.translatable(type.nameKey()).getString();
-        if (!name.isEmpty()) {
-            // 按钮只有 56 宽，放不下完整名字（「后跃撤步射击」6 个字）：
-            // 只用首字做提示，完整名字与简介交给中心说明盘。
-            graphics.drawCenteredString(this.font, Component.literal(name.substring(0, 1)),
-                    x, y + 13, lighten(type.color()));
+        if (!this.iconsChecked) {
+            this.checkIcons();
+        }
+        ResourceLocation texture = new ResourceLocation(IsekaiLife.MOD_ID, type.iconPath());
+        if (this.iconAvailable[index]) {
+            // 必须用带 texWidth/texHeight 的 9 参重载：7 参版把 UV 基准写死成 256×256，
+            // 32×32 图标会被只采样左上 1/8 再放大，表现为一小块色斑。
+            graphics.blit(texture, iconLeft, iconTop, 0, 0,
+                    ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
+        } else {
+            // 贴图缺失兜底：暗槽里画一个陷阱本色十字记号，不依赖资源也不会崩。
+            int accent = 0xFF000000 | type.color();
+            graphics.fill(iconLeft + 12, iconTop + 4, iconLeft + 20, iconTop + 28, accent);
+            graphics.fill(iconLeft + 4, iconTop + 12, iconLeft + 28, iconTop + 20, accent);
         }
 
-        int border = selected ? 0xFFE0B060 : (isHovered ? 0xFFFFF0C0 : 0x66A08050);
-        drawBorder(graphics, left, top, SLOT_SIZE, SLOT_SIZE, border);
-        if (selected) {
-            // 选中项多描一圈内框：暗底 + 金框在低亮度屏上仍能一眼分辨当前选择。
-            drawBorder(graphics, left + 1, top + 1, SLOT_SIZE - 2, SLOT_SIZE - 2, 0x99FFE0A0);
+        // 左上角 8×8 小角标：放 1~5 快捷键序号，不遮 32×32 图标（图标从 left+11 才开始）。
+        int badgeLeft = left + 2;
+        int badgeTop = top + 2;
+        graphics.fill(badgeLeft, badgeTop, badgeLeft + 8, badgeTop + 8, 0xC0071220);
+        graphics.drawString(this.font, String.valueOf(index + 1), badgeLeft + 1, badgeTop,
+                selected ? GuildUiTheme.GOLD : (isHovered ? GuildUiTheme.PAPER : GuildUiTheme.MUTED),
+                false);
+
+        // 图标下方的中文简称：2–4 字（「震荡陷阱」这类去掉后缀「陷阱」），居中且超宽截断。
+        String shortName = shortTrapName(Component.translatable(type.nameKey()).getString());
+        int labelWidth = SLOT_SIZE - 6;
+        String shownName = this.font.width(shortName) <= labelWidth
+                ? shortName
+                : this.font.plainSubstrByWidth(shortName, Math.max(0, labelWidth - 7)) + "…";
+        int labelX = x - this.font.width(shownName) / 2;
+        GuildUiTheme.line(graphics, shownName, labelX, top + 40, labelWidth,
+                selected ? GuildUiTheme.GOLD : (isHovered ? GuildUiTheme.PAPER : GuildUiTheme.MUTED));
+    }
+
+    /** 只检查一次图标资源是否存在；缺失时由 {@link #renderSlot} 画兜底记号。 */
+    private void checkIcons() {
+        this.iconsChecked = true;
+        var resourceManager = Minecraft.getInstance().getResourceManager();
+        for (int i = 0; i < RangerTrapType.count(); i++) {
+            ResourceLocation texture = new ResourceLocation(IsekaiLife.MOD_ID,
+                    RangerTrapType.byOrdinal(i).iconPath());
+            this.iconAvailable[i] = resourceManager.getResource(texture).isPresent();
         }
+    }
+
+    /** 槽位简称：带「陷阱」后缀的取前缀（震荡陷阱 → 震荡），其余原样保留（捕兽夹 / 荆棘毒刺）。 */
+    private static String shortTrapName(String fullName) {
+        if (fullName.endsWith("陷阱") && fullName.length() > 3) {
+            return fullName.substring(0, fullName.length() - 2);
+        }
+        return fullName;
     }
 
     // ------------------------------------------------------------------
@@ -399,22 +458,6 @@ public class TrapWheelScreen extends Screen {
         graphics.fill(x, y + h - 1, x + w, y + h, color);
         graphics.fill(x, y, x + 1, y + h, color);
         graphics.fill(x + w - 1, y, x + w, y + h, color);
-    }
-
-    /** 压暗到 55%：色块内层太亮会把白色序号吞掉。 */
-    private static int darken(int rgb) {
-        int r = (rgb >> 16 & 0xFF) * 55 / 100;
-        int g = (rgb >> 8 & 0xFF) * 55 / 100;
-        int b = (rgb & 0xFF) * 55 / 100;
-        return 0xFF000000 | (r << 16) | (g << 8) | b;
-    }
-
-    /** 提亮 80：暗绿色（荆棘毒刺 0x2E8B57）在暗底上直接画名字会看不清。 */
-    private static int lighten(int rgb) {
-        int r = Math.min(255, (rgb >> 16 & 0xFF) + 80);
-        int g = Math.min(255, (rgb >> 8 & 0xFF) + 80);
-        int b = Math.min(255, (rgb & 0xFF) + 80);
-        return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
     @Override
