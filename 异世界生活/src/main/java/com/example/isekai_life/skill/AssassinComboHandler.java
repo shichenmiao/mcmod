@@ -597,6 +597,11 @@ public final class AssassinComboHandler {
     @SubscribeEvent
     public static void onLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && !player.level().isClientSide) {
+            // Entity#setInvulnerable 写入顶层持久化 NBT（Invulnerable: 1b），与创造模式 abilities.invulnerable 无关；
+            // 若玩家曾在无敌窗口内登出或崩溃，登录时必须兜底清回 false，防止生存模式下永久无敌且怪物不锁仇恨。
+            if (player.isInvulnerable()) {
+                player.setInvulnerable(false);
+            }
             applyPassives(player);
             sync(player);
         }
@@ -607,6 +612,9 @@ public final class AssassinComboHandler {
         if (event.getEntity() instanceof ServerPlayer player && !player.level().isClientSide) {
             // 死亡已经清过一次；重生是新的 ServerPlayer 实例，属性修饰器也随旧实例消失，
             // 这里再清 + 重算一次，保证「死一次影点归零、护甲效率恢复」。
+            if (player.isInvulnerable()) {
+                player.setInvulnerable(false);
+            }
             clearPlayer(player.getUUID());
             applyPassives(player);
             sync(player);
@@ -616,6 +624,9 @@ public final class AssassinComboHandler {
     @SubscribeEvent
     public static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            if (INVULN_UNTIL.containsKey(player.getUUID()) && player.isInvulnerable()) {
+                player.setInvulnerable(false);
+            }
             clearPlayer(player.getUUID());
         }
     }
