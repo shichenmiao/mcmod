@@ -244,9 +244,7 @@ public final class AssassinRules {
      *
      * @param assassin  是否刻印了刺客（客户端读 {@code ClientBerserkerData.getOath()}）
      * @param learned   是否学过「瞬影杀」节点（客户端读 {@code ClientSkillTreeData}）
-     * @param invisible 当前是否隐身。这是服务端 {@code isStealthActive}（形态开关 / 暗影天性 /
-     *                  暗影斗篷）在客户端的镜像——三者最终都会 {@code applyInvisibility}，
-     *                  所以「身上有隐身效果」就是它们的共同输出。
+     * @param invisible 服务端同步的刺客隐身状态，不含普通隐身药水。
      */
     public static BlinkComboAction blinkComboAction(boolean assassin, boolean learned, boolean invisible) {
         return assassin && learned && invisible
@@ -668,7 +666,7 @@ public final class AssassinRules {
      *
      * @param assassin  是否刻印了刺客（客户端读 {@code ClientBerserkerData.getOath()}）
      * @param learned   是否学过「极限切割」（客户端读 {@code ClientSkillTreeData}）
-     * @param invisible 当前是否处于隐身效果（显形的反面）
+     * @param invisible 服务端同步的刺客隐身状态
      */
     public static ExtremeSlashComboAction extremeSlashComboAction(boolean assassin, boolean learned,
                                                                  boolean invisible) {

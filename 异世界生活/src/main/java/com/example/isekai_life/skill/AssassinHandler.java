@@ -5,6 +5,7 @@ import com.example.isekai_life.data.PlayerData;
 import com.example.isekai_life.entity.ThrownDagger;
 import com.example.isekai_life.network.ExtremeSlashWindowPacket;
 import com.example.isekai_life.network.NetworkHandler;
+import com.example.isekai_life.network.SyncAssassinStealthPacket;
 import com.example.isekai_life.oath.BloodOath;
 import com.example.isekai_life.skill.AssassinRules.ExtremeSlashOutcome;
 import net.minecraft.network.chat.Component;
@@ -30,6 +31,9 @@ import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,20 +46,8 @@ import java.util.UUID;
 /**
  * 刺客「暗杀专家」的全部运行时逻辑（服务端权威）。
  *
- * <h2>每 tick 的三段式</h2>
- * <ol>
- *   <li><b>护甲</b>：学了技能 → 挂 0.20 效率修饰器（先摘后挂，不残留旧倍率）；</li>
- *   <li><b>影子形态</b>：鼠标侧键（{@code ToggleShadowPacket}）翻转的开关，开着才继续往下；</li>
- *   <li><b>隐身</b>：影子形态开着且<b>没有任何生物把你当目标</b>才隐身；一旦有生物锁定你，
- *       立刻解除隐身并提示（「被发现立即解除」），但<b>开关本身不动</b>——不会被发现一次就掉形态。</li>
- * </ol>
- * <p>潜行只保留「移速 +50%」这一个作用，不再参与隐身判定：
- * 蹲着走位是常态，绑上隐身+处决会变成一堆误触（真机反馈）。</p>
- *
- * <h2>「不被发现」是怎么做到的</h2>
- * 只加隐身效果不够——AI 仍可能因为听觉/近距离把你设为目标。这里每 tick 做两件事：
- * 先<b>观测</b>是否有 {@code mob.getTarget() == player}（有就解除隐身），再<b>清理</b>掉零星目标
- * （{@code setTarget(null)}），保证「没被锁定时不会因为 1 tick 的短暂锁定就暴露」。
+ * 常驻影子形态与暗影天性任一开启即隐身。进入时及每 tick 清除锁定并维护原版效果，
+ * 新锁定由 LivingVisibilityMixin 和 onChangeTarget 拦截。潜行只影响移速。
  *
  * <h2>处决</h2>
  * <b>影子形态开着</b> + 右键实体 + 在目标背后 120° 锥形内 + 水平距离 ≤3 格 → 触发：
@@ -224,14 +216,12 @@ public final class AssassinHandler {
         if (!isSkillUsable(player)) {
             // 没学 / 换职业 / 遗忘 / 武器不符：把三条修饰器与隐身全部摘干净，并把影子形态关掉
             // （不关的话，玩家重新学会技能的那一瞬间会「突然又隐身」，看起来像 bug）
-            if (PlayerData.isShadowForm(player) || PlayerData.isInstinctActive(player)) {
-                PlayerData.setShadowForm(player, false);
-                PlayerData.setInstinctActive(player, false);
+            if (isStealthActive(player)) {
+                transitionStealth(player, false, false);
                 notifyThrottled(player, "isekai.message.assassin_wrong_weapon");
             }
             AssassinAttributes.removeArmor(player);
             AssassinAttributes.removeSneakSpeed(player);
-            clearInvisibility(player);
             EXTREME_SLASHES.remove(player.getUUID());
             return;
         }
@@ -239,20 +229,15 @@ public final class AssassinHandler {
         AssassinAttributes.applyArmorEfficiency(player, SkillEffects.ASSASSIN_ARMOR_EFFICIENCY);
 
         // ---- 极限切割：显形处决的 0.7 秒窗口与 1.5 秒后结算 ----
-        // 必须放在下面「显形 → 清隐身并 return」之前：这个技能的一生都在显形状态里。
+        // 必须放在下面「显形 → return」之前：这个技能的一生都在显形状态里。
         tickExtremeSlash(player);
 
         // ---- 隐身激活条件 = 影子形态（常驻开关） 或 暗影天性（一次，出手即破） ----
-        boolean shadowForm = PlayerData.isShadowForm(player);
-        boolean instinctActive = PlayerData.isInstinctActive(player);
-
-        if (!shadowForm && !instinctActive) {
+        if (!isStealthActive(player)) {
             AssassinAttributes.removeSneakSpeed(player);
-            clearInvisibility(player);
             return;
         }
 
-        // 潜行仍然给移速加成：隐身（两种来源）负责「看不见」，潜行负责「更快地绕后」，两件事解耦
         if (player.isShiftKeyDown()) {
             AssassinAttributes.applySneakSpeed(player, SkillEffects.ASSASSIN_SNEAK_SPEED_BONUS);
         } else {
@@ -263,10 +248,7 @@ public final class AssassinHandler {
         // 源头已经处理：LivingVisibilityMixin 把可见度归零 + LivingChangeTargetEvent 阻断设目标。
         // 这里只做兜底清理——有些模组会直接 mob.setTarget(...) 绕过事件，
         // 我们每 tick 把零星目标清掉，但<b>不</b>因为「发现有目标」就判定失败。
-        if (anyMobTargeting(player)) {
-            clearTargets(player);
-        }
-        applyInvisibility(player);
+        maintainStealth(player);
     }
 
     /** 这名玩家是否学过「暗影天性」（刺客的第二天赋）。 */
@@ -305,8 +287,7 @@ public final class AssassinHandler {
      *
      * <p>没学会技能就拒绝并给一行提示，不静默失败——玩家按了半天没反应最容易判成 bug。</p>
      *
-     * <p>开关本身是<b>用户意图</b>；「有没有隐身」是推导值，所以这里只改数据/状态，
-     * 隐身效果交给下一 tick 的 {@link #onPlayerTick} 统一处理，避免两处各写一遍。</p>
+     * <p>按键、技能与破影统一通过 transitionStealth 提交状态。</p>
      */
     public static void toggleShadowForm(ServerPlayer player) {
         PlayerData.ensureInitialised(player);
@@ -333,20 +314,14 @@ public final class AssassinHandler {
         switch (AssassinRules.resolveShadowKey(shadowForm, charges, inCombat)) {
             case CLOSE_SHADOW -> {
                 // 影子形态中：侧键只负责退出，次数一动不动
-                PlayerData.setShadowForm(player, false);
-                // 如果恰好有一次暗影天性隐身还在进行，别把它一起掐掉
-                if (!PlayerData.isInstinctActive(player)) {
-                    clearInvisibility(player);
-                    AssassinAttributes.removeSneakSpeed(player);
-                }
+                transitionStealth(player, false, PlayerData.isInstinctActive(player));
                 player.displayClientMessage(Component.translatable("isekai.message.assassin_shadow_off"), true);
                 LOGGER.info("[assassin] 侧键：关闭影子形态 player={} charges={} 未消耗",
                         player.getGameProfile().getName(), charges);
             }
             case USE_INSTINCT -> {
                 PlayerData.setShadowCharges(player, charges - 1);
-                PlayerData.setInstinctActive(player, true);
-                applyInvisibility(player);
+                transitionStealth(player, false, true);
                 player.displayClientMessage(Component.translatable("isekai.message.shadow_instinct_used"), true);
                 LOGGER.info("[assassin] 暗影天性发动 player={} charges={}->{} 一次隐身 出手即破",
                         player.getGameProfile().getName(), charges, charges - 1);
@@ -363,8 +338,7 @@ public final class AssassinHandler {
                         player.getGameProfile().getName(), instinctLearned);
             }
             case OPEN_SHADOW -> {
-                PlayerData.setShadowForm(player, true);
-                applyInvisibility(player);
+                transitionStealth(player, true, PlayerData.isInstinctActive(player));
                 player.displayClientMessage(Component.translatable("isekai.message.assassin_shadow_on"), true);
                 LOGGER.info("[assassin] 侧键：开启影子形态 player={}", player.getGameProfile().getName());
             }
@@ -765,7 +739,7 @@ public final class AssassinHandler {
      *
      * <p>窗口内的判定<b>不在这里</b>——招架由 {@link #onExtremeSlashHurt}（窗口内被攻击）与
      * {@link #onPerfectParry}（完美格挡组的完美事件）事件驱动；tick 只负责「到点结算」。
-     * 必须在 {@code onPlayerTick} 的「显形 → 清隐身并 return」之前调用——极限切割的整个生命周期
+     * 必须在 {@code onPlayerTick} 的「显形 → return」之前调用——极限切割的整个生命周期
      * 都在显形状态里，放在 return 之后等于永远不推进。</p>
      */
     private static void tickExtremeSlash(ServerPlayer player) {
@@ -849,9 +823,7 @@ public final class AssassinHandler {
         if (perfect) {
             // 完美招架 → 进入隐身：复用常驻影子形态那一套（隐身效果 / 出手破影 / 右键处决 / HUD）。
             // 结算伤害已经发生在隐身之前，所以不存在「刚隐身就被自己这一刀破掉」。
-            PlayerData.setShadowForm(player, true);
-            PlayerData.setInstinctActive(player, false);
-            applyInvisibility(player);
+            transitionStealth(player, true, false);
             player.displayClientMessage(
                     Component.translatable("isekai.message.extreme_slash_shadow"), true);
             LOGGER.info("[assassin] 极限切割：完美招架 → 进入隐身 player={}",
@@ -1118,7 +1090,7 @@ public final class AssassinHandler {
             }
             case NOT_STEALTH -> {
                 // 组合键路径不弹提示：客户端已经按「隐身才拦」筛过，走到这里通常意味着
-                // 客户端判据与服务端不一致（例如喝隐身药水被误判），提示只会让玩家困惑。
+                // 服务端已破影而客户端尚未收到同步包，提示只会让玩家困惑。
                 if (!fromKeybind) {
                     player.displayClientMessage(Component.translatable("isekai.message.blink_no_stealth"), true);
                 }
@@ -1228,7 +1200,7 @@ public final class AssassinHandler {
     }
 
     /**
-     * 打开「这段时间内造成伤害不破影」的保护窗口。
+     * 打开「这段时间内造成或受到伤害不破影」的保护窗口。
      *
      * <p>用来让瞬影杀的击杀分支保住隐身；窗口用绝对刻，过期自然失效，
      * 调用方不需要成对关闭（也就不会因为异常把玩家永久变成免破影）。</p>
@@ -1249,7 +1221,7 @@ public final class AssassinHandler {
     /**
      * 暗影斗篷：清除身上所有负面状态，并立刻进入隐身。
      *
-     * <p>「进入隐身」直接复用常驻影子形态（{@code PlayerData.setShadowForm(true)}），
+     * <p>「进入隐身」直接复用常驻影子形态（由 transitionStealth 统一处理），
      * 所以隐身、出手破影、右键处决、HUD 全部走既有那一条链路，没有第二套状态。
      * 冷却是独立的 120 秒，存 {@code iskai:cloak_ready}。</p>
      */
@@ -1288,8 +1260,7 @@ public final class AssassinHandler {
 
         int cleared = clearHarmfulEffects(player);
         // 立刻进入隐身：直接开启常驻影子形态，复用既有实现（隐身 / 破影 / 处决 / HUD 同一条链路）
-        PlayerData.setShadowForm(player, true);
-        applyInvisibility(player);
+        transitionStealth(player, true, PlayerData.isInstinctActive(player));
         PlayerData.setCloakReady(player, now + AssassinRules.CLOAK_COOLDOWN_TICKS);
         player.displayClientMessage(
                 Component.translatable("isekai.message.cloak_activated", cleared), true);
@@ -1809,10 +1780,7 @@ public final class AssassinHandler {
         if (!wasShadow && !wasInstinct) {
             return;
         }
-        PlayerData.setShadowForm(player, false);
-        PlayerData.setInstinctActive(player, false);
-        clearInvisibility(player);
-        AssassinAttributes.removeSneakSpeed(player);
+        transitionStealth(player, false, false);
         player.displayClientMessage(Component.translatable("isekai.message.assassin_shadow_broken"), true);
         LOGGER.info("[assassin] 影子状态破除 player={} reason={} wasShadow={} wasInstinct={}",
                 player.getGameProfile().getName(), reason, wasShadow, wasInstinct);
@@ -1834,55 +1802,133 @@ public final class AssassinHandler {
         event.setNewTarget(null);
     }
 
-    /**
-     * 玩家对别的生物造成伤害 → 立刻破影（处决也走这里，双保险）。
-     *
-     * <p>用 {@code LivingHurtEvent}（护甲减免之前）而不是 Damage 事件：这里已经能确定
-     * 「是玩家本人打出去的」，不需要等结算完成；被自己的效果反伤（source 实体是自己但目标是本人）
-     * 已经被 {@code getEntity() == player} 排除。</p>
-     */
+    // 保留出手时机。受击只在实际扣血时处理，避免被取消的招架打破隐身。
     @SubscribeEvent
     public static void onDealDamage(LivingHurtEvent event) {
-        if (!(event.getSource().getEntity() instanceof ServerPlayer player)) {
-            return;
+        if (event.getSource().getEntity() instanceof ServerPlayer player && event.getEntity() != player) {
+            breakUnlessProtected(player, "damage");
         }
-        if (event.getEntity() == player) {
-            return;
-        }
-        Long guardUntil = BLINK_IN_PROGRESS.get(player.getUUID());
-        if (guardUntil != null && player.level().getGameTime() <= guardUntil) {
-            // 瞬影杀/处决动画的保护窗口：破不破影由瞬影杀按「击杀/未击杀」决定，这里让路
-            return;
-        }
-        breakStealth(player, "damage");
     }
 
-    private static void applyInvisibility(ServerPlayer player) {
-        boolean needsRefresh = !player.hasEffect(MobEffects.INVISIBILITY)
-                || player.tickCount % INVISIBILITY_REFRESH == 0;
-        if (needsRefresh) {
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onStealthDamaged(LivingDamageEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && event.getAmount() > 0
+                && event.getSource().getEntity() != player) {
+            breakUnlessProtected(player, "hurt");
+        }
+    }
+
+    private static void breakUnlessProtected(ServerPlayer player, String reason) {
+        Long until = BLINK_IN_PROGRESS.get(player.getUUID());
+        if (until == null || player.level().getGameTime() > until) {
+            breakStealth(player, reason);
+        }
+    }
+
+    // 两个来源可以共存。侧键关闭常驻形态时，仍保留未破除的暗影天性。
+    private static void transitionStealth(ServerPlayer player, boolean shadow, boolean instinct) {
+        boolean before = isStealthActive(player);
+        PlayerData.setShadowForm(player, shadow);
+        PlayerData.setInstinctActive(player, instinct);
+        boolean active = isStealthActive(player);
+        if (active) {
+            maintainStealth(player);
+        } else if (before) {
+            releaseInvisibility(player);
+            AssassinAttributes.removeSneakSpeed(player);
+            BLINK_IN_PROGRESS.remove(player.getUUID());
+        }
+        if (before != active) {
+            broadcastStealth(player);
+        }
+    }
+
+    // 只记本机制添加的效果实例，不以药水推导刺客状态。原版可能在原实例上延长药水。
+    private static final Map<UUID, MobEffectInstance> OWN_EFFECTS = new HashMap<>();
+
+    private static boolean ownsEffect(ServerPlayer player, MobEffectInstance effect) {
+        return effect != null && effect == OWN_EFFECTS.get(player.getUUID())
+                && effect.getAmplifier() == 0 && !effect.isInfiniteDuration()
+                && effect.getDuration() <= INVISIBILITY_DURATION && !effect.isVisible();
+    }
+
+    private static void maintainStealth(ServerPlayer player) {
+        clearTargets(player);
+        MobEffectInstance effect = player.getEffect(MobEffects.INVISIBILITY);
+        if (effect == null || (ownsEffect(player, effect) && player.tickCount % INVISIBILITY_REFRESH == 0)) {
             player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY,
                     INVISIBILITY_DURATION, 0, false, false));
+            MobEffectInstance applied = player.getEffect(MobEffects.INVISIBILITY);
+            if (applied != null) {
+                OWN_EFFECTS.put(player.getUUID(), applied);
+            }
+        } else if (!ownsEffect(player, effect)) {
+            OWN_EFFECTS.remove(player.getUUID());
         }
         if (!player.isInvisible()) {
             player.setInvisible(true);
         }
     }
 
-    private static void clearInvisibility(ServerPlayer player) {
-        if (player.hasEffect(MobEffects.INVISIBILITY)) {
+    private static void releaseInvisibility(ServerPlayer player) {
+        if (ownsEffect(player, player.getEffect(MobEffects.INVISIBILITY))) {
             player.removeEffect(MobEffects.INVISIBILITY);
         }
-        if (player.isInvisible()) {
+        OWN_EFFECTS.remove(player.getUUID());
+        if (!player.hasEffect(MobEffects.INVISIBILITY) && !player.isSpectator()) {
             player.setInvisible(false);
         }
     }
 
-    private static boolean isInvisible(ServerPlayer player) {
-        return player.isInvisible() || player.hasEffect(MobEffects.INVISIBILITY);
+    private static void broadcastStealth(ServerPlayer player) {
+        NetworkHandler.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player),
+                new SyncAssassinStealthPacket(player.getUUID(), isStealthActive(player)));
     }
 
-    /** 有没有生物把玩家当成目标（这就是「被发现」的口径）。 */
+    private static void syncLifecycle(PlayerEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            if (isStealthActive(player)) {
+                if (!isSkillUsable(player)) {
+                    transitionStealth(player, false, false);
+                    return;
+                }
+                maintainStealth(player);
+            }
+            broadcastStealth(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        syncLifecycle(event);
+    }
+
+    @SubscribeEvent
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        OWN_EFFECTS.remove(event.getEntity().getUUID());
+        BLINK_IN_PROGRESS.remove(event.getEntity().getUUID());
+        syncLifecycle(event);
+    }
+
+    @SubscribeEvent
+    public static void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent event) {
+        syncLifecycle(event);
+    }
+
+    @SubscribeEvent
+    public static void onStartTracking(PlayerEvent.StartTracking event) {
+        if (event.getEntity() instanceof ServerPlayer viewer && event.getTarget() instanceof ServerPlayer target) {
+            NetworkHandler.sendToPlayer(viewer, new SyncAssassinStealthPacket(target.getUUID(), isStealthActive(target)));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onStopTracking(PlayerEvent.StopTracking event) {
+        if (event.getEntity() instanceof ServerPlayer viewer && event.getTarget() instanceof ServerPlayer target) {
+            NetworkHandler.sendToPlayer(viewer, new SyncAssassinStealthPacket(target.getUUID(), false));
+        }
+    }
+
     public static boolean anyMobTargeting(ServerPlayer player) {
         List<Mob> mobs = player.level().getEntitiesOfClass(Mob.class,
                 player.getBoundingBox().inflate(AssassinRules.DETECT_RADIUS));
@@ -1929,7 +1975,9 @@ public final class AssassinHandler {
         } else {
             AssassinAttributes.removeArmor(player);
             AssassinAttributes.removeSneakSpeed(player);
-            clearInvisibility(player);
+            if (isStealthActive(player)) {
+                transitionStealth(player, false, false);
+            }
         }
     }
 
@@ -1941,6 +1989,7 @@ public final class AssassinHandler {
      * （{@code gameTime} 属于同一个存档，但玩家跨维度 / 重连后目标 id 早已被复用）。</p>
      */
     public static void clearPlayer(UUID id) {
+        OWN_EFFECTS.remove(id);
         LAST_NOTIFY.remove(id);
         LAST_EXECUTION.remove(id);
         PENDING_FINISH.remove(id);
@@ -1953,12 +2002,16 @@ public final class AssassinHandler {
 
     @SubscribeEvent
     public static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && isStealthActive(player)) {
+            transitionStealth(player, false, false);
+        }
         clearPlayer(event.getEntity().getUUID());
     }
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         // 停服 / 退出世界：全部清空。gameTime 按存档独立，留着只会让下一个存档读到旧刻。
+        OWN_EFFECTS.clear();
         LAST_NOTIFY.clear();
         LAST_EXECUTION.clear();
         PENDING_FINISH.clear();
@@ -1983,7 +2036,7 @@ public final class AssassinHandler {
                 omenState(player),
                 AssassinAttributes.armorEfficiency(player),
                 AssassinAttributes.hasSneakSpeed(player),
-                isInvisible(player),
+                player.isInvisible(),
                 anyMobTargeting(player),
                 PerfectBlockBridge.statusLine(),
                 EpicFightBridge.statusLine());

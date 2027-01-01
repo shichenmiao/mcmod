@@ -47,9 +47,10 @@ public final class NetworkHandler {
      * SyncMainlineProgressPacket [S2C]、主线操作意图 MainlineActionPacket [C2S]、
      * 主线排版保存 SaveMainlineLayoutPacket [C2S]）；
      * <b>34 = 全量章节保存</b>（SaveMainlineChaptersPacket [C2S]，仅 OP2+，整份章节 JSON
-     * 保存到当前世界覆写层）。</p>
+     * 保存到当前世界覆写层）。<br>
+     * <b>35 = 刺客隐身同步</b>（SyncAssassinStealthPacket [S2C]，本人及追踪者）。</p>
      */
-    private static final String PROTOCOL = "34";
+    private static final String PROTOCOL = "35";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))
@@ -317,6 +318,11 @@ public final class NetworkHandler {
                 MainlinePackets.SaveMainlineChaptersPacket::encode,
                 MainlinePackets.SaveMainlineChaptersPacket::decode,
                 MainlinePackets.SaveMainlineChaptersPacket::handle);
+
+        register(SyncAssassinStealthPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                SyncAssassinStealthPacket::encode,
+                SyncAssassinStealthPacket::decode,
+                SyncAssassinStealthPacket::handle);
     }
 
     private static <T> void register(Class<T> type, int id, NetworkDirection direction,

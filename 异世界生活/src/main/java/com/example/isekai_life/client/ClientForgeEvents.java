@@ -21,7 +21,9 @@ import com.example.isekai_life.skill.KeySlotRouter.Slot;
 import com.example.isekai_life.skill.SkillNode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.effect.MobEffects;
+import net.minecraftforge.client.event.RenderPlayerEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.InputEvent;
@@ -96,7 +98,22 @@ public final class ClientForgeEvents {
     }
 
     @SubscribeEvent
+    public static void onWorldUnload(LevelEvent.Unload event) {
+        if (event.getLevel().isClientSide()) {
+            AssassinRender.clear();
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onRenderPlayer(RenderPlayerEvent.Pre event) {
+        if (AssassinRender.shouldCancelWholeEntityRender(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        AssassinRender.clear();
         ClientBerserkerData.reset();
         ClientSkillTreeData.reset();
         ClientProfessionData.reset();
@@ -512,16 +529,10 @@ public final class ClientForgeEvents {
      *
      * <p>判定放在 {@link AssassinRules#blinkComboAction} 里（纯函数、selfCheck 钉住），
      * 这里只负责收集三个输入：<b>刺客职业</b>（血誓缓存）、<b>学过瞬影杀</b>（技能树缓存）、
-     * <b>当前隐身</b>（隐身效果）。槽位归属本身在 {@link KeySlotRouter}（同样是纯函数），
+     * <b>当前隐身</b>（刺客隐身）。槽位归属本身在 {@link KeySlotRouter}（同样是纯函数），
      * 这里只补路由表看不到的运行时状态（隐身）。</p>
      *
-     * <p>为什么用「隐身效果」当客户端判据：服务端的 {@code isStealthActive}
-     * （常驻影子形态 / 暗影天性那一次 / 暗影斗篷）最终都是同一个 {@code applyInvisibility}，
-     * 所以「身上有隐身效果」就是它的共同输出，不需要再开一条同步通道。</p>
-     *
-     * <p>⚠ 已知边界：别的来源给的隐身（例如隐身药水）也会让这里判成「该拦」，
-     * 服务端随后会用真实的 {@code isStealthActive} 拒绝并静默，表现为那一次左键被吃掉。
-     * 刺客喝隐身药水按组合键才会碰到，属于可接受范围。</p>
+     * <p>只使用服务端同步的刺客状态，普通药水不改变按键路由。</p>
      */
     private static boolean shouldInterceptBlinkCombo() {
         Minecraft minecraft = Minecraft.getInstance();
@@ -530,7 +541,7 @@ public final class ClientForgeEvents {
         }
         boolean assassin = ClientBerserkerData.getOath() == BloodOath.ASSASSIN;
         boolean learned = ClientSkillTreeData.has(SkillNode.BLINK_STRIKE);
-        boolean invisible = minecraft.player.hasEffect(MobEffects.INVISIBILITY);
+        boolean invisible = AssassinRender.isLocalPlayerStealthed();
         return AssassinRules.blinkComboAction(assassin, learned, invisible)
                 == AssassinRules.BlinkComboAction.INTERCEPT;
     }
@@ -542,7 +553,7 @@ public final class ClientForgeEvents {
      * 判定在 {@link AssassinRules#extremeSlashComboAction}（纯函数、selfCheck 钉住）；
      * 这里只负责收集客户端事实。</p>
      *
-     * <p>非显形（身上有隐身效果）/ 没学 / 非刺客一律放行：右键仍然是开箱、喂食、交易。</p>
+     * <p>刺客隐身中/ 没学 / 非刺客一律放行：右键仍然是开箱、喂食、交易。</p>
      */
     private static boolean shouldInterceptExtremeCombo() {
         Minecraft minecraft = Minecraft.getInstance();
@@ -551,7 +562,7 @@ public final class ClientForgeEvents {
         }
         boolean assassin = ClientBerserkerData.getOath() == BloodOath.ASSASSIN;
         boolean learned = ClientSkillTreeData.has(SkillNode.EXTREME_SLASH);
-        boolean invisible = minecraft.player.hasEffect(MobEffects.INVISIBILITY);
+        boolean invisible = AssassinRender.isLocalPlayerStealthed();
         return AssassinRules.extremeSlashComboAction(assassin, learned, invisible)
                 == AssassinRules.ExtremeSlashComboAction.INTERCEPT;
     }

@@ -16,6 +16,8 @@
   ],
   "client": [
     "client.HumanoidArmorLayerMixin",
+    "client.CuriosStealthMixin",
+    "client.EpicFightStealthMixin",
     "client.EntityInvisibilityMixin"
   ],
   "injectors": {
