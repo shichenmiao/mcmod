@@ -35,21 +35,7 @@ public final class PerfectBlockListener {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(PerfectBlockListener.class);
     }
 
-    /**
-     * 完美动作的统一入口。
-     *
-     * <p>两个用途，互不干扰：</p>
-     * <ul>
-     *   <li><b>完美闪避 → 暗影天性机会</b>：只订阅闪避、不碰完美格挡。刺客的可用武器只有单持 /
-     *       双持匕首，而匕首不能格挡，所以刺客路径上只会出现完美闪避。</li>
-     *   <li><b>完美格挡 / 完美闪避 → 极限切割的「完美招架」</b>：两种类型都转发，但只有玩家正在
-     *       一次显形处决的 0.7 秒窗口里才会有作用（不在窗口里时 {@code onPerfectParry} 直接返回）。
-     *       判定本身仍然由这个模组做，我们只读事件。</li>
-     * </ul>
-     *
-     * <p>不取消事件、不改 {@code feedbackEnabled}：那个模组自己的音效与屏幕提示保持原样，
-     * 我们只是「旁听」并决定要不要给刺客发机会 / 升级处决判定。</p>
-     */
+    /** 完美动作继续驱动暗影天性和连击。极限切割独立监听受击。 */
     @SubscribeEvent
     public static void onPerfectAction(PerfectActionEvent event) {
         var p = event.getPlayer();
@@ -73,10 +59,6 @@ public final class PerfectBlockListener {
             com.example.isekai_life.enchanting.RunicEvents.block(event.getPlayer());
             com.example.isekai_life.skill.SwordsmanHandler.onPerfectParry(event.getPlayer(), true);
         }
-        // 极限切割：完美格挡与完美闪避都算「完美招架」信号。
-        // 不在显形处决窗口内时它什么也不做（不消耗、不改任何状态）。
-        AssassinHandler.onPerfectParry(event.getPlayer(), event.getElapsedTicks(),
-                event.getType() == PerfectActionType.PERFECT_BLOCK);
         com.example.isekai_life.skill.AssassinComboHandler.onPerfectAction(event.getPlayer(), event.getType() == PerfectActionType.PERFECT_BLOCK);
     }
 }

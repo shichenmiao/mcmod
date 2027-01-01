@@ -210,23 +210,6 @@ public final class SkillEffects {
      */
     public static final double ASSASSIN_CALAMITY_DAMAGE_MULTIPLIER = 2.0D;
 
-    /**
-     * 刺客「极限切割」：显形处决的<b>正常</b>处决倍率（招架成功 / 完美招架时打到这个数）。
-     *
-     * <p>与 boss 处决同一个量纲（攻击力 × 3），这样「正常处决伤害」在整条刺客线上只有一份口径；
-     * 显形处决默认只打一半（{@link #ASSASSIN_EXTREME_SLASH_HALF_DAMAGE_MULTIPLIER}）。</p>
-     */
-    public static final double ASSASSIN_EXTREME_SLASH_DAMAGE_MULTIPLIER = ASSASSIN_EXECUTION_DAMAGE_MULTIPLIER;
-
-    /**
-     * 刺客「极限切割」：显形处决未招架时的<b>半额</b>倍率（3.0 的一半）。
-     *
-     * <p>单独写成常量而不是在运行时除以 2：断言可以直接钉住「半额 = 1.5」，
-     * 以后有人改正常倍率却忘了改半额时，这条会先红。</p>
-     */
-    public static final double ASSASSIN_EXTREME_SLASH_HALF_DAMAGE_MULTIPLIER =
-            ASSASSIN_EXTREME_SLASH_DAMAGE_MULTIPLIER / 2.0D;
-
     /** 刺客是否学了大招（暗杀专家）。 */
     public static boolean hasAssassinationExpert(Set<String> learned) {
         return learned != null && learned.contains(SkillNode.ASSASSINATION_EXPERT.id());
@@ -245,7 +228,7 @@ public final class SkillEffects {
     }
 
     /**
-     * 刺客是否学了「极限切割」（显形状态下的半额处决 + 0.7 秒招架窗口）。
+     * 刺客是否学了「极限切割」。
      *
      * <p>这里<b>不走</b> {@link SkillTreeRules#normalise}：极限切割不在任何互斥组里
      * （用户口径：选死兆或选灾兆群袭都能学），所以「学过就是学过」，没有要在脏数据里

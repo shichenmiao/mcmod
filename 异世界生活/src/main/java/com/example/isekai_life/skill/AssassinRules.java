@@ -46,16 +46,6 @@ public final class AssassinRules {
         return lastExecutionTick >= 0L && nowTick - lastExecutionTick < EXECUTION_COOLDOWN_TICKS;
     }
 
-    /**
-     * 把处决交给「史诗战斗：重生」之后，等多久检查目标是否还活着（tick）。
-     *
-     * <p>重生的 {@code Execute#executeTarget} 是 void，内部有前置条件（目标挂了 EF patch、
-     * 玩家 {@code getEntityState().canBasicAttack()} 为 true），不满足就静默不做。
-     * 所以必须兜底：20 tick（1 秒）后目标还活着就自己补一刀，保证「按了处决一定有结果」。
-     * 1 秒足够让它的处决动画把伤害结算出来（它会在动画的命中帧结算）。</p>
-     */
-    public static final int EXECUTION_FALLBACK_TICKS = 20;
-
     // ------------------------------------------------------------------
     // 暗影天性（第二天赋）：完美闪避攒 1 次机会，侧键消耗它换「一次隐身」
     // ------------------------------------------------------------------
@@ -459,7 +449,7 @@ public final class AssassinRules {
     }
 
     /**
-     * 处决路线：学过灾兆群袭 → <b>本流派的所有处决</b>都换成飞刀（不分 boss）。
+     * 处决路线：学过灾兆群袭 → <b>隐身右键背刺与瞬影杀斩杀</b>都换成飞刀（不分 boss）。
      *
      * <p>0.5.17 起不再按 boss 区分：用户口径「灾兆群袭下右键 boss 也应为丢飞刀」。
      * 没学时行为与旧版完全一致（普通生物处决、boss 攻击力 ×3 + 玩家侧处决动作）。</p>
@@ -500,110 +490,16 @@ public final class AssassinRules {
         return distance >= 0.0D && distance <= CALAMITY_RADIUS;
     }
 
-    // ------------------------------------------------------------------
-    // 极限切割（第七天赋）：显形处决 + 0.7 秒招架窗口
-    // ------------------------------------------------------------------
-
-    /**
-     * 招架窗口：处决动作开始后的 0.7 秒（秒 × 20 tick/秒 = 14 tick，见
-     * {@code PerfectBlockWindow#secondsToTicks} 的四舍五入口径）。
-     *
-     * <p>0.7 × 20 = 14.0，正好整除，不存在取整歧义。</p>
-     */
-    public static final int EXTREME_SLASH_PARRY_WINDOW_TICKS = 14;
-
-    /**
-     * 完美招架窗口：处决动作开始后的 0.4 秒（8 tick）。
-     *
-     * <p>与「完美格挡组」默认的 0.4 秒判定窗口同一个数——完美招架这件事本身由它判定，
-     * 这里只是把它的事件映射回「处决动作开始后第几 tick」，两边的 0.4 秒必须是同一个值。</p>
-     */
+    public static final int EXTREME_SLASH_PARRY_WINDOW_TICKS = 16;
     public static final int EXTREME_SLASH_PERFECT_WINDOW_TICKS = 8;
-
-    /**
-     * 显形处决的冷却（tick）：10 秒。
-     *
-     * <p>这是「勉强可以打出一次处决」的具体限制方式：<b>用一次就要等 10 秒</b>，
-     * 期间右键回到普通交互；完美招架进入隐身以后，后续处决走既有隐身链路（不受这条冷却影响）。
-     * 选绝对刻而不是「每次进显形重置」，是因为后者会被「快速开关影子形态」刷成无限处决。</p>
-     */
     public static final int EXTREME_SLASH_COOLDOWN_TICKS = 200;
 
-    /**
-     * 处决动作开始后多久结算伤害（tick）：1.5 秒。
-     *
-     * <p>用户口径是「动画结束后再造成伤害」，重生的匕首处决动画约 1.4 秒（28 tick），
-     * 取 30 tick 留一点余量，保证结算时动画已经放完；也保证 0.7 秒的招架窗口一定先关闭。</p>
-     */
-    public static final int EXTREME_SLASH_SETTLE_TICKS = 30;
+    public enum ExtremeSlashOutcome { EXPIRED, PARRY, PERFECT }
 
-    /** 显形处决这一次最终的判定结果。枚举顺序即强弱顺序（{@link #betterOf} 依赖它）。 */
-    public enum ExtremeSlashOutcome {
-        /** 超过 0.7 秒仍未招架：只结算半额处决伤害。 */
-        HALF,
-        /** 0.7 秒内招架成功：打出正常处决伤害（不隐身）。 */
-        PARRY,
-        /** 0.4 秒内完美招架：正常处决伤害 + 进入隐身。 */
-        PERFECT
-    }
-
-    /**
-     * 在「处决动作开始后第 {@code elapsedTicks} tick」发生的一次招架，属于哪一档。
-     *
-     * <p>边界口径（与「完美格挡组」的 {@code isWithinWindow} 一致：<b>两端都含</b>）：</p>
-     * <ul>
-     *   <li>{@code elapsed < 0}：窗口还没开始（理论上不会发生）→ 半额；</li>
-     *   <li>{@code elapsed ≤ 8} 且这一次被「完美格挡组」判成完美 → {@link ExtremeSlashOutcome#PERFECT}；</li>
-     *   <li>{@code elapsed ≤ 14}：招架成功 → {@link ExtremeSlashOutcome#PARRY}
-     *       （<b>0.4–0.7 秒区间归「招架成功」，只给全额、不给隐身</b>；另外「0.4 秒内进入招架姿态
-     *       但没被判成完美」也算这一档，因为隐身必须由完美判定给出）；</li>
-     *   <li>{@code elapsed > 14}：超过 0.7 秒 → {@link ExtremeSlashOutcome#HALF}。</li>
-     * </ul>
-     *
-     * @param elapsedTicks 处决动作开始到这次招架经过的 tick 数
-     * @param perfect      这一次是否被「完美格挡组」判成完美招架 / 完美闪避
-     */
-    public static ExtremeSlashOutcome extremeSlashOutcome(int elapsedTicks, boolean perfect) {
-        if (elapsedTicks < 0 || elapsedTicks > EXTREME_SLASH_PARRY_WINDOW_TICKS) {
-            return ExtremeSlashOutcome.HALF;
-        }
-        if (perfect && elapsedTicks <= EXTREME_SLASH_PERFECT_WINDOW_TICKS) {
-            return ExtremeSlashOutcome.PERFECT;
-        }
-        return ExtremeSlashOutcome.PARRY;
-    }
-
-    /** 两次判定里取更强的那一档（HALF < PARRY < PERFECT）。 */
-    public static ExtremeSlashOutcome betterOf(ExtremeSlashOutcome current, ExtremeSlashOutcome candidate) {
-        if (current == null) {
-            return candidate;
-        }
-        if (candidate == null) {
-            return current;
-        }
-        return candidate.ordinal() > current.ordinal() ? candidate : current;
-    }
-
-    /** 这一次显形处决打多少伤害：未招架 = 半额，招架成功 / 完美 = 正常处决。 */
-    public static float extremeSlashDamage(float attackDamage, ExtremeSlashOutcome outcome) {
-        double multiplier = outcome == ExtremeSlashOutcome.HALF
-                ? SkillEffects.ASSASSIN_EXTREME_SLASH_HALF_DAMAGE_MULTIPLIER
-                : SkillEffects.ASSASSIN_EXTREME_SLASH_DAMAGE_MULTIPLIER;
-        return (float) ((double) attackDamage * multiplier);
-    }
-
-    /**
-     * 学了灾兆群袭时，每把飞刀的伤害。
-     *
-     * <p>「沿用灾兆群袭的投掷飞刀造成伤害」→ 正常值就是灾兆自己的 {@code 攻击力 × 2}；
-     * 未招架时同样打<b>一半</b>（{@code 攻击力 × 1}）。这两个数都从灾兆倍率推出来，
-     * 不另写 1.0 / 2.0 的魔数。</p>
-     */
-    public static float extremeSlashCalamityDamage(float attackDamage, ExtremeSlashOutcome outcome) {
-        double multiplier = outcome == ExtremeSlashOutcome.HALF
-                ? SkillEffects.ASSASSIN_CALAMITY_DAMAGE_MULTIPLIER / 2.0D
-                : SkillEffects.ASSASSIN_CALAMITY_DAMAGE_MULTIPLIER;
-        return (float) ((double) attackDamage * multiplier);
+    public static ExtremeSlashOutcome extremeSlashOutcome(long elapsed) {
+        if (elapsed < 0 || elapsed >= EXTREME_SLASH_PARRY_WINDOW_TICKS) return ExtremeSlashOutcome.EXPIRED;
+        return elapsed < EXTREME_SLASH_PERFECT_WINDOW_TICKS
+                ? ExtremeSlashOutcome.PERFECT : ExtremeSlashOutcome.PARRY;
     }
 
     /** 显形处决被拒的原因。 */

@@ -3,7 +3,7 @@ package com.example.isekai_life.skill;
 import com.example.isekai_life.IsekaiLife;
 import com.example.isekai_life.data.PlayerData;
 import com.example.isekai_life.entity.ThrownDagger;
-import com.example.isekai_life.network.ExtremeSlashWindowPacket;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import com.example.isekai_life.network.NetworkHandler;
 import com.example.isekai_life.network.SyncAssassinStealthPacket;
 import com.example.isekai_life.oath.BloodOath;
@@ -49,21 +49,7 @@ import java.util.UUID;
  * 常驻影子形态与暗影天性任一开启即隐身。进入时及每 tick 清除锁定并维护原版效果，
  * 新锁定由 LivingVisibilityMixin 和 onChangeTarget 拦截。潜行只影响移速。
  *
- * <h2>处决</h2>
- * <b>影子形态开着</b> + 右键实体 + 在目标背后 120° 锥形内 + 水平距离 ≤3 格 → 触发：
- * <ul>
- *   <li>普通生物：把整套交给「史诗战斗：重生」的 {@code Execute#executeTarget}
- *       （它自己播 {@code *_EXECUTE} / {@code *_EXECUTED} 并结算伤害），
- *       1 秒（{@link AssassinRules#EXECUTION_FALLBACK_TICKS}）后目标还活着就补刀；
- *       没装重生时退回<b>原地挥击 + 暴击音 + 血粒子</b> + 致命伤害；</li>
- *   <li>boss（末影龙 / 凋灵 / 最大生命 ≥100）：不处决，改为「攻击力 ×3」的伤害；
- *       <b>0.5.12 起先播玩家侧的处决动作</b>（{@link EpicFightBridge#playPlayerExecutionAnimation}），
- *       不再只有数字没有动作。boss 不播 {@code *_EXECUTED}：它多半不是 EF 的 biped 骨架。</li>
- * </ul>
- *
- * <p>⚠ boss 分支的动画是「只给玩家播」，不要顺手改成 {@code playExecutionAnimation(player, target)}：
- * 那会给末影龙/凋灵/整合包 boss 套一个「被匕首处决」的姿态，穿模且语义是假的。</p>
- *
+ * 右键背刺、瞬影杀斩杀和反制共用处决调度。Boss 只播玩家动作。
  * <p>所有判定都走 {@link AssassinRules}（纯逻辑）。客户端不参与判定，改包最多收到一条拒绝消息。</p>
  */
 @Mod.EventBusSubscriber(modid = IsekaiLife.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -81,36 +67,43 @@ public final class AssassinHandler {
     /** 上次处决的游戏刻（去重：Forge 对一次右键会派发两次 EntityInteract）。 */
     private static final Map<UUID, Long> LAST_EXECUTION = new HashMap<>();
 
-    /** 交给「史诗战斗：重生」之后的兜底：uuid(玩家) → 目标 + 到期刻。见 {@link #tickPendingFinish}。 */
-    private static final Map<UUID, PendingFinish> PENDING_FINISH = new HashMap<>();
+    // 服务端主线程独占。双方 UUID 指向同一笔处决，调用第三方事件前先占位。
+    private static final Map<UUID, Execution> ACTIVE_EXECUTIONS = new HashMap<>();
+
+    private static final class Execution {
+        final ServerPlayer player;
+        final LivingEntity target;
+        final double anchorY;
+        final long start;
+        final boolean keepStealth;
+        long end;
+        boolean nativeTask;
+
+        Execution(ServerPlayer player, LivingEntity target, boolean keepStealth) {
+            this.player = player;
+            this.target = target;
+            this.keepStealth = keepStealth;
+            anchorY = Math.max(player.getY(), target.getY());
+            start = player.level().getGameTime();
+        }
+
+        void release() {
+            ACTIVE_EXECUTIONS.remove(player.getUUID(), this);
+            ACTIVE_EXECUTIONS.remove(target.getUUID(), this);
+        }
+    }
 
     /**
-     * 瞬影杀击杀分支改投飞刀后的「真死验证」：uuid(玩家) → (目标 id, 截止刻)。
+     * 瞬影杀斩杀或改投飞刀后的「真死验证」：uuid(玩家) → (目标 id, 截止刻)。
      *
      * <p>击杀分支过去用 {@code isLethal} 预判就刷新冷却；改投飞刀后伤害由飞刀在 1–4 tick 后结算，
      * 预判不再等于事实，所以等目标真的死了才刷新冷却（见 {@link #tickBlinkKillWatch}）。</p>
      */
     private static final Map<UUID, BlinkKillWatch> BLINK_KILL_WATCH = new HashMap<>();
 
-    /** 一次待验证的瞬影杀击杀（飞刀打出后，等目标死亡）。 */
+    /** 一次待验证的瞬影杀击杀（等待命中帧或飞刀结算）。 */
     private record BlinkKillWatch(int targetEntityId, long expireTick) {
     }
-
-    /** 一次待兜底的处决（重生接了但可能没生效）。{@code keepStealth} = 补刀时也要保住隐身。 */
-    private record PendingFinish(int targetEntityId, long expireTick, boolean keepStealth) {
-    }
-
-    /**
-     * 瞬影杀击杀后「延后 1 tick 再交重生处决」的预约。
-     *
-     * <p>为什么不在同一 tick 调：瞬影杀先 {@code teleportTo} 到目标背后，紧接着调重生的处决，
-     * EF 侧还在处理这次位置同步，动画会被打断——真机上表现就是「传送到背后、砍了一刀、
-     * 没有处决动作」。隔 1 tick 再调，位置同步已经完成，重生的 *_execute 动画就能正常播。</p>
-     */
-    private record PendingBlinkExecute(int targetEntityId, long dueTick, long expireTick, boolean kneelStarted) {
-    }
-
-    private static final Map<UUID, PendingBlinkExecute> PENDING_BLINK_EXEC = new HashMap<>();
 
     private AssassinHandler() {
     }
@@ -189,18 +182,15 @@ public final class AssassinHandler {
         if (!(event.player instanceof ServerPlayer player)) {
             return;
         }
+        tickExecution(player);
         if (player.level().isClientSide || player.isSpectator()) {
+            EXTREME_SLASHES.remove(player.getUUID());
             return;
         }
-        // 交给重生的处决若没生效（它内部有前置条件），到点补刀
-        tickPendingBlinkExecute(player);
-        tickPendingFinish(player);
         releaseDeadOmen(player);
         tickBlinkKillWatch(player);
         if (!player.isAlive()) {
-            PENDING_FINISH.remove(player.getUUID());
             BLINK_KILL_WATCH.remove(player.getUUID());
-            // 显形处决是「动作开始 → 1.5 秒后结算」的异步流程，死亡时直接作废
             EXTREME_SLASHES.remove(player.getUUID());
             return;
         }
@@ -228,7 +218,6 @@ public final class AssassinHandler {
 
         AssassinAttributes.applyArmorEfficiency(player, SkillEffects.ASSASSIN_ARMOR_EFFICIENCY);
 
-        // ---- 极限切割：显形处决的 0.7 秒窗口与 1.5 秒后结算 ----
         // 必须放在下面「显形 → return」之前：这个技能的一生都在显形状态里。
         tickExtremeSlash(player);
 
@@ -434,7 +423,8 @@ public final class AssassinHandler {
         boolean owned = candidate instanceof OwnableEntity ownable && ownable.getOwnerUUID() != null;
         boolean hostile = candidate instanceof Enemy
                 || candidate.getType().getCategory() == MobCategory.MONSTER;
-        return !AssassinRules.isCalamityVictim(self, otherPlayer, owned, hostile);
+        return player.isAlliedTo(candidate) || TeamRules.isAlliedCompanion(player, candidate)
+                || !AssassinRules.isCalamityVictim(self, otherPlayer, owned, hostile);
     }
 
     /** 身后判定：位置 + 目标视线，全部走 {@link AssassinRules}（客户端/服务端同一份口径）。 */
@@ -446,68 +436,19 @@ public final class AssassinHandler {
         return AssassinRules.isBehind(dx, dz, look.x, look.z, distance);
     }
 
-    // ------------------------------------------------------------------
-    // 极限切割（第七天赋，0.5.24）：显形状态下的半额处决 + 0.7 秒招架窗口
-    // ------------------------------------------------------------------
+    private static final Map<UUID, Long> EXTREME_SLASHES = new HashMap<>();
 
-    /**
-     * 一次正在进行的显形处决。
-     *
-     * <p>做成可变对象而不是 record：判定结果会在 0.7 秒窗口内被「窗口内被攻击 / 完美事件」逐步升级
-     * （HALF → PARRY → PERFECT），而且只升不降。用不可变 record 每次都替换会多出一堆
-     * 「拿旧的还是新的」的分支。</p>
-     */
-    private static final class ExtremeSlash {
-        private final int targetEntityId;
-        /** 处决动作开始的游戏刻：所有窗口 / 结算都相对它算。 */
-        private final long startTick;
-        /** 结算伤害的游戏刻（动画结束之后）。 */
-        private final long settleTick;
-
-        private ExtremeSlashOutcome outcome = ExtremeSlashOutcome.HALF;
-        /** 窗口内收到的「被攻击」次数（诊断用：结算日志里打出来，一眼看出 0.7 秒内到底有没有挨打）。 */
-        private int hits;
-        private boolean settled;
-
-        private ExtremeSlash(int targetEntityId, long startTick, long settleTick) {
-            this.targetEntityId = targetEntityId;
-            this.startTick = startTick;
-            this.settleTick = settleTick;
-        }
-    }
-
-    /** 玩家 → 他正在进行的那一次显形处决。离线/死亡时由 tick 与生命周期清掉。 */
-    private static final Map<UUID, ExtremeSlash> EXTREME_SLASHES = new HashMap<>();
-
-    /** 这名玩家是否学过「极限切割」。 */
     public static boolean hasExtremeSlash(ServerPlayer player) {
         return SkillTreeData.has(player, SkillNode.EXTREME_SLASH);
     }
 
-    /**
-     * 「鼠标侧键4 + 右键」组合键的极限切割入口（服务端权威）。
-     *
-     * <p>与右键处决（{@code performExecution}）的区别：这条路径不经过 {@code EntityInteract}——
-     * 客户端在按键阶段就把这次右键取消了（见 {@code ClientForgeEvents#onInteractionKey}），
-     * 只发一个空包过来。目标由服务端用<b>准星锥形</b>选（与瞬影杀 {@code selectBlinkTarget} 同一套：
-     * 16 格、±60°、有视线、非友善），<b>不要求背后、也不要求贴身</b>——用户口径是「直接播放处决动画」，
-     * 不要「必须在身后」这类限制；站位/朝向的判定在这里不存在。</p>
-     *
-     * <p>拒绝分支：未学 / 当前隐身（技能是显形限定）/ 冷却 / 准星没有目标。
-     * 冷却给提示；未学与隐身静默（客户端已经按同一份组合键口径筛过，走到这里是状态不同步）。</p>
-     */
     public static void extremeSlashByKey(ServerPlayer player) {
         PlayerData.ensureInitialised(player);
         SkillTreeData.ensureDefaults(player);
         if (!isSkillUsable(player)) {
             return;   // 非刺客 / 武器不符：静默，不打扰
         }
-        // 已经有一次处决在播：这一次按键是「窗口内招架」，不是重新发动。
-        // 必须放在最前面——发动时已经进了 10 秒冷却，走后面的冷却分支会把招架请求当场吃掉
-        // （这正是真机两次处决全 HALF 时看不到任何招架日志的原因之一）。
-        if (tryExtremeSlashParry(player)) {
-            return;
-        }
+        if (!player.isAlive() || player.isSpectator() || ACTIVE_EXECUTIONS.containsKey(player.getUUID())) return;
         long now = player.level().getGameTime();
         switch (AssassinRules.extremeSlashDenial(hasExtremeSlash(player), isStealthActive(player),
                 PlayerData.getExtremeSlashReady(player), now)) {
@@ -533,315 +474,67 @@ public final class AssassinHandler {
                 // 可以施放
             }
         }
-        // 不要求站位：与瞬影杀共用「准星 16 格锥形 + 视线 + 非友善」的选目标。
-        // 选中后直接播放处决动画（startExtremeSlash），动画本身不结算伤害，判定在窗口里做。
-        LivingEntity target = selectBlinkTarget(player);
-        if (target == null) {
-            player.displayClientMessage(
-                    Component.translatable("isekai.message.extreme_slash_no_aim"), true);
-            LOGGER.info("[assassin] 极限切割键位：准星没有可选取的目标 player={}",
-                    player.getGameProfile().getName());
-            return;
-        }
-        startExtremeSlash(player, target);
-    }
-
-    /**
-     * 一次「窗口内招架」按键（0.5.28）：处决动画正在播时，玩家又按了一次右键。
-     *
-     * <h2>为什么要这条输入</h2>
-     * 处决动画是 Epic Fight 的 {@code AttackAnimation}，状态里 {@code INACTION=true}，
-     * 那 0.7 秒里玩家<b>按不出格挡姿态</b>——姿态探针与完美格挡组的事件都到不了；而
-     * 「窗口内被攻击」这个信号在单目标处决时也拿不到（目标自己被处决动画锁着，不会反击）。
-     * 真机日志（2026-11-21 21:10 两次处决）就是全 HALF、零招架信号。所以改成这条一定能发生的
-     * 主动输入：<b>窗口内再按一次右键</b>，0.4 秒内按到算完美，0.7 秒内算招架成功。
-     *
-     * <p>按键本身不改判定结果的方向：只看「在第几 tick 按的」，分档交给
-     * {@link AssassinRules#extremeSlashOutcome(int, boolean)}（纯函数，selfCheck 钉住边界）。</p>
-     *
-     * <p>窗口外按到只记一行日志、不改判定——别把玩家的误触升级成全额处决。</p>
-     *
-     * @return {@code true} 表示这次按键已经按「招架」消费掉了（调用方不要再当发起动）；
-     *         {@code false} 表示当前没有正在进行的处决，按键照常走「发动」流程
-     */
-    private static boolean tryExtremeSlashParry(ServerPlayer player) {
-        ExtremeSlash pending = EXTREME_SLASHES.get(player.getUUID());
-        if (pending == null || pending.settled) {
-            return false;
-        }
-        long now = player.level().getGameTime();
-        int since = (int) (now - pending.startTick);
-        // perfect 传「这次按键是否落在 0.4 秒内」：主动招架没有「完美格挡组」的判定可引用，
-        // 用同一个 0.4 秒窗口当「反应够快」的判据，与完美招架的直觉一致。
-        ExtremeSlashOutcome outcome = AssassinRules.extremeSlashOutcome(since,
-                since <= AssassinRules.EXTREME_SLASH_PERFECT_WINDOW_TICKS);
-        if (outcome == ExtremeSlashOutcome.HALF) {
-            LOGGER.info("[assassin] 极限切割：招架按键落在 0.7 秒窗口外（{}t > {}t），不改判定 player={}",
-                    since, AssassinRules.EXTREME_SLASH_PARRY_WINDOW_TICKS,
-                    player.getGameProfile().getName());
-            return true;
-        }
-        ExtremeSlashOutcome upgraded = AssassinRules.betterOf(pending.outcome, outcome);
-        if (upgraded != pending.outcome) {
-            pending.outcome = upgraded;
-            announceExtremeOutcome(player, upgraded, since);
-        }
-        LOGGER.info("[assassin] 极限切割：窗口内按右键招架 → 判定 {} since={}t（{} 秒）player={}",
-                upgraded, since, String.format("%.2f", since / 20.0D),
-                player.getGameProfile().getName());
-        return true;
-    }
-
-    /**
-     * 从玩家背后 3 格内选一个可处决目标（最近的那个）。
-     *
-     * <p>⚠ 0.5.26 起<b>不再使用</b>：极限切割去掉「必须站背后」的限制，改用
-     * {@link #selectBlinkTarget} 的准星锥形选目标。这个方法保留只是为了记录旧口径，
-     * 不要在别处调用。</p>
-     *
-     * @deprecated 用 {@link #selectBlinkTarget(ServerPlayer)}；极限切割不再要求背后/贴身。
-     */
-    @Deprecated
-    private static LivingEntity selectExtremeSlashTarget(ServerPlayer player) {
-        List<LivingEntity> candidates = player.level().getEntitiesOfClass(LivingEntity.class,
-                player.getBoundingBox().inflate(AssassinRules.EXECUTION_RANGE),
-                candidate -> candidate != player
-                        && candidate.isAlive()
-                        && !isFriendlyTarget(candidate, player)
-                        && canExecute(player, candidate));
-        LivingEntity best = null;
-        double bestDistance = Double.MAX_VALUE;
-        for (LivingEntity candidate : candidates) {
-            double distance = candidate.distanceToSqr(player);
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                best = candidate;
-            }
-        }
-        return best;
-    }
-
-    /**
-     * 开始一次显形处决：播既有的处决动画（只播、不伤害），记下 0.7 秒窗口与结算时刻。
-     *
-     * <p><b>动作复用</b>：与「对 boss 背后右键」完全相同的两行调用顺序 ——
-     * CombatEvolution 的匕首处决资源（{@code playExecutionAnimationOnly}，只播动画）优先，
-     * 退回重生的 {@code DAGGER_EXECUTE}（{@code playPlayerExecutionAnimation}）。
-     * 两者都只作用于玩家侧，<b>不会结算伤害</b>，所以「动画不做伤害」是天然的；
-     * 也绝不调 {@code forceExecute}（那套是真处决，会自己把目标打死）。</p>
-     */
-    private static void startExtremeSlash(ServerPlayer player, LivingEntity target) {
-        UUID id = player.getUUID();
-        long now = player.level().getGameTime();
-
-        // 与 performExecution 共用同一次右键的去重记录：Forge 对一次右键派发两次 EntityInteract，
-        // 第二次在入口处就会被 isDuplicateExecution 吞掉。
-        LAST_EXECUTION.put(id, now);
-        // 「勉强一次」：立刻进入 10 秒冷却（绝对刻，重进世界也有效）
+        EXTREME_SLASHES.put(player.getUUID(), now);
         PlayerData.setExtremeSlashReady(player, now + AssassinRules.EXTREME_SLASH_COOLDOWN_TICKS);
-
-        EpicFightBridge.ensureBattleMode(player);
-        boolean animation = CombatEvolutionBridge.playExecutionAnimationOnly(player, target)
-                || EpicFightBridge.playPlayerExecutionAnimation(player);
-
-        EXTREME_SLASHES.put(id, new ExtremeSlash(target.getId(), now,
-                now + AssassinRules.EXTREME_SLASH_SETTLE_TICKS));
-        // 告诉客户端「窗口开了」：处决动画期间 EF 锁动作、按不出格挡，招架改成窗口内按右键；
-        // 客户端不知道窗口就不敢拦右键（服务端拒绝时白拦 1.5 秒，表现是「右键没反应」）。
-        NetworkHandler.sendToPlayer(player,
-                new ExtremeSlashWindowPacket(AssassinRules.EXTREME_SLASH_SETTLE_TICKS));
-        player.displayClientMessage(
-                Component.translatable("isekai.message.extreme_slash_started"), true);
-        LOGGER.info("[assassin] 极限切割发动（显形）player={} target={} animation={} parryWindow={}t settle={}t",
-                player.getGameProfile().getName(), target.getType(), animation,
-                AssassinRules.EXTREME_SLASH_PARRY_WINDOW_TICKS, AssassinRules.EXTREME_SLASH_SETTLE_TICKS);
+        player.level().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.SHIELD_BLOCK,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 0.7F);
+        stanceParticles(player);
+        notify(player, "isekai.message.extreme_slash_started");
     }
 
-    /**
-     * 极限切割的「招架」信号（0.5.27）：处决窗口内<b>被攻击</b>算招架。
-     *
-     * <h2>为什么不用「防御姿态」</h2>
-     * 真机日志（2026-11-21 20:53–20:56，测试实例）7 次极限切割全是 HALF：CombatEvolution 的处决动画是
-     * EF 的 {@code AttackAnimation}，状态里写死 {@code CAN_SKILL_EXECUTION=false} /
-     * {@code CAN_BASIC_ATTACK=false} / {@code INACTION=true}（epicfight-src/AttackAnimation.java），
-     * 处决那 0.7 秒里玩家<b>激活不了格挡/闪避</b>——姿态探针与完美格挡组的事件都不可能到达。
-     * 所以招架改成「窗口内挨了一下」这个一定能发生的信号：0.4 秒内挨打 = 完美，0.7 秒内 = 招架成功。
-     *
-     * <p>只认「被别的生物攻击」：{@code source.getEntity()} 必须是另一个 LivingEntity；
-     * 摔落/岩浆/窒息这类没有攻击者的伤害不算，自伤也不算。</p>
-     */
-    @SubscribeEvent
-    public static void onExtremeSlashHurt(LivingHurtEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide) {
-            return;
-        }
-        ExtremeSlash pending = EXTREME_SLASHES.get(player.getUUID());
-        if (pending == null || pending.settled) {
-            return;   // 不在显形处决里：普通受击，不插话
-        }
-        if (!(event.getSource().getEntity() instanceof LivingEntity attacker) || attacker == player) {
-            return;   // 环境伤害 / 自伤：不算招架
-        }
-        pending.hits++;
-        long now = player.level().getGameTime();
-        int since = (int) (now - pending.startTick);
-        ExtremeSlashOutcome outcome = AssassinRules.extremeSlashOutcome(since, true);
-        if (outcome == ExtremeSlashOutcome.HALF) {
-            LOGGER.info("[assassin] 极限切割：被攻击落在 0.7 秒窗口外，保持半额 since={}t attacker={} player={}",
-                    since, attacker.getType(), player.getGameProfile().getName());
-            return;
-        }
-        ExtremeSlashOutcome upgraded = AssassinRules.betterOf(pending.outcome, outcome);
-        if (upgraded != pending.outcome) {
-            pending.outcome = upgraded;
-            announceExtremeOutcome(player, upgraded, since);
-        }
-        LOGGER.info("[assassin] 极限切割：窗口内被攻击 → 判定 {} since={}t attacker={} player={}",
-                upgraded, since, attacker.getType(), player.getGameProfile().getName());
+    private static void stanceParticles(ServerPlayer player) {
+        player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL,
+                player.getX(), player.getY() + 1, player.getZ(), 16, 0.4, 0.5, 0.4, 0.12);
     }
 
-    /**
-     * 「完美格挡组」的完美格挡 / 完美闪避落到极限切割窗口里时调用（保留的额外信号）。
-     *
-     * <p>那个模组自己负责姿态、窗口、朝向与同一次动作的去重，我们只把它的事件时刻映射回
-     * 「处决动作开始后第几 tick」，再交给 {@link AssassinRules#extremeSlashOutcome} 分档。
-     * 不在本模组重写完美判定。</p>
-     *
-     * <p>⚠ 处决动画期间玩家被 EF 锁动作，这个事件在真机上通常<b>不会</b>落在窗口里；
-     * 0.5.27 起主信号是 {@link #onExtremeSlashHurt}（窗口内被攻击），这里保留作为「玩家真的挡下/闪开」时的加分信号。</p>
-     *
-     * <p>⚠ {@code elapsedTicks} 是「格挡/闪避开始 → 这次受击」的 tick 数（由它算），
-     * <b>不是</b>相对处决开始的；窗口归属一律用 {@code now - startTick}。</p>
-     */
-    public static void onPerfectParry(ServerPlayer player, int elapsedTicks, boolean perfectBlock) {
-        ExtremeSlash pending = EXTREME_SLASHES.get(player.getUUID());
-        if (pending == null || pending.settled) {
-            return;   // 不在显形处决里：完美格挡/闪避照常走它自己的反馈，我们不插话
-        }
-        long now = player.level().getGameTime();
-        int since = (int) (now - pending.startTick);
-        ExtremeSlashOutcome outcome = AssassinRules.extremeSlashOutcome(since, true);
-        if (outcome == ExtremeSlashOutcome.HALF) {
-            LOGGER.info("[assassin] 极限切割：完美{}落在 0.7 秒窗口外，不改判定 since={}t elapsed={}t player={}",
-                    perfectBlock ? "格挡" : "闪避", since, elapsedTicks,
-                    player.getGameProfile().getName());
-            return;
-        }
-        ExtremeSlashOutcome upgraded = AssassinRules.betterOf(pending.outcome, outcome);
-        if (upgraded != pending.outcome) {
-            pending.outcome = upgraded;
-            announceExtremeOutcome(player, upgraded, since);
-        }
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onExtremeSlashAttack(LivingAttackEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || event.getAmount() <= 0) return;
+        Long start = EXTREME_SLASHES.get(player.getUUID());
+        if (start == null || !player.isAlive() || player.isSpectator() || isStealthActive(player)
+                || !isSkillUsable(player) || !hasExtremeSlash(player)
+                || !(event.getSource().getEntity() instanceof LivingEntity attacker)
+                || !attacker.isAlive() || attacker.level() != player.level() || attacker.isSpectator()
+                || attacker instanceof Player || player.isAlliedTo(attacker)
+                || TeamRules.isAlliedCompanion(player, attacker)
+                || (attacker instanceof OwnableEntity pet && pet.getOwnerUUID() != null)) return;
+        ExtremeSlashOutcome outcome = AssassinRules.extremeSlashOutcome(player.level().getGameTime() - start);
+        if (outcome == ExtremeSlashOutcome.EXPIRED) return;
+
+        // 先消耗架势再调用第三方，嵌套伤害事件不能重复反制。
+        EXTREME_SLASHES.remove(player.getUUID());
+        event.setCanceled(true);
+        boolean perfect = outcome == ExtremeSlashOutcome.PERFECT;
+        boolean started = dispatchExecution(player, attacker, perfect);
+        if (perfect) transitionStealth(player, true, false);
+        if (started) notify(player, perfect ? "isekai.message.extreme_slash_perfect"
+                : "isekai.message.extreme_slash_parry");
     }
 
-    /**
-     * 每 tick 推进一次显形处决：到 1.5 秒结算。
-     *
-     * <p>窗口内的判定<b>不在这里</b>——招架由 {@link #onExtremeSlashHurt}（窗口内被攻击）与
-     * {@link #onPerfectParry}（完美格挡组的完美事件）事件驱动；tick 只负责「到点结算」。
-     * 必须在 {@code onPlayerTick} 的「显形 → return」之前调用——极限切割的整个生命周期
-     * 都在显形状态里，放在 return 之后等于永远不推进。</p>
-     */
     private static void tickExtremeSlash(ServerPlayer player) {
-        UUID id = player.getUUID();
-        ExtremeSlash pending = EXTREME_SLASHES.get(id);
-        if (pending == null || pending.settled) {
-            return;
-        }
-        long now = player.level().getGameTime();
-        if (now >= pending.settleTick) {
-            pending.settled = true;
-            EXTREME_SLASHES.remove(id);
-            settleExtremeSlash(player, pending);
-        }
-    }
-
-    /** 把判定结果说给玩家听（动作栏）+ 写一行日志。 */
-    private static void announceExtremeOutcome(ServerPlayer player, ExtremeSlashOutcome outcome,
-            int elapsedTicks) {
-        String seconds = String.format("%.2f", elapsedTicks / 20.0D);
-        switch (outcome) {
-            case PERFECT -> player.displayClientMessage(
-                    Component.translatable("isekai.message.extreme_slash_perfect", seconds), true);
-            case PARRY -> player.displayClientMessage(
-                    Component.translatable("isekai.message.extreme_slash_parry", seconds), true);
-            case HALF -> {
-                return;
-            }
-        }
-        LOGGER.info("[assassin] 极限切割判定升级 player={} outcome={} elapsed={}t",
-                player.getGameProfile().getName(), outcome, elapsedTicks);
-    }
-
-    /**
-     * 动画结束后结算这次显形处决。
-     *
-     * <ul>
-     *   <li>未招架（HALF）：{@code 攻击力 × 1.5}（正常处决 3.0 的一半）；</li>
-     *   <li>招架成功（PARRY）：{@code 攻击力 × 3}；</li>
-     *   <li>完美招架（PERFECT）：{@code 攻击力 × 3}，并且结算后进入隐身；</li>
-     *   <li>学了灾兆群袭：不直接 hurt，改成沿用它那套投掷飞刀
-     *       （HALF = 每把 {@code 攻击力 × 1}，PARRY/PERFECT = 每把 {@code 攻击力 × 2}）。</li>
-     * </ul>
-     */
-    private static void settleExtremeSlash(ServerPlayer player, ExtremeSlash pending) {
-        long now = player.level().getGameTime();
-        if (!(player.level().getEntity(pending.targetEntityId) instanceof LivingEntity target)
-                || !target.isAlive()) {
-            player.displayClientMessage(
-                    Component.translatable("isekai.message.extreme_slash_no_target"), true);
-            LOGGER.info("[assassin] 极限切割结算：目标已消失 player={} outcome={}",
-                    player.getGameProfile().getName(), pending.outcome);
-            return;
-        }
-
-        boolean calamity = SkillEffects.hasCalamitySwarm(SkillTreeData.learned(player));
-        float attack = (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE);
-        boolean perfect = pending.outcome == ExtremeSlashOutcome.PERFECT;
-
-        if (calamity) {
-            float each = AssassinRules.extremeSlashCalamityDamage(attack, pending.outcome);
-            // 完美招架要在结算后进入隐身，而飞刀命中会走「出手即暴露」（onDealDamage）。
-            // 先开一个覆盖飞刀飞行时间的保护窗口，别让本次处决的刀把自己打现身。
-            if (perfect) {
-                protectStealth(player, now + AssassinRules.CALAMITY_WATCH_TICKS);
-            }
-            int thrown = calamitySwarm(player, each);
-            player.displayClientMessage(Component.translatable("isekai.message.extreme_slash_calamity",
-                    thrown, String.format("%.1f", each)), true);
-            LOGGER.info("[assassin] 极限切割结算（灾兆群袭）player={} target={} thrown={} each={} outcome={} hits={}",
-                    player.getGameProfile().getName(), target.getType(), thrown, each, pending.outcome, pending.hits);
-        } else {
-            float damage = AssassinRules.extremeSlashDamage(attack, pending.outcome);
-            target.hurt(player.damageSources().playerAttack(player), damage);
-            player.displayClientMessage(Component.translatable("isekai.message.extreme_slash_hit",
-                    target.getDisplayName(), String.format("%.1f", damage)), true);
-            LOGGER.info("[assassin] 极限切割结算 player={} target={} attack={} damage={} outcome={} hits={}",
-                    player.getGameProfile().getName(), target.getType(), attack, damage, pending.outcome, pending.hits);
-        }
-
-        if (perfect) {
-            // 完美招架 → 进入隐身：复用常驻影子形态那一套（隐身效果 / 出手破影 / 右键处决 / HUD）。
-            // 结算伤害已经发生在隐身之前，所以不存在「刚隐身就被自己这一刀破掉」。
-            transitionStealth(player, true, false);
-            player.displayClientMessage(
-                    Component.translatable("isekai.message.extreme_slash_shadow"), true);
-            LOGGER.info("[assassin] 极限切割：完美招架 → 进入隐身 player={}",
-                    player.getGameProfile().getName());
+        Long start = EXTREME_SLASHES.get(player.getUUID());
+        if (start == null) return;
+        long elapsed = player.level().getGameTime() - start;
+        if (AssassinRules.extremeSlashOutcome(elapsed) == ExtremeSlashOutcome.EXPIRED) {
+            EXTREME_SLASHES.remove(player.getUUID());
+            PlayerData.setExtremeSlashReady(player, start + AssassinRules.EXTREME_SLASH_COOLDOWN_TICKS / 2);
+            notify(player, "isekai.message.extreme_slash_timeout");
+        } else if (elapsed % 3 == 0) {
+            stanceParticles(player);
         }
     }
 
-    /** 极限切割的状态行（给 {@code /isekai assassin} 用）：未学 / ready / 冷却 Ns / 处决中。 */
     public static String extremeSlashState(ServerPlayer player) {
         if (!hasExtremeSlash(player)) {
             return "未学";
         }
         long now = player.level().getGameTime();
         long ready = PlayerData.getExtremeSlashReady(player);
+        if (EXTREME_SLASHES.containsKey(player.getUUID())) return "反制架势";
         if (now < ready) {
             return "冷却" + AssassinRules.cooldownSeconds(ready - now) + "s";
         }
-        return EXTREME_SLASHES.containsKey(player.getUUID()) ? "处决中" : "ready";
+        return "ready";
     }
 
     private static void performExecution(ServerPlayer player, LivingEntity target) {
@@ -855,14 +548,11 @@ public final class AssassinHandler {
             LOGGER.debug("[assassin] 重复派发，已忽略 player={} target={}", player.getGameProfile().getName(), target);
             return;
         }
+        if (busy(player, target)) return;
         LAST_EXECUTION.put(id, now);
-
-        // 出手即暴露：处决是攻击行为，影子状态当场破除（0.5.2 新规则）
         breakStealth(player, "execute");
 
-        boolean boss = isBoss(target);
-
-        // 灾兆群袭（0.5.14）：与死兆互斥的另一条分支——<b>本流派的所有处决</b>换成飞刀。
+        // 灾兆群袭（0.5.14）：与死兆互斥的另一条分支——<b>隐身右键背刺与瞬影杀斩杀</b>换成飞刀。
         // 0.5.17 起不再按 boss 区分（用户口径：灾兆群袭下右键 boss 也应为丢飞刀），
         // 所以这一支放在 boss 分支之前，且不看 isBoss。
         if (AssassinRules.executionRoute(SkillEffects.hasCalamitySwarm(SkillTreeData.learned(player)))
@@ -877,86 +567,98 @@ public final class AssassinHandler {
             return;
         }
 
-        if (boss) {
-            // 没学灾兆群袭时的 boss 处理（处决打不动 boss）：只播玩家侧的处决动画，
-            // boss 多半不是 EF 的 biped 骨架，不播被处决动作；随后照常结算 3 倍攻击力伤害。
-            // 0.5.19：动画优先用 CombatEvolution 的匕首处决资源（它的站位/动画更完整），
-            // 但**只播动画、不进它的处决任务**——它那套是真处决，会把 boss 直接打死。
-            // 动画播不出来（没装 EF / 反射失败）也不影响伤害——animation=false 只是日志。
-            // ⚠ 学了灾兆群袭就走上面的飞刀分支，永远到不了这里（0.5.17）。
-            EpicFightBridge.ensureBattleMode(player);
-            boolean animation = CombatEvolutionBridge.playExecutionAnimationOnly(player, target)
-                    || EpicFightBridge.playPlayerExecutionAnimation(player);
-            float attackDamage = (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE);
-            float damage = AssassinRules.bossExecutionDamage(attackDamage);
-            target.hurt(player.damageSources().playerAttack(player), damage);
-            // BOSS 的处决伤害也算「一次处决」：它不会死，易伤层数正好对后续输出生效
-            applyOmenOnExecution(player, target);
-            player.displayClientMessage(Component.translatable(
-                    "isekai.message.assassin_boss_hit", target.getDisplayName(), String.format("%.1f", damage)), true);
-            LOGGER.info("[assassin] boss hit player={} target={} attack={} damage={} animation={}",
-                    player.getGameProfile().getName(), target.getType(), attackDamage, damage, animation);
-            return;
-        }
-
-        // ================================================================
-        // 普通生物处决：优先交给 CombatEvolution 的处决通道，其次「史诗战斗：重生」
-        // ================================================================
-        // 0.5.19：CombatEvolution（net.shelmarow.combat_evolution）的
-        // ExecutionHandler#entityForceExecute 把「选动画 + 算站位 + 命中帧伤害」都做完了，
-        // 而且它的 canExecute 很宽松（存活 + 目标人形骨架 + 手持武器），不像重生的
-        // executeTarget 要求目标停在 BIPED_KNEEL——那条在真机上几乎永远不成立。
-        //
-        // ⚠ 它接手的处决会自己结算伤害，所以成功后**不能再打一次**我们的致命伤害。
-        boolean byCombatEvolution = CombatEvolutionBridge.forceExecute(player, target);
-        if (byCombatEvolution) {
-            // 它的处决动画时长可能比重生的兜底窗口长，按它的 totalTick 再加 10 tick 兜底
-            int fallback = Math.max(AssassinRules.EXECUTION_FALLBACK_TICKS,
-                    CombatEvolutionBridge.executionTicks() + 10);
-            PENDING_FINISH.put(id, new PendingFinish(target.getId(), now + fallback, false));
-            LOGGER.info("[assassin] 处决已交给 CombatEvolution player={} target={} fallback={}t",
-                    player.getGameProfile().getName(), target.getType(), fallback);
-        } else {
-            // 退回重生：它自己做完整套（设抓取目标 → 挪到目标身前 → 挑 *_execute 动画 → 结算）
-            boolean handed = EpicFightBridge.execute(player, target);
-            if (handed) {
-                PENDING_FINISH.put(id, new PendingFinish(target.getId(),
-                        now + AssassinRules.EXECUTION_FALLBACK_TICKS, false));
-                LOGGER.info("[assassin] 处决已交给重生 player={} target={} fallback={}t",
-                        player.getGameProfile().getName(), target.getType(),
-                        AssassinRules.EXECUTION_FALLBACK_TICKS);
-            } else {
-                // 两个通道都不可用：走本模组自己的表现（原地挥击 + 音效 + 粒子 + 致命伤害）
-                playExecutionEffects(player, target);
-                target.hurt(player.damageSources().playerAttack(player), target.getHealth() + 1000.0F);
-                LOGGER.info("[assassin] 处决通道都不可用，走本模组处决 player={} target={} resurrection={} combatevolution={}",
-                        player.getGameProfile().getName(), target.getType(),
-                        EpicFightBridge.statusLine(), CombatEvolutionBridge.statusLine());
-            }
-        }
-
-        // 死兆：对标记目标完成一次处决 → 叠一层易伤 + 减暗影斗篷 5 秒冷却
-        applyOmenOnExecution(player, target);
-        player.displayClientMessage(Component.translatable(
-                "isekai.message.assassin_executed", target.getDisplayName()), true);
-        LOGGER.info("[assassin] executed player={} target={} combatevolution={} resurrection={}",
-                player.getGameProfile().getName(), target.getType(),
-                byCombatEvolution, EpicFightBridge.isResurrectionLoaded());
+        dispatchExecution(player, target, false);
     }
 
-    /**
-     * 处决的「表现层」：挥手 + 暴击音 + 血粒子。
-     *
-     * <p>抽出来是为了让右键处决与瞬影杀共用同一套表现（用户要求复用既有处决口径，
-     * 不新造第二套）。伤害与提示语由调用方决定——右键处决是致命伤害，瞬影杀是攻击力伤害。</p>
-     */
+    private static boolean busy(ServerPlayer player, LivingEntity target) {
+        if (!ACTIVE_EXECUTIONS.containsKey(player.getUUID())
+                && !ACTIVE_EXECUTIONS.containsKey(target.getUUID())) return false;
+        notify(player, "isekai.message.execution_busy");
+        return true;
+    }
+
+    private static boolean dispatchExecution(ServerPlayer player, LivingEntity target, boolean keepStealth) {
+        if (!target.isAlive() || busy(player, target)) return false;
+        Execution run = new Execution(player, target, keepStealth);
+        ACTIVE_EXECUTIONS.put(player.getUUID(), run);
+        ACTIVE_EXECUTIONS.put(target.getUUID(), run);
+        try {
+            EpicFightBridge.ensureBattleMode(player);
+            if (isExecutionBoss(target)) {
+                // 不创建 CE 任务，也不给异形 Boss 套受刑者骨架。
+                run.end = run.start + 20;
+                if (!EpicFightBridge.playPlayerExecutionAnimation(player)) playExecutionEffects(player, target);
+                float damage = AssassinRules.bossExecutionDamage((float) player.getAttributeValue(Attributes.ATTACK_DAMAGE));
+                target.hurt(player.damageSources().playerAttack(player), damage);
+                applyOmenOnExecution(player, target);
+                player.displayClientMessage(Component.translatable("isekai.message.assassin_boss_hit",
+                        target.getDisplayName(), String.format("%.1f", damage)), true);
+                return true;
+            }
+
+            int ticks = CombatEvolutionBridge.forceExecute(player, target);
+            if (ticks == CombatEvolutionBridge.REJECTED) {
+                notify(player, "isekai.message.execution_blocked");
+                return false;
+            }
+            if (ticks == CombatEvolutionBridge.UNSUPPORTED) {
+                playExecutionEffects(player, target);
+                target.hurt(player.damageSources().playerAttack(player), target.getHealth() + 1000.0F);
+            } else {
+                run.nativeTask = true;
+                run.end = run.start + ticks + 5L;
+            }
+            applyOmenOnExecution(player, target);
+            player.displayClientMessage(Component.translatable(
+                    "isekai.message.assassin_executed", target.getDisplayName()), true);
+            return true;
+        } finally {
+            if (run.end == 0 || !target.isAlive()) run.release();
+        }
+    }
+
+    private static void tickExecution(ServerPlayer player) {
+        Execution run = ACTIVE_EXECUTIONS.get(player.getUUID());
+        if (run == null) return;
+        long now = player.level().getGameTime();
+        if (!player.isAlive() || player.isSpectator() || run.player != player || !run.target.isAlive()
+                || run.target.isRemoved() || run.target.level() != player.level() || now >= run.end
+                || (run.nativeTask && now > run.start + 1 && !CombatEvolutionBridge.executing(player, run.target))) {
+            run.release();
+            return;
+        }
+        guardHeight(player, run.anchorY);
+        guardHeight(run.target, run.anchorY);
+    }
+
+    private static void guardHeight(LivingEntity entity, double anchorY) {
+        Vec3 velocity = entity.getDeltaMovement();
+        double rise = entity.getY() - anchorY;
+        if (rise <= 1.5 && velocity.y <= 0.8) return;
+        if (rise > 1.5 && !entity.level().getBlockCollisions(entity,
+                entity.getBoundingBox().move(0, -0.15, 0)).iterator().hasNext()) {
+            double drop = Math.min(0.75, rise);
+            if (!entity.level().getBlockCollisions(entity,
+                    entity.getBoundingBox().expandTowards(0, -drop, 0)).iterator().hasNext()) {
+                entity.teleportTo(entity.getX(), entity.getY() - drop, entity.getZ());
+                entity.fallDistance = 0;
+            }
+        } else if (velocity.y <= 0.8) return;
+        if (velocity.y > 0) {
+            entity.setDeltaMovement(velocity.x, 0, velocity.z);
+            entity.hurtMarked = true;
+        }
+    }
+
     private static void playExecutionEffects(ServerPlayer player, LivingEntity target) {
         player.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
         player.level().playSound(null, target.blockPosition(),
                 net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_CRIT,
                 net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 0.55F);
         if (player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-            serverLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT,
+            serverLevel.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                    net.minecraft.core.particles.ParticleTypes.BLOCK,
+                    net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState()),
                     target.getX(), target.getY() + target.getBbHeight() * 0.6D, target.getZ(),
                     18, 0.25D, 0.3D, 0.25D, 0.12D);
         }
@@ -982,19 +684,7 @@ public final class AssassinHandler {
      * @return 投出的飞刀数（0 = 范围内没有别的生物，动作照放、不掉伤害到玩家自己）
      */
     private static int calamitySwarm(ServerPlayer player) {
-        return calamitySwarm(player, AssassinRules.calamityDamage(
-                (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE)));
-    }
-
-    /**
-     * 同一次投掷，但<b>每把刀的伤害由调用方决定</b>（极限切割的半额 / 全额要用到）。
-     *
-     * <p>只把「伤害怎么算」参数化，投掷动作、范围、友善过滤、飞刀实体全部与原来同一条实现——
-     * 不为了一个新技能复制一份群袭代码。</p>
-     *
-     * @param damage 每把飞刀命中时结算的伤害
-     */
-    private static int calamitySwarm(ServerPlayer player, float damage) {
+        float damage = AssassinRules.calamityDamage((float) player.getAttributeValue(Attributes.ATTACK_DAMAGE));
         // 表现层：先试重生的投掷动作（不同版本字段名不一致，探测不到就退回原版挥臂），
         // 再补一记「嗖」的音效。动画与音效都不影响伤害结算。
         // 表现层：投掷动作是 EF 的动作资源（0.5.21 起用重生的 THROW_SKILL / EF 的标枪投掷），
@@ -1034,8 +724,8 @@ public final class AssassinHandler {
     /**
      * 瞬影杀 / 处决动画期间的「保护窗口」：uuid → 到期刻。
      *
-     * <p>击杀分支要求「本次处决不破除隐身」，而 {@link #onDealDamage} 会在任意伤害后破影。
-     * 处决动画的伤害可能落在后续 tick，所以这里存的是<b>到期刻</b>而不是一个同步开关：
+     * <p>击杀分支要求「本次飞刀不破除隐身」，而 {@link #onDealDamage} 会在任意伤害后破影。
+     * 飞刀伤害可能落在后续 tick，所以这里存的是<b>到期刻</b>而不是一个同步开关：
      * 窗口内那个监听器让路，过期自然失效（不会因为异常把玩家永久变成免破影）。</p>
      */
     private static final Map<UUID, Long> BLINK_IN_PROGRESS = new HashMap<>();
@@ -1052,7 +742,7 @@ public final class AssassinHandler {
      * <ol>
      *   <li>把玩家直接瞬移到准星瞄准目标的背后；</li>
      *   <li>对目标造成一次等同于玩家攻击力的伤害；</li>
-     *   <li>若这次伤害足以击杀目标 → 触发处决表现、<b>不破除隐身</b>、冷却清零（可立即再用）；</li>
+     *   <li>若这次伤害足以击杀目标 → 尝试处决，保留隐身，确认目标死亡后清零冷却；</li>
      *   <li>若不足以击杀 → 走既有「造成伤害致影子状态破除」的 {@link #breakStealth} 路径与提示。</li>
      * </ol>
      *
@@ -1120,7 +810,7 @@ public final class AssassinHandler {
             return;
         }
 
-        // 先进入冷却；击杀分支会把它刷新成「立刻可用」（需求第 3 条）
+        if (busy(player, target)) return;
         PlayerData.setBlinkReady(player, now + AssassinRules.BLINK_COOLDOWN_TICKS);
 
         teleportBehind(player, target);
@@ -1147,41 +837,11 @@ public final class AssassinHandler {
                         player.getGameProfile().getName(), target.getType(), thrown);
                 return;
             }
-            // 0.5.20：击杀分支走 CombatEvolution 的「背刺」入口（tryAssassinate）——
-            // 瞬影杀的语义就是「瞬移到目标背后一击必杀」，与它的背刺（背后 60°、≤2 格）天然对齐：
-            // 用它自带的 getAssassinationType 动画组、自己算站位与朝向、自己结算命中帧伤害。
-            // ⚠ 它要求玩家在 EF 战斗模式且 canUseSkill/canBasicAttack，所以先 ensureBattleMode。
-            // 失败（目标已锁定玩家 / 不是人形骨架 / 通道缺失）就退回下面的原流程。
-            EpicFightBridge.ensureBattleMode(player);
-            if (CombatEvolutionBridge.tryAssassinate(player)) {
-                int guard = Math.max(AssassinRules.CALAMITY_WATCH_TICKS,
-                        CombatEvolutionBridge.executionTicks() + 10);
-                protectStealth(player, now + guard);
-                PENDING_FINISH.put(player.getUUID(), new PendingFinish(target.getId(),
-                        now + Math.max(AssassinRules.EXECUTION_FALLBACK_TICKS,
-                                CombatEvolutionBridge.executionTicks() + 10), true));
-                PlayerData.setBlinkReady(player, now);   // 击杀分支奖励（lethal 预判，兜底会验尸）
-                player.displayClientMessage(Component.translatable(
-                        "isekai.message.blink_kill", target.getDisplayName()), true);
-                LOGGER.info("[assassin] 瞬影杀击杀 → CombatEvolution 背刺 player={} target={} 保护窗口={}t",
-                        player.getGameProfile().getName(), target.getType(), guard);
-                return;
+            if (dispatchExecution(player, target, true)) {
+                Execution run = ACTIVE_EXECUTIONS.get(player.getUUID());
+                BLINK_KILL_WATCH.put(player.getUUID(), new BlinkKillWatch(target.getId(),
+                        run == null ? now + 1 : run.end));
             }
-            // 足以击杀 → 交给「史诗战斗：重生」的处决：它会挑 *_execute 动画、给目标播
-            // *_executed 并在命中帧结算伤害，也就是玩家看到的「处决动画」。
-            // 保护窗口覆盖整个兜底时长：处决伤害可能落在后续 tick，不能只包住这一次调用。
-            protectStealth(player, now + AssassinRules.EXECUTION_FALLBACK_TICKS);
-            // ⚠ 延迟 1 tick 再调：刚才的 teleportTo 会让 EF 侧的位置同步还没完成，
-            //   同一 tick 调处决的话动画会被打断（真机：只有传送 + 一刀，没有处决动作）。
-            PENDING_BLINK_EXEC.put(player.getUUID(), new PendingBlinkExecute(
-                    target.getId(), now + 1L, now + AssassinRules.EXECUTION_FALLBACK_TICKS, false));
-            PlayerData.setBlinkReady(player, now);
-            player.displayClientMessage(Component.translatable(
-                    "isekai.message.blink_kill", target.getDisplayName()), true);
-            LOGGER.info("[assassin] 瞬影杀击杀 player={} target={} damage={} 影子状态保持 冷却已刷新",
-                    player.getGameProfile().getName(), target.getType(), damage);
-            LOGGER.info("[assassin] 瞬影杀处决已排入下一 tick player={} target={}",
-                    player.getGameProfile().getName(), target.getType());
         } else {
             // 不足以击杀：一次普通伤害；破影交给既有路径（窗口只留 1 tick，恰好覆盖这次 hurt）
             protectStealth(player, now + 1L);
@@ -1401,7 +1061,7 @@ public final class AssassinHandler {
     /**
      * 标记目标死亡/被移除时结束标记并转入冷却。
      *
-     * <p>处决伤害可能是异步结算的（重生动画命中帧、瞬影杀延迟结算），所以不能只在
+     * <p>处决伤害可能是异步结算的（CE 动画命中帧），所以不能只在
      * 「调处决的那一刻」判断目标死没死；每 tick 兜一次才能保证「僵尸处决完 → 换焰魔」时
      * 状态不是卡在标记中，而是变成 60 秒冷却（按用户口径：目标死亡即进入冷却）。</p>
      *
@@ -1573,114 +1233,7 @@ public final class AssassinHandler {
                 String.format("%.2f", x), String.format("%.2f", y), String.format("%.2f", z));
     }
 
-    /**
-     * 处理「瞬影杀击杀 → 延后 1 tick 交重生处决」的预约。
-     *
-     * <p>隔这一 tick 是为了等 EF 处理完瞬移的位置同步；同一 tick 调处决会被打断成普通攻击。</p>
-     */
-    private static void tickPendingBlinkExecute(ServerPlayer player) {
-        UUID id = player.getUUID();
-        PendingBlinkExecute pending = PENDING_BLINK_EXEC.get(id);
-        if (pending == null) {
-            return;
-        }
-        long now = player.level().getGameTime();
-        if (now < pending.dueTick()) {
-            return;
-        }
-        // ⚠ 只有「超时」与「目标没了」才丢弃预约。「玩家还不能出招」必须保留、下一 tick 重试，
-        //   否则一次不 ready 就把这次处决永久丢掉——真机就是这么静默消失的（日志停在「已让目标进入跪地」）。
-        if (now > pending.expireTick()) {
-            PENDING_BLINK_EXEC.remove(id);
-            return;
-        }
-        if (!(player.level().getEntity(pending.targetEntityId()) instanceof LivingEntity target)
-                || !target.isAlive()) {
-            PENDING_BLINK_EXEC.remove(id);
-            return;   // 目标已经被别的伤害收掉，不用再演
-        }
-        // 0.5.16：排队期间玩家可能刚学会灾兆群袭（命令 / 技能点卷轴）。
-        // 以「真正执行这一刻」的路由为准——本流派自己的处决（右键 / 瞬影杀击杀 / 这里排队的）
-        // 一律换成飞刀（0.5.17 起含 boss）；第三方（重生因耐力条清空自己触发的处决）
-        // 不经过这个方法，所以不受影响。
-        if (AssassinRules.executionRoute(
-                SkillEffects.hasCalamitySwarm(SkillTreeData.learned(player)))
-                == AssassinRules.ExecutionRoute.CALAMITY_SWARM) {
-            PENDING_BLINK_EXEC.remove(id);
-            protectStealth(player, now + AssassinRules.CALAMITY_WATCH_TICKS);
-            int thrown = calamitySwarm(player);
-            BLINK_KILL_WATCH.put(id, new BlinkKillWatch(target.getId(),
-                    now + AssassinRules.CALAMITY_WATCH_TICKS));
-            float each = AssassinRules.calamityDamage(
-                    (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE));
-            player.displayClientMessage(Component.translatable(
-                    "isekai.message.calamity_swarm", thrown, String.format("%.1f", each)), true);
-            LOGGER.info("[assassin] 排队中的处决改走灾兆群袭 player={} target={} thrown={} damageEach={}",
-                    player.getGameProfile().getName(), target.getType(), thrown, each);
-            return;
-        }
-        // 玩家可能还停在上一刀的挥砍动作里：EF 的 canBasicAttack() 为 false 时
-        // executeTarget 会直接 return（静默），表现就是「只砍一刀、没有处决」。
-        if (!EpicFightBridge.isReadyToAct(player)) {
-            return;   // 保留预约、下一 tick 重试
-        }
-
-        // 先让目标跪地并停掉 AI，等过渡结束（2 tick）再调处决：
-        // 1) EF 播动画会先挂 LinkAnimation 过渡，同一 tick 读到的不是 StaticAnimation；
-        // 2) 僵尸 AI 每 tick 覆盖姿态，不停 AI 的话 kneel 永远进不去。
-        if (!pending.kneelStarted()) {
-            EpicFightBridge.makeExecutable(target);
-            PENDING_BLINK_EXEC.put(id, new PendingBlinkExecute(
-                    target.getId(), now + 2L, pending.expireTick(), true));
-            LOGGER.info("[assassin] 已让目标进入跪地，等过渡结束后演处决 player={} target={}",
-                    player.getGameProfile().getName(), target.getType());
-            return;
-        }
-        PENDING_BLINK_EXEC.remove(id);
-
-        // ⚠ 这里绝对不能再调 makeExecutable：刚等完过渡又重播一次，等于把动画重新打成
-        //   LinkAnimation（真机就是因此在 kneelStarted 之后仍然 kneelMatch=false）。
-        if (EpicFightBridge.isKneeling(target)) {
-            // 条件齐了：切战斗模式后交给重生，让它自己挑动画并结算伤害
-            EpicFightBridge.ensureBattleMode(player);
-            LOGGER.info("[assassin] 处决前置诊断 {}", EpicFightBridge.diagnose(player, target));
-            boolean handed = EpicFightBridge.execute(player, target);
-            if (handed) {
-                applyOmenOnExecution(player, target);
-                PENDING_FINISH.put(id, new PendingFinish(target.getId(),
-                        now + AssassinRules.EXECUTION_FALLBACK_TICKS, true));
-                LOGGER.info("[assassin] 瞬影杀处决动画已发起 player={} target={} fallback={}t 影子状态保持",
-                        player.getGameProfile().getName(), target.getType(),
-                        AssassinRules.EXECUTION_FALLBACK_TICKS);
-                return;
-            }
-            LOGGER.info("[assassin] 重生处决调用失败，改为手动播动画 player={} target={}",
-                    player.getGameProfile().getName(), target.getType());
-        }
-
-        // 重生前置始终不满足（真机：目标永远停在 LinkAnimation，isAnimationValid 恒 false）
-        // → 直接播它注册好的处决动画，自己结算伤害。视觉与右键处决同一套资源。
-        EpicFightBridge.ensureBattleMode(player);
-        applyOmenOnExecution(player, target);
-        boolean played = EpicFightBridge.playExecutionAnimation(player, target);
-        LOGGER.warn("[assassin] 重生前置未满足，手动播处决动画 player={} target={} played={}",
-                player.getGameProfile().getName(), target.getType(), played);
-        if (!played) {
-            playExecutionEffects(player, target);
-        }
-        // 伤害延后到动画快结束时结算：立刻打死会让处决动作被打断。
-        // keepStealth=true：补刀也不破影。
-        PENDING_FINISH.put(id, new PendingFinish(target.getId(), now + 20L, true));
-    }
-
-    /**
-     * 瞬影杀击杀分支「改投飞刀」之后的真死验证：目标在窗口内死了 → 冷却清零（可立即再用）。
-     *
-     * <p>为什么不能沿用「lethal 预判即清零」：{@code AssassinRules.isLethal} 只是<b>下界估算</b>
-     * （目标有护甲/抗性时实际伤害更低），而飞刀还要再走一次 {@code hurt}。预判成功但目标没死时
-     * 刷新冷却等于白送一次瞬影杀。这里等飞刀真的打到再说：窗口（{@link AssassinRules#CALAMITY_WATCH_TICKS}）
-     * 内目标死亡就刷新，没死就按普通冷却走。</p>
-     */
+    /** 仅实际死亡刷新瞬影杀，不把 CE 拒绝或超时算作击杀。 */
     private static void tickBlinkKillWatch(ServerPlayer player) {
         UUID id = player.getUUID();
         BlinkKillWatch watch = BLINK_KILL_WATCH.get(id);
@@ -1688,64 +1241,34 @@ public final class AssassinHandler {
             return;
         }
         long now = player.level().getGameTime();
-        if (player.level().getEntity(watch.targetEntityId()) instanceof LivingEntity target && target.isAlive()) {
+        if (!(player.level().getEntity(watch.targetEntityId()) instanceof LivingEntity target)) {
+            BLINK_KILL_WATCH.remove(id);
+            return;
+        }
+        if (target.isAlive()) {
             if (now < watch.expireTick()) {
-                return;   // 飞刀还在飞
+                return;
             }
             BLINK_KILL_WATCH.remove(id);
             LOGGER.info("[assassin] 瞬影杀击杀验证：目标仍存活，冷却按普通规则走 player={}",
                     player.getGameProfile().getName());
             return;
         }
-        // 目标已死（或已被移除）→ 击杀成立，冷却清零
+        // 目标已死→ 击杀成立，冷却清零
         BLINK_KILL_WATCH.remove(id);
         PlayerData.setBlinkReady(player, now);
+        if (isStealthActive(player)) {
+            player.displayClientMessage(Component.translatable("isekai.message.blink_kill", target.getDisplayName()), true);
+        }
         LOGGER.info("[assassin] 瞬影杀击杀验证通过（目标已死）→ 冷却清零 player={}",
                 player.getGameProfile().getName());
     }
 
-    /**
-     * 兜底：重生处决「接了但没生效」时补刀。
-     *
-     * <p>重生的 {@code executeTarget} 是 void 且内部有前置条件（最常见的是玩家不在 EF 战斗状态，
-     * {@code getEntityState().canBasicAttack()} 为 false），不满足就静默什么都不做。这里在
-     * {@link AssassinRules#EXECUTION_FALLBACK_TICKS} 之后检查一次：目标还活着就自己补一刀，
-     * 保证「按了处决一定有结果」。目标已经死了就什么都不做——让它把动画播完。</p>
-     */
-    private static void tickPendingFinish(ServerPlayer player) {
-        UUID id = player.getUUID();
-        PendingFinish pending = PENDING_FINISH.get(id);
-        if (pending == null) {
-            return;
-        }
-        long now = player.level().getGameTime();
-        if (now < pending.expireTick()) {
-            return;
-        }
-        PENDING_FINISH.remove(id);
-        if (!(player.level().getEntity(pending.targetEntityId()) instanceof LivingEntity target)) {
-            return;
-        }
-        if (!target.isAlive()) {
-            return;   // 重生已经处决掉了，正常路径
-        }
-        // 瞬影杀的处决要保隐身：补刀同样开一个 1 tick 的保护窗口，别让这一刀把影子状态破掉
-        if (pending.keepStealth()) {
-            protectStealth(player, now + 1L);
-        }
-        target.hurt(player.damageSources().playerAttack(player), target.getHealth() + 1000.0F);
-        player.displayClientMessage(Component.translatable(
-                "isekai.message.assassin_executed", target.getDisplayName()), true);
-        if (pending.keepStealth()) {
-            // 瞬影杀手动播完处决动画后的收尾结算：不是「重生失效」，别打误导性的 WARN
-            LOGGER.info("[assassin] 瞬影杀处决收尾：动画结束，结算击杀 target={}", target.getType());
-        } else {
-            LOGGER.warn("[assassin] 重生处决未生效（多半是玩家不在 EF 战斗状态），已补刀 target={}",
-                    target.getType());
-        }
+    // 补齐 CE 的 Forge Boss 标签和本服配置，不改变其它职业共用的血量规则。
+    static boolean isExecutionBoss(LivingEntity target) {
+        return target.getType().is(net.minecraftforge.common.Tags.EntityTypes.BOSSES)
+                || BossProgressionHandler.isBossEntity(target);
     }
-
-
 
     /** boss 判定：末影龙 / 凋灵，或最大生命达到阈值。 */
     public static boolean isBoss(LivingEntity entity) {
@@ -1806,6 +1329,8 @@ public final class AssassinHandler {
     @SubscribeEvent
     public static void onDealDamage(LivingHurtEvent event) {
         if (event.getSource().getEntity() instanceof ServerPlayer player && event.getEntity() != player) {
+            Execution run = ACTIVE_EXECUTIONS.get(player.getUUID());
+            if (run != null && run.keepStealth && run.target == event.getEntity()) return;
             breakUnlessProtected(player, "damage");
         }
     }
@@ -1832,6 +1357,7 @@ public final class AssassinHandler {
         PlayerData.setInstinctActive(player, instinct);
         boolean active = isStealthActive(player);
         if (active) {
+            EXTREME_SLASHES.remove(player.getUUID());
             maintainStealth(player);
         } else if (before) {
             releaseInvisibility(player);
@@ -1991,9 +1517,9 @@ public final class AssassinHandler {
         OWN_EFFECTS.remove(id);
         LAST_NOTIFY.remove(id);
         LAST_EXECUTION.remove(id);
-        PENDING_FINISH.remove(id);
+        Execution run = ACTIVE_EXECUTIONS.get(id);
+        if (run != null) run.release();
         BLINK_KILL_WATCH.remove(id);
-        PENDING_BLINK_EXEC.remove(id);
         EXTREME_SLASHES.remove(id);
         BLINK_IN_PROGRESS.remove(id);
         OMEN_MARKS.remove(id);
@@ -2013,9 +1539,8 @@ public final class AssassinHandler {
         OWN_EFFECTS.clear();
         LAST_NOTIFY.clear();
         LAST_EXECUTION.clear();
-        PENDING_FINISH.clear();
+        ACTIVE_EXECUTIONS.clear();
         BLINK_KILL_WATCH.clear();
-        PENDING_BLINK_EXEC.clear();
         EXTREME_SLASHES.clear();
         BLINK_IN_PROGRESS.clear();
         OMEN_MARKS.clear();

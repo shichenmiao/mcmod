@@ -120,8 +120,6 @@ public final class ClientForgeEvents {
         // 刺客连击流资源（影点 / 残影 / 影舞剩余）：与血池同生命周期，
         // 不清的话换存档后 HUD 会先闪一帧上一局的影点与残影数。
         ClientAssassinComboData.reset();
-        // 极限切割的招架窗口是本地 tick：不清的话换存档后 1.5 秒内的右键会被旧的窗口吃掉
-        ClientExtremeSlashWindow.reset();
         // 剑士共享基础层资源（盾势 / 剑势 / 刃上限 / 余震 / 壁垒誓约 / 不动要塞）：与血池同生命周期。
         // 不清的话换存档后 HUD 会先闪一帧上一局的盾势与剑势格数。
         ClientSwordsmanData.reset();
@@ -377,19 +375,6 @@ public final class ClientForgeEvents {
                 LOGGER.debug("[client] 侧键4 + 右键：后跳射击");
                 NetworkHandler.sendToServer(new CastSkillPacket(Action.BACKSTEP_SHOT, false));
             }
-        }
-        // 极限切割的招架输入（0.5.28）：服务端确认处决动画开始后，窗口内再按一次右键 = 招架。
-        //
-        // 为什么不用「格挡姿态」：处决动画是 EF 的 AttackAnimation，状态里 INACTION=true，
-        // 玩家按不出格挡，完美格挡组的事件也就不会来（真机日志两次处决全 HALF、零招架信号）。
-        // 所以这里直接读右键的物理边沿，把这次按键转成招架请求；0.4 / 0.7 秒的分档由服务端按游戏刻判。
-        //
-        // 条件里带 !shadowHeld：按住侧键4 的那一下已经在上面走「组合键」分支发过包了，
-        // 这里只管「没按侧键、单纯再按右键」的招架输入。
-        if (ClientExtremeSlashWindow.isOpen() && useDown && !useEdgeHandled && !shadowHeld) {
-            useEdgeHandled = true;
-            LOGGER.debug("[client] 极限切割窗口内右键：发送招架请求");
-            NetworkHandler.sendToServer(new ExtremeSlashPacket());
         }
         if (!useDown) {
             useEdgeHandled = false;
@@ -658,7 +643,6 @@ public final class ClientForgeEvents {
      *   <li>{@link Action#GLUTTONOUS_BLOOD}（狂战士承伤流）：按住侧键4 + 右键即归技能，
      *       取消这次交互，避免同一个右键又去开箱子 / 喂宠物 / 放方块；</li>
      *   <li>{@link Action#EXTREME_SLASH}（刺客潜行流）：仅在显形时取消；</li>
-     *   <li>极限切割招架窗口内：无条件取消（这一下要留给招架）。</li>
      * </ul>
      */
     @SubscribeEvent
@@ -684,14 +668,6 @@ public final class ClientForgeEvents {
         // 使用物品 / 交互语义，真正的施放在 onClientTick 的按下边沿发一次。
         // 与极限切割同一个坑：不取消的话同一个右键会又开后跳又开箱子 / 喂宠物。
         if (shadowHeld && rightSlot == Action.BACKSTEP_SHOT) {
-            event.setSwingHand(false);
-            event.setCanceled(true);
-            return;
-        }
-        // 极限切割的招架窗口内：这一下右键要留给招架（onClientTick 读物理边沿发请求），
-        // 先取消它的「使用物品 / 交互」语义，免得同一个右键又去开箱子、喂宠物、放方块。
-        // 放在组合键判断之前：按住侧键4 的情况上面已由组合键分支接管，这里兜住「只按右键」的招架输入。
-        if (ClientExtremeSlashWindow.isOpen()) {
             event.setSwingHand(false);
             event.setCanceled(true);
             return;

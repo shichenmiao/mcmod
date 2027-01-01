@@ -557,31 +557,16 @@ public final class AssassinChecks {
         check("瞬时影杀击杀验证真的接进了 tick（字节码常量池命中 tickBlinkKillWatch）",
                 handlerPool.contains("tickBlinkKillWatch"), "没接上 → 冷却不会被清零");
 
-        // ---- 0.5.16：本流派「所有」处决入口都要受路由保护 ----
-        // 字节码常量池只能证明「类里引用了 executionRoute」，分不清是哪个方法用的，
-        // 所以这一组改读源码：按方法名切出 tickPendingBlinkExecute 的方法体单独检查。
-        // ⚠ 前提：selfCheck 由 Gradle 在工程根目录运行（`gradlew selfCheck` 的默认工作目录）。
         String handlerSource = readSource(
                 "src/main/java/com/example/isekai_life/skill/AssassinHandler.java");
         check("源码可读（selfCheck 需在工程根目录运行）", handlerSource != null,
                 "读不到 AssassinHandler.java");
         if (handlerSource != null) {
-            int methodStart = handlerSource.indexOf("private static void tickPendingBlinkExecute");
-            int nextMethod = methodStart < 0 ? -1
-                    : handlerSource.indexOf("private static void ", methodStart + 10);
-            String body = methodStart < 0 ? ""
-                    : handlerSource.substring(methodStart, nextMethod > methodStart ? nextMethod : handlerSource.length());
-            check("排队中的瞬影杀处决也走灾兆路由（tickPendingBlinkExecute 内引用 executionRoute）",
-                    body.contains("executionRoute"),
-                    "漏了这条入口 → 排队期间学会技能仍会播处决");
-
-            // 本流派调用「重生处决入口」的地方必须只有两处：右键处决 + 瞬影杀排队。
-            // 以后谁再新开一个处决入口而忘了接灾兆路由，这条会先红。
-            long executeCalls = handlerSource.lines()
-                    .filter(line -> line.contains("EpicFightBridge.execute("))
-                    .count();
-            check("本流派调用重生处决的入口恰好 2 处（右键 / 瞬影杀排队）",
-                    executeCalls == 2L, "实际 " + executeCalls + " 处");
+            check("瞬影杀斩杀走统一处决，保留隐身",
+                    handlerSource.contains("dispatchExecution(player, target, true)"), "未接入");
+            check("不再强制下跪、延迟补刀或调用重生处决",
+                    !handlerSource.contains("PENDING_BLINK_EXEC") && !handlerSource.contains("PENDING_FINISH")
+                            && !handlerSource.contains("EpicFightBridge.execute("), "遗留处决链");
         }
 
         // ---- 0.5.18：右键不能再叠第三方（重生）自己的处决 ----
@@ -610,44 +595,24 @@ public final class AssassinChecks {
         check("拦截同时覆盖背刺与正面处决两个入口（只拦一个仍会被它处决）",
                 ceMixin != null && ceMixin.contains("tryAssassinate") && ceMixin.contains("tryExecute"),
                 "只拦了一个入口");
-        check("拦截条件用「学了灾兆群袭」（源码含 hasCalamitySwarm）",
-                ceMixin != null && ceMixin.contains("hasCalamitySwarm"), "条件不对");
-
-        boolean hasForceExecute = false;
-        boolean hasAnimationOnly = false;
-        for (java.lang.reflect.Method method : CombatEvolutionBridge.class.getDeclaredMethods()) {
-            if (method.getName().equals("forceExecute") && method.getParameterCount() == 2) {
-                hasForceExecute = true;
-            }
-            if (method.getName().equals("playExecutionAnimationOnly") && method.getParameterCount() == 2) {
-                hasAnimationOnly = true;
-            }
-        }
-        check("CombatEvolutionBridge 暴露 forceExecute(玩家, 目标)", hasForceExecute, "签名不对");
-        check("CombatEvolutionBridge 暴露 playExecutionAnimationOnly(玩家, 目标)", hasAnimationOnly, "签名不对");
-
-        boolean hasAssassinate = false;
-        for (java.lang.reflect.Method method : CombatEvolutionBridge.class.getDeclaredMethods()) {
-            if (method.getName().equals("tryAssassinate") && method.getParameterCount() == 1) {
-                hasAssassinate = true;
-            }
-        }
-        check("CombatEvolutionBridge 暴露 tryAssassinate(玩家)（瞬影杀走背刺入口）", hasAssassinate, "签名不对");
-
-        String ceHandlerSrc = readSource("src/main/java/com/example/isekai_life/skill/AssassinHandler.java");
-        long ceCalls = ceHandlerSrc == null ? 0L : ceHandlerSrc.lines()
-                .filter(line -> line.contains("CombatEvolutionBridge.forceExecute("))
-                .count();
-        check("右键处决走 forceExecute（恰好 1 处）", ceCalls == 1L, "实际 " + ceCalls + " 处");
-        long assassinateCalls = ceHandlerSrc == null ? 0L : ceHandlerSrc.lines()
-                .filter(line -> line.contains("CombatEvolutionBridge.tryAssassinate("))
-                .count();
-        check("瞬影杀击杀走 tryAssassinate（恰好 1 处）", assassinateCalls == 1L,
-                "实际 " + assassinateCalls + " 处");
-        check("boss 只播它的动画、不进它的处决任务（否则 boss 会被真处决）",
-                ceHandlerSrc != null
-                        && ceHandlerSrc.contains("CombatEvolutionBridge.playExecutionAnimationOnly("),
-                "boss 可能被真处决");
+        check("全局禁背刺，仅灾兆拦正面",
+                ceMixin != null && ceMixin.indexOf("callback.setReturnValue(false)") >= 0
+                        && ceMixin.indexOf("callback.setReturnValue(false)") < ceMixin.indexOf("tryExecute")
+                        && ceMixin.indexOf("shouldBlock(player)") > ceMixin.indexOf("tryExecute")
+                        && ceMixin.contains("hasCalamitySwarm"), "拦截条件错误");
+        String ce = readSource("src/main/java/com/example/isekai_life/skill/CombatEvolutionBridge.java");
+        check("CE 背刺四参、骨架预检与 Boss 隔离", ce != null && ce.contains("isTargetSupported")
+                && ce.contains("ASSASSINATION_DAGGER_TYPE") && ce.contains("player, target, false, type")
+                && ce.contains("AssassinHandler.isExecutionBoss(target)"), "桥接契约不匹配");
+        check("拒绝处决与不支持目标分流", handlerSource != null
+                && handlerSource.contains("CombatEvolutionBridge.REJECTED")
+                && handlerSource.contains("CombatEvolutionBridge.UNSUPPORTED")
+                && handlerSource.contains("execution_blocked"), "禁止失败补刀");
+        check("双方互斥并监控高度", handlerSource != null
+                && handlerSource.contains("ACTIVE_EXECUTIONS.put(player.getUUID(), run)")
+                && handlerSource.contains("ACTIVE_EXECUTIONS.put(target.getUUID(), run)")
+                && handlerSource.contains("guardHeight(run.target, run.anchorY)")
+                && handlerSource.contains("guardHeight(player, run.anchorY)"), "缺少锁或高度守卫");
 
         // ---- 0.5.21：投掷动作要用真实存在的资源（上一版猜的 DAGGER_THROW 在真机上不存在）----
         String bridgeSrc = readSource("src/main/java/com/example/isekai_life/skill/EpicFightBridge.java");
@@ -676,15 +641,8 @@ public final class AssassinChecks {
                 "提示没有门槛，会打扰普通右键");
     }
 
-    /**
-     * 极限切割（第七天赋，0.5.24）：节点结构、可学性、0.4/0.7 秒窗口归属、半额/全额伤害、
-     * 「勉强一次」的冷却、以及与既有链路的接线。
-     *
-     * <p>这一组断言就是验收标准的机器版：显形处决默认半额、0.4 秒内招架全额 + 隐身、
-     * 0.4–0.7 秒招架全额、超过 0.7 秒仍是半额。</p>
-     */
     private static void checkExtremeSlash() {
-        final AssassinRules.ExtremeSlashOutcome half = AssassinRules.ExtremeSlashOutcome.HALF;
+        var expired = AssassinRules.ExtremeSlashOutcome.EXPIRED;
         final AssassinRules.ExtremeSlashOutcome parry = AssassinRules.ExtremeSlashOutcome.PARRY;
         final AssassinRules.ExtremeSlashOutcome perfect = AssassinRules.ExtremeSlashOutcome.PERFECT;
 
@@ -730,69 +688,11 @@ public final class AssassinChecks {
                 SkillTreeRules.canLearn(node, BloodOath.ASSASSIN, cloakOnly, 5).failure()
                         == SkillTreeRules.Failure.MISSING_PREREQUISITE, "判定不对");
 
-        // ---- 窗口口径：0.7 秒 = 14 tick，其中 0.4 秒 = 8 tick 是完美 ----
-        check("招架窗口 = 0.7 秒 = 14 tick", AssassinRules.EXTREME_SLASH_PARRY_WINDOW_TICKS == 14,
-                String.valueOf(AssassinRules.EXTREME_SLASH_PARRY_WINDOW_TICKS));
-        check("完美招架窗口 = 0.4 秒 = 8 tick", AssassinRules.EXTREME_SLASH_PERFECT_WINDOW_TICKS == 8,
-                String.valueOf(AssassinRules.EXTREME_SLASH_PERFECT_WINDOW_TICKS));
-        check("完美窗口严格短于招架窗口",
-                AssassinRules.EXTREME_SLASH_PERFECT_WINDOW_TICKS
-                        < AssassinRules.EXTREME_SLASH_PARRY_WINDOW_TICKS, "两个窗口一样长");
-
-        // ---- 判定归属：0.4 内完美 / 0.4–0.7 招架 / 超过 0.7 半额（两端都含）----
-        check("第 0 tick 完美 → PERFECT",
-                AssassinRules.extremeSlashOutcome(0, true) == perfect,
-                String.valueOf(AssassinRules.extremeSlashOutcome(0, true)));
-        check("第 8 tick 完美 → PERFECT（0.4 秒边界含）",
-                AssassinRules.extremeSlashOutcome(8, true) == perfect,
-                String.valueOf(AssassinRules.extremeSlashOutcome(8, true)));
-        check("第 9 tick 完美 → PARRY（0.4–0.7 秒区间只给全额，不给隐身）",
-                AssassinRules.extremeSlashOutcome(9, true) == parry,
-                String.valueOf(AssassinRules.extremeSlashOutcome(9, true)));
-        check("第 14 tick 招架 → PARRY（0.7 秒边界含）",
-                AssassinRules.extremeSlashOutcome(14, false) == parry,
-                String.valueOf(AssassinRules.extremeSlashOutcome(14, false)));
-        check("第 15 tick 招架 → HALF（超过 0.7 秒只结算半额）",
-                AssassinRules.extremeSlashOutcome(15, false) == half,
-                String.valueOf(AssassinRules.extremeSlashOutcome(15, false)));
-        check("第 0 tick 普通招架 → PARRY（0.4 内非完美：全额但不隐身）",
-                AssassinRules.extremeSlashOutcome(0, false) == parry,
-                String.valueOf(AssassinRules.extremeSlashOutcome(0, false)));
-        check("负 elapsed → HALF（防御性）",
-                AssassinRules.extremeSlashOutcome(-1, true) == half,
-                String.valueOf(AssassinRules.extremeSlashOutcome(-1, true)));
-        check("判定只升不降：HALF 不会覆盖 PARRY / PERFECT",
-                AssassinRules.betterOf(parry, half) == parry
-                        && AssassinRules.betterOf(perfect, parry) == perfect
-                        && AssassinRules.betterOf(half, parry) == parry,
-                "会被低级结果盖掉");
-
-        // ---- 伤害：正常处决 = 攻击力 ×3，半额 = ×1.5；灾兆 = ×2 / 半额 ×1 ----
-        check("半额 = 攻击力 ×1.5（10 → 15）",
-                close(AssassinRules.extremeSlashDamage(10.0F, half), 15.0D),
-                String.valueOf(AssassinRules.extremeSlashDamage(10.0F, half)));
-        check("招架成功 = 正常处决 = 攻击力 ×3（10 → 30）",
-                close(AssassinRules.extremeSlashDamage(10.0F, parry), 30.0D),
-                String.valueOf(AssassinRules.extremeSlashDamage(10.0F, parry)));
-        check("完美招架 = 正常处决 = 攻击力 ×3（10 → 30）",
-                close(AssassinRules.extremeSlashDamage(10.0F, perfect), 30.0D),
-                String.valueOf(AssassinRules.extremeSlashDamage(10.0F, perfect)));
-        check("半额正好是正常处决的一半",
-                close(AssassinRules.extremeSlashDamage(7.0F, half) * 2.0D,
-                        AssassinRules.extremeSlashDamage(7.0F, parry)),
-                "不是一半");
-        check("灾兆群袭：半额每把 = 攻击力 ×1（10 → 10）",
-                close(AssassinRules.extremeSlashCalamityDamage(10.0F, half), 10.0D),
-                String.valueOf(AssassinRules.extremeSlashCalamityDamage(10.0F, half)));
-        check("灾兆群袭：招架成功 / 完美每把 = 攻击力 ×2（10 → 20）",
-                close(AssassinRules.extremeSlashCalamityDamage(10.0F, parry), 20.0D)
-                        && close(AssassinRules.extremeSlashCalamityDamage(10.0F, perfect), 20.0D),
-                "倍率不对");
-        check("SkillEffects：正常倍率 3.0 / 半额 1.5",
-                close(SkillEffects.ASSASSIN_EXTREME_SLASH_DAMAGE_MULTIPLIER, 3.0D)
-                        && close(SkillEffects.ASSASSIN_EXTREME_SLASH_HALF_DAMAGE_MULTIPLIER, 1.5D),
-                SkillEffects.ASSASSIN_EXTREME_SLASH_DAMAGE_MULTIPLIER + " / "
-                        + SkillEffects.ASSASSIN_EXTREME_SLASH_HALF_DAMAGE_MULTIPLIER);
+        for (int elapsed = -1; elapsed <= 17; elapsed++) {
+            var expected = elapsed < 0 || elapsed >= 16 ? expired : elapsed < 8 ? perfect : parry;
+            check("反制窗口第 " + elapsed + " tick",
+                    AssassinRules.extremeSlashOutcome(elapsed) == expected, expected.name());
+        }
         check("SkillEffects：学了极限切割 → hasExtremeSlash 为真",
                 SkillEffects.hasExtremeSlash(learned("extreme_slash")), "判不到");
         check("SkillEffects：没学 → 为假", !SkillEffects.hasExtremeSlash(learned()), "误判");
@@ -828,96 +728,24 @@ public final class AssassinChecks {
                 AssassinRules.extremeSlashComboAction(false, true, false)
                         == AssassinRules.ExtremeSlashComboAction.PASS_THROUGH, "误拦");
 
-        // ---- 复用接线：完美判定、姿态、动画、tick、灾兆分支 ----
-        String listenerSrc = readSource(
-                "src/main/java/com/example/isekai_life/compat/PerfectBlockListener.java");
-        check("完美招架复用「完美格挡组」的公开事件（Listener 转发 onPerfectParry）",
-                listenerSrc != null && listenerSrc.contains("onPerfectParry"), "没有转发");
-        check("完美格挡与完美闪避都会转发（PERFECT_BLOCK 也传进来）",
-                listenerSrc != null && listenerSrc.contains("PerfectActionType.PERFECT_BLOCK"),
-                "只传了闪避");
-
-        boolean hasGuarding = false;
-        for (java.lang.reflect.Method method : EpicFightBridge.class.getDeclaredMethods()) {
-            if (method.getName().equals("isGuarding") && method.getParameterCount() == 1) {
-                hasGuarding = true;
-            }
-        }
-        check("EpicFightBridge 暴露招架姿态探针 isGuarding(玩家)", hasGuarding, "签名不对");
-
         String handlerSource = readSource(
                 "src/main/java/com/example/isekai_life/skill/AssassinHandler.java");
         check("极限切割源码可读（selfCheck 需在工程根目录运行）", handlerSource != null,
                 "读不到 AssassinHandler.java");
         if (handlerSource != null) {
-            int start = handlerSource.indexOf("private static void startExtremeSlash");
-            int nextMethod = start < 0 ? -1 : handlerSource.indexOf("private static void ", start + 10);
-            String startBody = start < 0 ? "" : handlerSource.substring(start,
-                    nextMethod > start ? nextMethod : handlerSource.length());
-            check("极限切割的动作复用 boss 处决动画（只播动画的两个既有入口）",
-                    startBody.contains("playExecutionAnimationOnly")
-                            && startBody.contains("playPlayerExecutionAnimation"),
-                    "没有复用既有动画入口");
-            check("极限切割不走真处决（startExtremeSlash 不调 forceExecute）",
-                    !startBody.contains("forceExecute"), "动画会自己结算伤害");
-            // 0.5.25：显形处决不再由「普通右键」触发，改为组合键；onEntityInteract 的显形分支必须
-            // 只做 return（否则显形右键又会变成处决键，和 0.4.0 修掉的问题同形）。
-            int interactStart = handlerSource.indexOf("public static void onEntityInteract");
-            int interactEnd = interactStart < 0 ? -1
-                    : handlerSource.indexOf("private static void notifyHint", interactStart);
-            String interactBody = interactStart < 0 ? "" : handlerSource.substring(interactStart,
-                    interactEnd > interactStart ? interactEnd : handlerSource.length());
-            check("显形状态下的普通右键恢复纯交互（onEntityInteract 不再起始处决）",
-                    !interactBody.contains("startExtremeSlash")
-                            && interactBody.contains("!isStealthActive(player)"),
-                    "显形右键仍会直接处决");
-            check("组合键入口存在（extremeSlashByKey）",
-                    handlerSource.contains("public static void extremeSlashByKey(ServerPlayer player)"),
-                    "入口没写");
-            int byKeyStart = handlerSource.indexOf("public static void extremeSlashByKey");
-            int byKeyEnd = byKeyStart < 0 ? -1
-                    : handlerSource.indexOf("private static ", byKeyStart);
-            String byKeyBody = byKeyStart < 0 ? "" : handlerSource.substring(byKeyStart,
-                    byKeyEnd > byKeyStart ? byKeyEnd : handlerSource.length());
-            check("组合键目标用准星锥形选（selectBlinkTarget），不要求背后/贴身",
-                    byKeyBody.contains("selectBlinkTarget(player)"), "没有准星选目标");
-            check("极限切割不再做「必须站背后」的判定（入口不调 canExecute）",
-                    !byKeyBody.contains("canExecute("), "背后判定还在");
-            // 0.5.27：招架信号 = 窗口内被攻击（EF 处决动画锁死格挡/闪避，姿态探针在真机恒 false）
-            check("招架信号 = 窗口内被攻击（LivingHurtEvent 处理器 onExtremeSlashHurt）",
-                    handlerSource.contains("public static void onExtremeSlashHurt(LivingHurtEvent event)"),
-                    "没有受击处理器");
-            int tickStart = handlerSource.indexOf("private static void tickExtremeSlash");
-            int tickEnd = tickStart < 0 ? -1
-                    : handlerSource.indexOf("private static void ", tickStart + 10);
-            String tickBody = tickStart < 0 ? "" : handlerSource.substring(tickStart,
-                    tickEnd > tickStart ? tickEnd : handlerSource.length());
-            check("窗口判定不再依赖姿态探针（tickExtremeSlash 不调 isGuarding）",
-                    !tickBody.contains("isGuarding"), "还在用姿态探针");
-            check("窗口判定不再依赖 perfectSeen 字段（被攻击事件直接定档）",
-                    !handlerSource.contains("perfectSeen"), "旧字段还在");
-            check("窗口在 tick 里推进（onPlayerTick 调 tickExtremeSlash）",
-                    handlerSource.contains("tickExtremeSlash(player)"), "没有 tick 推进");
-            check("到点结算（tickExtremeSlash 调 settleExtremeSlash）",
-                    handlerSource.contains("settleExtremeSlash(player, pending)"), "没有结算");
-            check("学了灾兆群袭时结算走投掷飞刀（calamitySwarm 带伤害重载）",
-                    handlerSource.contains("calamitySwarm(player, each)"), "没有走飞刀");
-            // 0.5.28：招架信号 = 窗口内再按一次右键（EF 处决动画锁死格挡，被攻击信号在单目标时也拿不到）
-            check("服务端把窗口内的按键分流成招架（extremeSlashByKey 先走 tryExtremeSlashParry）",
-                    byKeyBody.contains("tryExtremeSlashParry(player)"), "没分流，招架请求会被冷却吃掉");
-            check("招架按键按 0.4 / 0.7 秒分档（tryExtremeSlashParry 调 extremeSlashOutcome）",
-                    handlerSource.contains("extremeSlashOutcome(since"), "没判档");
-            check("处决动画开始后给客户端下发招架窗口（ExtremeSlashWindowPacket）",
-                    startBody.contains("ExtremeSlashWindowPacket"), "客户端不知道窗口什么时候开");
+            check("仅实际受击触发反杀", handlerSource.contains("onExtremeSlashAttack(LivingAttackEvent event)")
+                    && handlerSource.contains("dispatchExecution(player, attacker, perfect)")
+                    && handlerSource.contains("if (perfect) transitionStealth(player, true, false)")
+                    && !handlerSource.contains("tryExtremeSlashParry"), "反制接线错误");
+            check("未触发返半冷却", handlerSource.contains("tickExtremeSlash(player)")
+                    && handlerSource.contains("start + AssassinRules.EXTREME_SLASH_COOLDOWN_TICKS / 2"),
+                    "超时处理错误");
         }
 
         byte[] handlerClass = readBytes("/com/example/isekai_life/skill/AssassinHandler.class");
         String handlerPool = handlerClass == null
                 ? "" : new String(handlerClass, StandardCharsets.ISO_8859_1);
-        check("极限切割接进了完美招架事件（字节码常量池命中 onPerfectParry）",
-                handlerPool.contains("onPerfectParry"), "没接上");
-        check("招架处理器在字节码里（onExtremeSlashHurt，窗口内被攻击）",
-                handlerPool.contains("onExtremeSlashHurt"), "没接上");
+        check("反制事件接入", handlerPool.contains("onExtremeSlashAttack"), "未接入");
         check("服务端组合键入口在字节码里（extremeSlashByKey）",
                 handlerPool.contains("extremeSlashByKey"), "没接上");
 
@@ -938,26 +766,8 @@ public final class AssassinChecks {
                 networkSource != null && networkSource.contains("ExtremeSlashPacket.class"), "没注册");
         check("协议版本不低于 11（0.5.29 血之狂宴又把它升到 12）",
                 protocolVersion(networkSource) >= 11, String.valueOf(protocolVersion(networkSource)));
-        check("网络层注册了招架窗口包（S2C）",
-                networkSource != null && networkSource.contains("ExtremeSlashWindowPacket.class"),
-                "没注册窗口包");
-        String windowPacketSource = readSource(
-                "src/main/java/com/example/isekai_life/network/ExtremeSlashWindowPacket.java");
-        check("窗口包在客户端侧打开招架窗口（DistExecutor 侧检查）",
-                windowPacketSource != null && windowPacketSource.contains("ClientExtremeSlashWindow.open"),
-                "没接上客户端窗口");
-        String windowClientSource = readSource(
-                "src/main/java/com/example/isekai_life/client/ClientExtremeSlashWindow.java");
-        check("客户端招架窗口有开关与重置（open / isOpen / reset）",
-                windowClientSource != null && windowClientSource.contains("void open(int ticks)")
-                        && windowClientSource.contains("boolean isOpen()")
-                        && windowClientSource.contains("void reset()"), "窗口类不完整");
-        check("客户端在窗口内按右键发招架请求（判 ClientExtremeSlashWindow.isOpen）",
-                clientSource != null && clientSource.contains("ClientExtremeSlashWindow.isOpen()"),
-                "没读窗口");
-        check("客户端断线时重置窗口（不留 1.5 秒的右键黑洞）",
-                clientSource != null && clientSource.contains("ClientExtremeSlashWindow.reset()"),
-                "没重置");
+        check("不再拦截第二次右键", clientSource != null && !clientSource.contains("ClientExtremeSlashWindow"),
+                "残留按键窗口");
         String packetSource = readSource(
                 "src/main/java/com/example/isekai_life/network/ExtremeSlashPacket.java");
         check("包处理器调用服务端入口 extremeSlashByKey",
@@ -1009,16 +819,11 @@ public final class AssassinChecks {
         check("第一次处决不算重复（没有上次记录）",
                 !AssassinRules.isDuplicateExecution(1000L, -1L), "误吞");
 
-        // ---- 处决交给「史诗战斗：重生」，本模组只做兜底 ----
-        // 注意：这里刻意不再断言任何「EF 本体动画」相关的东西——
-        // EF 本体没有处决系统，那个方向已经整体废弃（见 EpicFightBridge 的类注释）。
-        check("重生处决的兜底补刀窗口 = 20 tick",
-                AssassinRules.EXECUTION_FALLBACK_TICKS == 20,
-                String.valueOf(AssassinRules.EXECUTION_FALLBACK_TICKS));
-        check("兜底窗口够长（>= 10 tick，让重生的动画命中帧结算完）",
-                AssassinRules.EXECUTION_FALLBACK_TICKS >= 10,
-                String.valueOf(AssassinRules.EXECUTION_FALLBACK_TICKS));
 
+        String source = readSource("src/main/java/com/example/isekai_life/skill/AssassinHandler.java");
+        check("Boss 隔离包含 Forge 标签与本服配置", source != null
+                && source.contains("Tags.EntityTypes.BOSSES") && source.contains("BossProgressionHandler.isBossEntity")
+                && source.contains("if (isExecutionBoss(target))"), "漏判 Boss");
         checkBossExecutionAnimation();
 
         // ---- 隐身时的盔甲视觉常量（当前方案是整层隐藏，常量留作以后做半透明） ----
@@ -1251,13 +1056,11 @@ public final class AssassinChecks {
                 "isekai.message.extreme_slash_started",
                 "isekai.message.extreme_slash_parry",
                 "isekai.message.extreme_slash_perfect",
-                "isekai.message.extreme_slash_hit",
-                "isekai.message.extreme_slash_calamity",
-                "isekai.message.extreme_slash_shadow",
+                "isekai.message.extreme_slash_timeout",
+                "isekai.message.execution_busy",
+                "isekai.message.execution_blocked",
                 "isekai.message.extreme_slash_cooldown",
                 "isekai.message.skill_missing_any",
-                "isekai.message.extreme_slash_no_aim",
-                "isekai.message.extreme_slash_no_target",
                 "isekai.command.assassin.extreme"
         };
         for (String key : keys) {
@@ -1308,9 +1111,8 @@ public final class AssassinChecks {
 
             // 灾兆群袭的简介必须与代码一致（0.5.17：本流派所有处决都换飞刀、含 boss）
             String calamityDesc = extract(zh, "isekai.skill.calamity_swarm.desc");
-            check("灾兆群袭简介写明「所有处决都不再处决」",
-                    calamityDesc != null && calamityDesc.contains("所有处决")
-                            && calamityDesc.contains("不再处决"),
+            check("灾兆群袭不替换反杀", calamityDesc != null && calamityDesc.contains("瞬影杀")
+                            && calamityDesc.contains("不影响极限切割"),
                     String.valueOf(calamityDesc));
             check("灾兆群袭简介含 5 格",
                     calamityDesc != null && calamityDesc.contains("5 格"), String.valueOf(calamityDesc));
@@ -1323,17 +1125,12 @@ public final class AssassinChecks {
             check("灾兆群袭简介不再宣称「对 boss 保持 3 倍」（0.5.17 起 boss 也走飞刀）",
                     calamityDesc != null && !calamityDesc.contains("3 倍"), String.valueOf(calamityDesc));
 
-            // 极限切割的简介必须与代码一致：0.4 / 0.7 秒双窗口、半额、隐身、与两条分支都能学
             String extremeDesc = extract(zh, "isekai.skill.extreme_slash.desc");
             check("极限切割简介含 0.4 秒完美窗口",
                     extremeDesc != null && extremeDesc.contains("0.4 秒"), String.valueOf(extremeDesc));
-            check("极限切割简介含 0.7 秒招架窗口",
-                    extremeDesc != null && extremeDesc.contains("0.7 秒"), String.valueOf(extremeDesc));
-            check("极限切割简介写明半额伤害",
-                    extremeDesc != null && extremeDesc.contains("半额"), String.valueOf(extremeDesc));
-            check("极限切割简介写明完美招架进入隐身",
-                    extremeDesc != null && extremeDesc.contains("完美招架") && extremeDesc.contains("隐身"),
-                    String.valueOf(extremeDesc));
+            check("架势与返还说明", extremeDesc != null && extremeDesc.contains("0.8 秒")
+                    && extremeDesc.contains("返还一半冷却") && extremeDesc.contains("完美反制")
+                    && extremeDesc.contains("隐身"), String.valueOf(extremeDesc));
             check("极限切割简介写明冷却 10 秒",
                     extremeDesc != null && extremeDesc.contains("10 秒"), String.valueOf(extremeDesc));
             check("极限切割简介写明与死兆 / 灾兆群袭都能同时学习",

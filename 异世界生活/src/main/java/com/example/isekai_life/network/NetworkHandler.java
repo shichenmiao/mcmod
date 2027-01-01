@@ -146,7 +146,7 @@ public final class NetworkHandler {
                 ExtremeSlashPacket::decode,
                 ExtremeSlashPacket::handle);
 
-        // ---- 极限切割招架窗口（v11 新增，PROTOCOL 已同步改成 "11"）：处决动画开始后下发窗口 ----
+        // 保留 v11 的消息编号，服务端不再下发旧窗口。
         register(ExtremeSlashWindowPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
                 ExtremeSlashWindowPacket::encode,
                 ExtremeSlashWindowPacket::decode,
