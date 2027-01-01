@@ -69,6 +69,8 @@ public final class AssassinHandler {
 
     // 服务端主线程独占。双方 UUID 指向同一笔处决，调用第三方事件前先占位。
     private static final Map<UUID, Execution> ACTIVE_EXECUTIONS = new HashMap<>();
+    /** 正在手动结算 Boss 3 倍处决伤害的玩家 UUID（仅放行这一发精准伤害，吞掉演出动画自带的攻击判定帧）。 */
+    private static UUID applyingBossDamagePlayer;
 
     private static final class Execution {
         final ServerPlayer player;
@@ -78,6 +80,7 @@ public final class AssassinHandler {
         final boolean keepStealth;
         long end;
         boolean nativeTask;
+        boolean suppressAnimDamage;
 
         Execution(ServerPlayer player, LivingEntity target, boolean keepStealth) {
             this.player = player;
@@ -488,6 +491,30 @@ public final class AssassinHandler {
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onBossExecutionAnimAttack(LivingAttackEvent event) {
+        if (event.getEntity().level().isClientSide) return;
+        if (!(event.getSource().getEntity() instanceof ServerPlayer attacker)) return;
+        Execution run = ACTIVE_EXECUTIONS.get(attacker.getUUID());
+        if (run != null && run.suppressAnimDamage && !attacker.getUUID().equals(applyingBossDamagePlayer)) {
+            LOGGER.info("[assassin] 拦截 Boss 处决演出动画自带伤害(Attack) player={} target={} amount={}",
+                    attacker.getGameProfile().getName(), event.getEntity().getType(), event.getAmount());
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onBossExecutionAnimHurt(LivingHurtEvent event) {
+        if (event.getEntity().level().isClientSide) return;
+        if (!(event.getSource().getEntity() instanceof ServerPlayer attacker)) return;
+        Execution run = ACTIVE_EXECUTIONS.get(attacker.getUUID());
+        if (run != null && run.suppressAnimDamage && !attacker.getUUID().equals(applyingBossDamagePlayer)) {
+            LOGGER.info("[assassin] 拦截 Boss 处决演出动画自带伤害(Hurt) player={} target={} amount={}",
+                    attacker.getGameProfile().getName(), event.getEntity().getType(), event.getAmount());
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onExtremeSlashAttack(LivingAttackEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || event.getAmount() <= 0) return;
         Long start = EXTREME_SLASHES.get(player.getUUID());
@@ -585,11 +612,20 @@ public final class AssassinHandler {
         try {
             EpicFightBridge.ensureBattleMode(player);
             if (isExecutionBoss(target)) {
-                // 不创建 CE 任务，也不给异形 Boss 套受刑者骨架。
-                run.end = run.start + 20;
-                if (!EpicFightBridge.playPlayerExecutionAnimation(player)) playExecutionEffects(player, target);
+                // 不创建 CE 任务，也不给异形 Boss 套受刑者骨架；固定覆盖完整演出动画时长（65t），吞掉其自带 Hitbox 伤害。
+                run.suppressAnimDamage = true;
+                run.end = run.start + 65L;
+                if (!EpicFightBridge.playPlayerExecutionAnimation(player)) {
+                    playExecutionEffects(player, target);
+                    run.end = run.start + 5L;
+                }
                 float damage = AssassinRules.bossExecutionDamage((float) player.getAttributeValue(Attributes.ATTACK_DAMAGE));
-                target.hurt(player.damageSources().playerAttack(player), damage);
+                applyingBossDamagePlayer = player.getUUID();
+                try {
+                    target.hurt(player.damageSources().playerAttack(player), damage);
+                } finally {
+                    applyingBossDamagePlayer = null;
+                }
                 applyOmenOnExecution(player, target);
                 player.displayClientMessage(Component.translatable("isekai.message.assassin_boss_hit",
                         target.getDisplayName(), String.format("%.1f", damage)), true);
