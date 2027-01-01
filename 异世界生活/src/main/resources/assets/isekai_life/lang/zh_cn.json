@@ -177,6 +177,7 @@
   "isekai.message.cloak_not_learned": "尚未学会「暗影斗篷」",
   "isekai.message.cloak_cooldown": "暗影斗篷冷却中，还需 %s 秒",
   "isekai.message.cloak_activated": "暗影斗篷：清除 %s 个负面状态，已进入隐身",
+  "isekai.message.cloak_unnecessary": "暗影斗篷：已在隐身且无负面状态，未消耗冷却",
   "isekai.message.death_omen_not_learned": "尚未学会「死兆」",
   "isekai.message.death_omen_no_target": "死兆没有可标记的目标",
   "isekai.message.death_omen_marked": "死兆：已标记 %s",

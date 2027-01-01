@@ -1,5 +1,7 @@
 package com.example.isekai_life.skill;
 
+import com.example.isekai_life.entity.ThrownDagger;
+
 /**
  * 刺客「暗杀专家」的判定规则：身后角度、处决距离、boss 判定阈值。零 MC 依赖，可被 selfCheck 直接跑。
  *
@@ -57,7 +59,7 @@ public final class AssassinRules {
      * 这一次按侧键要做什么。四种结果互斥、有明确优先级：
      *
      * <ol>
-     *   <li>{@link #CLOSE_SHADOW}：常驻影子形态开着 → 只能关掉。
+     *   <li>{@link #CLOSE_SHADOW}：常驻影子形态或暗影天性隐身开着 → 只能关掉（两者一并关闭）。
      *       <b>不消耗</b>暗影天性次数；</li>
      *   <li>{@link #USE_INSTINCT}：形态关着、手里还有次数 → 消耗 1 次，进入一次隐身；</li>
      *   <li>{@link #DENY_IN_COMBAT}：没次数且正被锁定 → 拒绝。战斗中不能现开常驻形态，
@@ -69,7 +71,7 @@ public final class AssassinRules {
      * selfCheck 逐条钉住，界面/网络层只负责把结果翻译成人话。</p>
      */
     public enum ShadowKeyAction {
-        /** 关掉常驻影子形态（不消耗次数）。 */
+        /** 关掉常驻影子形态与暗影天性隐身（不消耗次数）。 */
         CLOSE_SHADOW,
         /** 消耗一次暗影天性，进入一次隐身。 */
         USE_INSTINCT,
@@ -86,8 +88,18 @@ public final class AssassinRules {
      *                 被锁定时不允许——战斗里想隐一次，只能靠完美闪避攒下的暗影天性。
      */
     public static ShadowKeyAction resolveShadowKey(boolean shadowForm, int charges, boolean inCombat) {
-        if (shadowForm) {
-            return ShadowKeyAction.CLOSE_SHADOW;   // 影子形态中：侧键只用于退出，绝不消耗次数
+        return resolveShadowKey(shadowForm, false, charges, inCombat);
+    }
+
+    /**
+     * 四参主方法：常驻影子形态或暗影天性隐身只要有一个开着，侧键就只负责关闭，不消耗次数。
+     *
+     * @param instinctActive 暗影天性隐身是否正在生效
+     */
+    public static ShadowKeyAction resolveShadowKey(boolean shadowForm, boolean instinctActive,
+                                                   int charges, boolean inCombat) {
+        if (shadowForm || instinctActive) {
+            return ShadowKeyAction.CLOSE_SHADOW;
         }
         if (charges > 0) {
             return ShadowKeyAction.USE_INSTINCT;
@@ -290,6 +302,15 @@ public final class AssassinRules {
         return now < readyTick ? CloakDenial.COOLDOWN : CloakDenial.NONE;
     }
 
+    /**
+     * 此时开启暗影斗篷是否有意义：已隐身且没有可清除的负面状态时返回 false，
+     * 避免误触白白消耗 120 秒冷却。
+     */
+    public static boolean isCloakUseful(boolean stealthActive, int harmfulEffectCount,
+                                        boolean onFire, boolean frozen) {
+        return !stealthActive || harmfulEffectCount > 0 || onFire || frozen;
+    }
+
     // ------------------------------------------------------------------
     // 死兆（第五个天赋，主动标记）：处决叠易伤 + 减斗篷冷却
     // ------------------------------------------------------------------
@@ -371,6 +392,17 @@ public final class AssassinRules {
             return 1.0D;
         }
         return 1.0D + OMEN_VULNERABILITY_PER_STACK * Math.min(stacks, OMEN_MAX_STACKS);
+    }
+
+    /**
+     * 目标当前生效的死兆易伤层数：必须同时满足「有层数 + 身上仍有死兆易伤 Buff + 未超过标记到期刻」，
+     * 任一条件不满足即归零（标记结束、Buff 消失后不再残留永久易伤）。
+     */
+    public static int activeOmenStacks(int storedStacks, long expireTick, long now, boolean hasBuff) {
+        if (storedStacks <= 0 || !hasBuff || expireTick <= 0L || now > expireTick) {
+            return 0;
+        }
+        return Math.min(storedStacks, OMEN_MAX_STACKS);
     }
 
     private AssassinRules() {
@@ -463,6 +495,16 @@ public final class AssassinRules {
      * 所以验证窗口取同一个数：窗口内目标死了就刷新冷却，没死就按普通冷却走。</p>
      */
     public static final int CALAMITY_WATCH_TICKS = 20;
+
+    // The distance check precedes movement, including the final strike tick.
+    public static int calamityFlightTicks(double distance) {
+        int ticks = 1;
+        while (distance > ThrownDagger.HIT_DISTANCE && ticks < ThrownDagger.MAX_LIFE_TICKS) {
+            distance -= ThrownDagger.SPEED_PER_TICK;
+            ticks++;
+        }
+        return ticks;
+    }
 
     /** 每把飞刀的伤害：攻击力 × 2（倍率常量在 {@link SkillEffects}）。 */
     public static float calamityDamage(float attackDamage) {

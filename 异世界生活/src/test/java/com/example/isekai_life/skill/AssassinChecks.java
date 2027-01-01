@@ -200,6 +200,15 @@ public final class AssassinChecks {
         check("暗影斗篷：无冷却 → 可用",
                 AssassinRules.cloakDenial(true, 0L, 100L) == AssassinRules.CloakDenial.NONE,
                 String.valueOf(AssassinRules.cloakDenial(true, 0L, 100L)));
+        check("暗影斗篷：已隐身且无负面药水/着火/冻伤 → 不需要施放",
+                !AssassinRules.isCloakUseful(true, 0, false, false), "仍会白交冷却");
+        check("暗影斗篷：未隐身 → 可以施放",
+                AssassinRules.isCloakUseful(false, 0, false, false), "被误拦");
+        check("暗影斗篷：已隐身但带负面药水 → 可以施放",
+                AssassinRules.isCloakUseful(true, 1, false, false), "无法清负面");
+        check("暗影斗篷：已隐身但着火或冻伤 → 可以施放",
+                AssassinRules.isCloakUseful(true, 0, true, false)
+                        && AssassinRules.isCloakUseful(true, 0, false, true), "无法清环境负面");
 
         // ---- 死兆：标记时长 / 易伤倍率 / 匹配规则 / 斗篷减免 ----
         check("死兆标记持续 30 秒（600 tick）",
@@ -242,6 +251,23 @@ public final class AssassinChecks {
         check("死兆最多 5 层",
                 AssassinRules.OMEN_MAX_STACKS == 5,
                 String.valueOf(AssassinRules.OMEN_MAX_STACKS));
+        check("死兆生效层数：未过期且有 Buff → 返回层数并截断到上限",
+                AssassinRules.activeOmenStacks(3, 200L, 100L, true) == 3
+                        && AssassinRules.activeOmenStacks(
+                                AssassinRules.OMEN_MAX_STACKS + 2, 200L, 100L, true)
+                                == AssassinRules.OMEN_MAX_STACKS,
+                "实际 " + AssassinRules.activeOmenStacks(3, 200L, 100L, true)
+                        + " / " + AssassinRules.activeOmenStacks(
+                                AssassinRules.OMEN_MAX_STACKS + 2, 200L, 100L, true));
+        check("死兆生效层数：超过标记到期刻 → 归零",
+                AssassinRules.activeOmenStacks(3, 100L, 101L, true) == 0,
+                String.valueOf(AssassinRules.activeOmenStacks(3, 100L, 101L, true)));
+        check("死兆生效层数：Buff 消失 → 归零",
+                AssassinRules.activeOmenStacks(3, 200L, 100L, false) == 0,
+                String.valueOf(AssassinRules.activeOmenStacks(3, 200L, 100L, false)));
+        check("死兆生效层数：无过期刻 → 归零",
+                AssassinRules.activeOmenStacks(3, 0L, 100L, true) == 0,
+                String.valueOf(AssassinRules.activeOmenStacks(3, 0L, 100L, true)));
         check("死兆每次处决减斗篷 5 秒（100 tick）",
                 AssassinRules.OMEN_CLOAK_CD_REDUCTION_TICKS == 100,
                 String.valueOf(AssassinRules.OMEN_CLOAK_CD_REDUCTION_TICKS));
@@ -340,6 +366,15 @@ public final class AssassinChecks {
         check("战斗中有次数时仍可用暗影天性（它是战斗中唯一能隐一次的手段）",
                 AssassinRules.resolveShadowKey(false, 1, true) == AssassinRules.ShadowKeyAction.USE_INSTINCT,
                 "战斗中反而不让用");
+        check("侧键：暗影天性隐身中 + 脱战 → 关闭隐身",
+                AssassinRules.resolveShadowKey(false, true, 0, false) == AssassinRules.ShadowKeyAction.CLOSE_SHADOW,
+                String.valueOf(AssassinRules.resolveShadowKey(false, true, 0, false)));
+        check("侧键：暗影天性隐身中 + 战斗 → 关闭隐身",
+                AssassinRules.resolveShadowKey(false, true, 0, true) == AssassinRules.ShadowKeyAction.CLOSE_SHADOW,
+                String.valueOf(AssassinRules.resolveShadowKey(false, true, 0, true)));
+        check("侧键：暗影天性隐身中 + 有次数 → 关闭隐身（不叠加、不消耗）",
+                AssassinRules.resolveShadowKey(false, true, 1, false) == AssassinRules.ShadowKeyAction.CLOSE_SHADOW,
+                String.valueOf(AssassinRules.resolveShadowKey(false, true, 1, false)));
 
         // 0.5.2：两种隐身都由「源头屏蔽」保证不被锁定打断，不再靠「被锁就破」
         check("被锁定时隐身不再被打断（改为源头屏蔽可见度与设目标）",
@@ -490,6 +525,25 @@ public final class AssassinChecks {
         check("飞刀最长寿命 >= 15 tick",
                 com.example.isekai_life.entity.ThrownDagger.MAX_LIFE_TICKS >= 15,
                 String.valueOf(com.example.isekai_life.entity.ThrownDagger.MAX_LIFE_TICKS));
+        int hover = com.example.isekai_life.entity.ThrownDagger.HOVER_TICKS;
+        int lifetime = com.example.isekai_life.entity.ThrownDagger.MAX_LIFE_TICKS;
+        int flight = AssassinRules.calamityFlightTicks(AssassinRules.CALAMITY_RADIUS);
+        check("Calamity hover and point-blank strike", hover == 4
+                && AssassinRules.calamityFlightTicks(0) == 1, "hover=" + hover);
+        check("Calamity reaches 5 blocks within kill watch", flight > 1 && hover + flight <= lifetime
+                && lifetime <= AssassinRules.CALAMITY_WATCH_TICKS, "flight=" + flight);
+        double hit = com.example.isekai_life.entity.ThrownDagger.HIT_DISTANCE;
+        double speed = com.example.isekai_life.entity.ThrownDagger.SPEED_PER_TICK;
+        boolean aligned = true;
+        for (int d = 0; d <= 500; d++) {
+            double distance = d / 100.0;
+            int steps = AssassinRules.calamityFlightTicks(distance) - 1;
+            aligned &= distance - steps * speed <= hit + 1e-9
+                    && (steps == 0 || distance - (steps - 1) * speed >= hit - 1e-9);
+        }
+        check("Calamity first reachable strike across 501 distances", aligned, "timing drift");
+        check("Calamity hit threshold", AssassinRules.calamityFlightTicks(hit) == 1
+                && AssassinRules.calamityFlightTicks(Math.nextUp(hit)) == 2, "check before moving");
 
         // ---- 5 格范围 ----
         check("飞刀范围常量 = 5 格", close(AssassinRules.CALAMITY_RADIUS, 5.0D),
@@ -1021,6 +1075,7 @@ public final class AssassinChecks {
                 "isekai.message.cloak_not_learned",
                 "isekai.message.cloak_cooldown",
                 "isekai.message.cloak_activated",
+                "isekai.message.cloak_unnecessary",
                 "isekai.command.assassin.cloak",
                 "isekai.skill.death_omen",
                 "isekai.skill.death_omen.desc",

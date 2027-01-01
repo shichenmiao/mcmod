@@ -46,23 +46,11 @@ public final class EpicFightBridge {
     private static boolean probed;
     private static String reason = "尚未探测";
 
-    /**
-     * 「投掷」动作的候选字段名（灾兆群袭用），按优先级排列。
-     *
-     * <p>0.5.21 修正：上一版猜的是 {@code DAGGER_THROW} 这类名字，真机日志直接打出
-     * 「没有找到投掷类动画」——重生里根本没有这些字段。实际可用的两处资源是：</p>
-     * <ul>
-     *   <li>重生 {@code CorruptAnimations.THROW_SKILL} / {@code THROW_SKILL2}
-     *       （{@code ThrowSkillAnimation}，就是给投掷技能做的动作，最贴合「扔飞刀」）；</li>
-     *   <li>EF 本体 {@code Animations.BIPED_JAVELIN_THROW}（标枪投掷，通用兜底）。</li>
-     * </ul>
-     *
-     * <p>两处都在 {@code probeThrowAnimation} 里分别探测；一个都拿不到才退回原版挥臂。
-     * <b>动画只影响观感，不影响伤害。</b></p>
-     */
+    // Prefer a full biped wind-up. Resurrection 0.20.12.2 calls AttackAnimation.begin
+    // from ThrowSkillAnimation.tick, so reserve that skill for older EF installations.
     private static final String[] THROW_ANIMATION_FIELDS = {"THROW_SKILL", "THROW_SKILL2"};
-    /** EF 本体的标枪投掷（第二优先，重生没有时用它）。 */
     private static final String EPIC_FIGHT_THROW_FIELD = "BIPED_JAVELIN_THROW";
+
     private static Object throwAnimation;
     private static boolean throwProbed;
 
@@ -205,72 +193,47 @@ public final class EpicFightBridge {
         return 1;
     }
 
-    /**
-     * 尝试播「匕首投掷」动作（灾兆群袭用）。
-     *
-     * <p>字段名按 {@link #THROW_ANIMATION_FIELDS} 依次探测：命中就用重生的投掷动作，
-     * 一个都没有就返回 false，调用方退回原版挥臂。**动画失败不影响伤害**——这是硬规矩，
-     * 群袭的伤害是必定的，不能因为反射失败就少打一次。</p>
-     *
-     * @return 是否成功播放
-     */
-    public static boolean playDaggerThrowAnimation(ServerPlayer player) {
+    /** Invoked on each receiving client, including the caster. Never start a server attack. */
+    public static boolean playDaggerThrowAnimation(net.minecraft.world.entity.player.Player player) {
         probe();
-        probeThrowAnimation();
-        if (throwAnimation == null || getEntityPatch == null || playAnimationSync == null) {
-            return false;
-        }
+        if (getEntityPatch == null) return false;
         try {
-            Object patch = getEntityPatch.invoke(null, player, Class.forName(LIVING_PATCH_CLASS));
-            if (patch == null) {
-                return false;
-            }
-            playAnimationSync.invoke(patch, throwAnimation, 0.0F);
-            LOGGER.info("[resurrection] 灾兆群袭：播放重生的投掷动作 player={}",
-                    player.getGameProfile().getName());
+            Class<?> living = Class.forName(LIVING_PATCH_CLASS);
+            Object patch = getEntityPatch.invoke(null, player, living);
+            if (patch == null) return false;
+            Object state = living.getMethod("getEntityState").invoke(patch);
+            if ((boolean) state.getClass().getMethod("inaction").invoke(state)) return false;
+            probeThrowAnimation();
+            if (throwAnimation == null) return false;
+            living.getMethod("playAnimationInClientSide", Class.forName(ASSET_ACCESSOR_CLASS), float.class)
+                    .invoke(patch, throwAnimation, 0F);
             return true;
-        } catch (Throwable error) {
-            LOGGER.info("[resurrection] 投掷动作播放失败: {}",
-                    error.getClass().getSimpleName() + ": " + error.getMessage());
+        } catch (ReflectiveOperationException | LinkageError error) {
+            LOGGER.warn("Unable to play calamity throw", error);
             return false;
         }
     }
 
-    /** 探测一次投掷动画字段（幂等；两处来源都拿不到时只记原因）。 */
     private static synchronized void probeThrowAnimation() {
-        if (throwProbed) {
-            return;
+        if (throwProbed) return;
+        for (String name : new String[]{"BIPED_MOB_THROW", EPIC_FIGHT_THROW_FIELD}) {
+            if (tryThrowField(ANIMATIONS_CLASS, name)) return;
+        }
+        for (String name : THROW_ANIMATION_FIELDS) {
+            if (tryThrowField(CORRUPT_ANIMATIONS_CLASS, name)) return;
         }
         throwProbed = true;
+    }
 
-        // 1) 重生的投掷技能动画（ThrowSkillAnimation，最贴合「扔飞刀」）
+    private static boolean tryThrowField(String owner, String name) {
         try {
-            Class<?> corruptAnimations = Class.forName(CORRUPT_ANIMATIONS_CLASS);
-            for (String name : THROW_ANIMATION_FIELDS) {
-                try {
-                    throwAnimation = corruptAnimations.getField(name).get(null);
-                    LOGGER.info("[resurrection] 投掷动作已就绪: CorruptAnimations#{}", name);
-                    return;
-                } catch (NoSuchFieldException ignored) {
-                    // 这个名字没有，试下一个候选
-                }
-            }
-            LOGGER.info("[resurrection] 重生的投掷技能动画里没有 {}（改试 EF 本体的标枪投掷）",
-                    String.join(" / ", THROW_ANIMATION_FIELDS));
-        } catch (Throwable error) {
-            LOGGER.info("[resurrection] 重生不可用，改试 EF 本体的标枪投掷: {}",
-                    error.getClass().getSimpleName() + ": " + error.getMessage());
-        }
-
-        // 2) EF 本体的标枪投掷（ReboundAnimation，通用动作，重生没有时兜底）
-        try {
-            throwAnimation = Class.forName(ANIMATIONS_CLASS).getField(EPIC_FIGHT_THROW_FIELD).get(null);
-            LOGGER.info("[resurrection] 投掷动作已就绪: Animations#{}", EPIC_FIGHT_THROW_FIELD);
-            return;
-        } catch (Throwable error) {
-            throwAnimation = null;
-            LOGGER.info("[resurrection] 投掷动作不可用（灾兆群袭将退回原版挥臂）: {}",
-                    error.getClass().getSimpleName() + ": " + error.getMessage());
+            throwAnimation = Class.forName(owner).getField(name).get(null);
+            if (throwAnimation == null) return false;
+            throwProbed = true;
+            LOGGER.info("Calamity throw animation: {}#{}", owner, name);
+            return true;
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return false;
         }
     }
 

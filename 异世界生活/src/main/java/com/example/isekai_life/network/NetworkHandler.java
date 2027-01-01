@@ -50,7 +50,8 @@ public final class NetworkHandler {
      * 保存到当前世界覆写层）。<br>
      * <b>35 = 刺客隐身同步</b>（SyncAssassinStealthPacket [S2C]，本人及追踪者）。</p>
      */
-    private static final String PROTOCOL = "35";
+    // v36 CalamityDaggerFxPacket (S2C), appended to preserve message IDs.
+    private static final String PROTOCOL = "36";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(IsekaiLife.MOD_ID, "main"))
@@ -323,6 +324,8 @@ public final class NetworkHandler {
                 SyncAssassinStealthPacket::encode,
                 SyncAssassinStealthPacket::decode,
                 SyncAssassinStealthPacket::handle);
+        register(CalamityDaggerFxPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT,
+                CalamityDaggerFxPacket::encode, CalamityDaggerFxPacket::decode, CalamityDaggerFxPacket::handle);
     }
 
     private static <T> void register(Class<T> type, int id, NetworkDirection direction,

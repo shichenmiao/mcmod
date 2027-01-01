@@ -5,12 +5,14 @@ import com.example.isekai_life.data.PlayerData;
 import com.example.isekai_life.entity.ThrownDagger;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import com.example.isekai_life.network.NetworkHandler;
+import com.example.isekai_life.network.CalamityDaggerFxPacket;
 import com.example.isekai_life.network.SyncAssassinStealthPacket;
 import com.example.isekai_life.oath.BloodOath;
 import com.example.isekai_life.skill.AssassinRules.ExtremeSlashOutcome;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -37,6 +39,7 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -267,6 +270,8 @@ public final class AssassinHandler {
             return;   // 已经满格：不叠加，也不刷提示
         }
         PlayerData.setShadowCharges(player, AssassinRules.INSTINCT_MAX_CHARGES);
+        player.level().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, net.minecraft.sounds.SoundSource.PLAYERS, 0.7F, 1.35F);
+        player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.WITCH, player.getX(), player.getY() + 1.0D, player.getZ(), 8, 0.35D, 0.45D, 0.35D, 0.04D);
         player.displayClientMessage(Component.translatable("isekai.message.shadow_instinct_ready"), true);
         LOGGER.info("[assassin] 完美闪避 → 获得暗影天性机会 player={} charges={}->{}",
                 player.getGameProfile().getName(), before, AssassinRules.INSTINCT_MAX_CHARGES);
@@ -310,10 +315,10 @@ public final class AssassinHandler {
         }
         boolean inCombat = anyMobTargeting(player);
 
-        switch (AssassinRules.resolveShadowKey(shadowForm, charges, inCombat)) {
+        switch (AssassinRules.resolveShadowKey(shadowForm, PlayerData.isInstinctActive(player), charges, inCombat)) {
             case CLOSE_SHADOW -> {
-                // 影子形态中：侧键只负责退出，次数一动不动
-                transitionStealth(player, false, PlayerData.isInstinctActive(player));
+                // 常驻影子形态或暗影天性隐身中：侧键只负责退出（两者一并关闭），次数一动不动
+                transitionStealth(player, false, false);
                 player.displayClientMessage(Component.translatable("isekai.message.assassin_shadow_off"), true);
                 LOGGER.info("[assassin] 侧键：关闭影子形态 player={} charges={} 未消耗",
                         player.getGameProfile().getName(), charges);
@@ -321,6 +326,9 @@ public final class AssassinHandler {
             case USE_INSTINCT -> {
                 PlayerData.setShadowCharges(player, charges - 1);
                 transitionStealth(player, false, true);
+                player.level().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.ILLUSIONER_MIRROR_MOVE, net.minecraft.sounds.SoundSource.PLAYERS, 0.65F, 1.3F);
+                player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.WITCH, player.getX(), player.getY() + 1.0D, player.getZ(), 10, 0.35D, 0.55D, 0.35D, 0.05D);
+                player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.SQUID_INK, player.getX(), player.getY() + 0.9D, player.getZ(), 6, 0.3D, 0.4D, 0.3D, 0.03D);
                 player.displayClientMessage(Component.translatable("isekai.message.shadow_instinct_used"), true);
                 LOGGER.info("[assassin] 暗影天性发动 player={} charges={}->{} 一次隐身 出手即破",
                         player.getGameProfile().getName(), charges, charges - 1);
@@ -770,31 +778,9 @@ public final class AssassinHandler {
     // 灾兆群袭（死兆的互斥分支，0.5.14）：非 boss 处决 → 5 格内所有单位各吃一把飞刀
     // ------------------------------------------------------------------
 
-    /**
-     * 投出飞刀群：向玩家周围 {@link AssassinRules#CALAMITY_RADIUS} 格内的所有活着的生物
-     * 各生成一把 {@link ThrownDagger}，每把在<b>命中时</b>结算 {@code 攻击力 × 2} 的伤害。
-     *
-     * <h2>为什么复用右键处决入口，而不是另写一个技能</h2>
-     * 用户口径是「处决不再对非 boss 造成处决效果，改为投飞刀」。也就是说判定（隐身 / 背后 /
-     * 3 格内 / 去重 / 破影）全部沿用现成的 {@code performExecution}，只在「打完会发生什么」
-     * 这一层分叉——所以这里只做「投刀」这一件事，不重复任何判定代码。
-     *
-     * <h2>为什么伤害由飞刀结算</h2>
-     * 「每把飞刀造成伤害」比「投掷瞬间全打出去」更符合观感：刀到才见血。5 格内最远 4 tick
-     * 就到（{@link ThrownDagger} 的速度常量），人眼看不出延迟；目标中途消失则这把刀作废。
-     *
-     * @return 投出的飞刀数（0 = 范围内没有别的生物，动作照放、不掉伤害到玩家自己）
-     */
     private static int calamitySwarm(ServerPlayer player) {
         float damage = AssassinRules.calamityDamage((float) player.getAttributeValue(Attributes.ATTACK_DAMAGE));
-        // 表现层：先试重生的投掷动作（不同版本字段名不一致，探测不到就退回原版挥臂），
-        // 再补一记「嗖」的音效。动画与音效都不影响伤害结算。
-        // 表现层：投掷动作是 EF 的动作资源（0.5.21 起用重生的 THROW_SKILL / EF 的标枪投掷），
-        // 播之前要先把玩家切进 EF 战斗模式，否则 playAnimationSynchronized 可能被静默忽略。
-        // 拿不到任何投掷动画时才退回原版挥臂（swing 在 EF 战斗模式下通常看不到，所以是最后手段）。
         EpicFightBridge.ensureBattleMode(player);
-        boolean threw = EpicFightBridge.playDaggerThrowAnimation(player);
-        player.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
         player.level().playSound(null, player.blockPosition(),
                 net.minecraft.sounds.SoundEvents.TRIDENT_THROW,
                 net.minecraft.sounds.SoundSource.PLAYERS, 0.9F, 1.35F);
@@ -811,12 +797,19 @@ public final class AssassinHandler {
                         && candidate.distanceToSqr(player) <= radiusSqr
                         && !isFriendlyTarget(candidate, player));
 
+        List<CalamityDaggerFxPacket.Target> shots = new ArrayList<>(targets.size());
         for (LivingEntity target : targets) {
             ThrownDagger knife = new ThrownDagger(player.level());
             knife.throwFrom(player, dagger, target, damage);
-            player.level().addFreshEntity(knife);
+            if (!player.level().addFreshEntity(knife)) continue;
+            Vec3 center = target.getBoundingBox().getCenter();
+            shots.add(new CalamityDaggerFxPacket.Target(target.getId(), center.x, center.y, center.z,
+                    AssassinRules.calamityFlightTicks(knife.position().distanceTo(center)),
+                    shots.size() % 2 == 0 ? 1F : -1F));
         }
-        return targets.size();
+        NetworkHandler.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player),
+                new CalamityDaggerFxPacket(player.getId(), dagger, ThrownDagger.HOVER_TICKS, shots));
+        return shots.size();
     }
 
     // ------------------------------------------------------------------
@@ -1024,28 +1017,57 @@ public final class AssassinHandler {
             }
         }
 
+        List<MobEffectInstance> harmful = new ArrayList<>();
+        for (MobEffectInstance effect : player.getActiveEffects()) {
+            if (effect.getEffect().getCategory() == MobEffectCategory.HARMFUL) {
+                harmful.add(effect);
+            }
+        }
+        boolean wasOnFire = player.isOnFire();
+        boolean wasFrozen = player.getTicksFrozen() > 0;
+        if (!AssassinRules.isCloakUseful(isStealthActive(player), harmful.size(), wasOnFire, wasFrozen)) {
+            player.displayClientMessage(Component.translatable("isekai.message.cloak_unnecessary"), true);
+            return;
+        }
+
         int cleared = clearHarmfulEffects(player);
         // 立刻进入隐身：直接开启常驻影子形态，复用既有实现（隐身 / 破影 / 处决 / HUD 同一条链路）
         transitionStealth(player, true, PlayerData.isInstinctActive(player));
         PlayerData.setCloakReady(player, now + AssassinRules.CLOAK_COOLDOWN_TICKS);
+        player.level().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.ILLUSIONER_CAST_SPELL, net.minecraft.sounds.SoundSource.PLAYERS, 0.85F, 0.95F);
+        player.level().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.PHANTOM_FLAP, net.minecraft.sounds.SoundSource.PLAYERS, 0.6F, 0.8F);
+        player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.DRAGON_BREATH, player.getX(), player.getY() + 0.95D, player.getZ(), 18, 0.45D, 0.55D, 0.45D, 0.06D);
+        player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.WITCH, player.getX(), player.getY() + 1.0D, player.getZ(), 16, 0.45D, 0.6D, 0.45D, 0.08D);
+        player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL, player.getX(), player.getY() + 1.0D, player.getZ(), 16, 0.4D, 0.6D, 0.4D, 0.12D);
         player.displayClientMessage(
                 Component.translatable("isekai.message.cloak_activated", cleared), true);
         LOGGER.info("[assassin] 暗影斗篷发动 player={} 清除负面效果={} 已进入影子形态 冷却={}t",
                 player.getGameProfile().getName(), cleared, AssassinRules.CLOAK_COOLDOWN_TICKS);
     }
 
-    /** 清掉所有「有害」分类的药水效果，返回清掉的个数。 */
+    /** 清掉所有「有害」分类的药水效果、着火与冻伤，返回清掉的个数。 */
     private static int clearHarmfulEffects(ServerPlayer player) {
-        List<MobEffectInstance> harmful = new java.util.ArrayList<>();
+        List<MobEffectInstance> harmful = new ArrayList<>();
         for (MobEffectInstance effect : player.getActiveEffects()) {
-            if (effect.getEffect().getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL) {
+            if (effect.getEffect().getCategory() == MobEffectCategory.HARMFUL) {
                 harmful.add(effect);
             }
         }
+        boolean wasOnFire = player.isOnFire();
+        boolean wasFrozen = player.getTicksFrozen() > 0;
         for (MobEffectInstance effect : harmful) {
             player.removeEffect(effect.getEffect());
         }
-        return harmful.size();
+        int cleared = harmful.size();
+        if (wasOnFire) {
+            player.clearFire();
+            cleared++;
+        }
+        if (wasFrozen) {
+            player.setTicksFrozen(0);
+            cleared++;
+        }
+        return cleared;
     }
 
     // ------------------------------------------------------------------
@@ -1069,7 +1091,7 @@ public final class AssassinHandler {
     }
 
     /**
-     * 死兆：标记准星目标；对已标记的同一个目标再按一次 = 取消标记。
+     * 死兆：标记准星目标；标记挂上后锁定到自然结束，不会因再次按键而取消。
      *
      * <p>目标选取复用瞬影杀那套（16 格、±60° 锥形、有视线、最近的非玩家生物），
      * 保证「准星指着谁就标记谁」的口径只有一份。</p>
@@ -1091,26 +1113,8 @@ public final class AssassinHandler {
             return;
         }
 
-        LivingEntity target = selectBlinkTarget(player);
-        if (target == null) {
-            player.displayClientMessage(Component.translatable("isekai.message.death_omen_no_target"), true);
-            LOGGER.info("[assassin] 死兆：准星没有可标记的目标 player={}",
-                    player.getGameProfile().getName());
-            return;
-        }
-
+        releaseDeadOmen(player);
         OmenMark mark = OMEN_MARKS.get(player.getUUID());
-        if (mark != null) {
-            // 标记目标已死亡/已移除 → 标记结束并进入 60 秒冷却（按用户口径：目标死了就转冷却），
-            // 否则换目标时会一直提示「仍在标记中」。处决伤害可能异步结算，所以这里也要兜一次。
-            if (mark.entityId() >= 0 && !isOmenTargetValid(player, mark)) {
-                OMEN_MARKS.put(player.getUUID(), new OmenMark(
-                        -1, now, now + AssassinRules.OMEN_COOLDOWN_TICKS));
-                mark = OMEN_MARKS.get(player.getUUID());
-                LOGGER.info("[assassin] 死兆目标已失效，标记结束并进入 {}t 冷却 player={}",
-                        AssassinRules.OMEN_COOLDOWN_TICKS, player.getGameProfile().getName());
-            }
-        }
         if (mark != null) {
             AssassinRules.OmenState state = AssassinRules.omenState(
                     true, isOmenTargetValid(player, mark),
@@ -1131,6 +1135,14 @@ public final class AssassinHandler {
             }
         }
 
+        LivingEntity target = selectBlinkTarget(player);
+        if (target == null) {
+            player.displayClientMessage(Component.translatable("isekai.message.death_omen_no_target"), true);
+            LOGGER.info("[assassin] 死兆：准星没有可标记的目标 player={}",
+                    player.getGameProfile().getName());
+            return;
+        }
+
         long expire = now + AssassinRules.OMEN_MARK_TICKS;
         // 冷却结束刻预先是「标记到期 + 60 秒」；目标被处决死亡时会把 expireTick 改成当前刻，冷却随之提前
         OMEN_MARKS.put(player.getUUID(), new OmenMark(
@@ -1144,6 +1156,15 @@ public final class AssassinHandler {
         target.addEffect(new MobEffectInstance(
                 com.example.isekai_life.registry.ModEffects.OMEN.get(),
                 AssassinRules.OMEN_MARK_TICKS, 0, false, false));
+        player.level().playSound(null, target.blockPosition(),
+                net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_CHARGE,
+                net.minecraft.sounds.SoundSource.PLAYERS, 0.75F, 0.65F);
+        player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.WITCH,
+                target.getX(), target.getY() + target.getBbHeight() * 0.6D, target.getZ(),
+                14, 0.35D, 0.45D, 0.35D, 0.06D);
+        player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.CRIMSON_SPORE,
+                target.getX(), target.getY() + target.getBbHeight() * 0.6D, target.getZ(),
+                18, 0.4D, 0.5D, 0.4D, 0.05D);
         player.displayClientMessage(Component.translatable(
                 "isekai.message.death_omen_marked", target.getDisplayName()), true);
         LOGGER.info("[assassin] 死兆标记 player={} target={} 持续={}t 之后冷却={}t",
@@ -1220,7 +1241,16 @@ public final class AssassinHandler {
                 mark.entityId(), target.getId(), mark.expireTick(), now)) {
             return;
         }
-        int stacks = DeathOmen.addStack(target);
+        int stacks = DeathOmen.addStack(target, mark.expireTick());
+        player.level().playSound(null, target.blockPosition(),
+                net.minecraft.sounds.SoundEvents.WITHER_HURT,
+                net.minecraft.sounds.SoundSource.PLAYERS, 0.6F, 1.35F);
+        player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.DAMAGE_INDICATOR,
+                target.getX(), target.getY() + target.getBbHeight() * 0.6D, target.getZ(),
+                6, 0.3D, 0.35D, 0.3D, 0.05D);
+        player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.WITCH,
+                target.getX(), target.getY() + target.getBbHeight() * 0.6D, target.getZ(),
+                8, 0.3D, 0.35D, 0.3D, 0.04D);
         long ready = PlayerData.getCloakReady(player);
         if (ready > now) {
             PlayerData.setCloakReady(player,
@@ -1265,8 +1295,8 @@ public final class AssassinHandler {
         double multiplier = AssassinRules.omenVulnerability(stacks);
         float after = (float) (before * multiplier);
         event.setAmount(after);
-        // 每次受伤都记一条：验收时直接看「层数 / 倍率 / 前后数值」就能确认增伤有没有真的生效
-        LOGGER.info("[assassin] 死兆易伤放大 target={} 层数={} 倍率={} {}->{}",
+        // 高频受击路径：降为 debug，避免正常战斗刷屏；排查时再按需开启
+        LOGGER.debug("[assassin] 死兆易伤放大 target={} 层数={} 倍率={} {}->{}",
                 event.getEntity().getType(), stacks,
                 String.format("%.2f", multiplier),
                 String.format("%.1f", before), String.format("%.1f", after));
@@ -1519,6 +1549,9 @@ public final class AssassinHandler {
         boolean active = isStealthActive(player);
         if (active) {
             EXTREME_SLASHES.remove(player.getUUID());
+            if (!before) {
+                clearTargets(player);
+            }
             maintainStealth(player);
         } else if (before) {
             releaseInvisibility(player);
@@ -1539,7 +1572,9 @@ public final class AssassinHandler {
     }
 
     private static void maintainStealth(ServerPlayer player) {
-        clearTargets(player);
+        if (player.tickCount % 5 == 0) {
+            clearTargets(player);
+        }
         MobEffectInstance effect = player.getEffect(MobEffects.INVISIBILITY);
         if (effect == null || (ownsEffect(player, effect) && player.tickCount % INVISIBILITY_REFRESH == 0)) {
             player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY,
@@ -1656,8 +1691,19 @@ public final class AssassinHandler {
 
     /** 技能树变化（学习/遗忘/洗点）后立刻重算状态。 */
     public static void reapplySkills(ServerPlayer player) {
+        if (!hasDeathOmen(player)) {
+            OMEN_MARKS.remove(player.getUUID());
+        }
         if (isSkillUsable(player)) {
             AssassinAttributes.applyArmorEfficiency(player, SkillEffects.ASSASSIN_ARMOR_EFFICIENCY);
+            if (!hasShadowInstinct(player)) {
+                if (PlayerData.getShadowCharges(player) > 0) {
+                    PlayerData.setShadowCharges(player, 0);
+                }
+                if (PlayerData.isInstinctActive(player)) {
+                    transitionStealth(player, PlayerData.isShadowForm(player), false);
+                }
+            }
         } else {
             AssassinAttributes.removeArmor(player);
             AssassinAttributes.removeSneakSpeed(player);

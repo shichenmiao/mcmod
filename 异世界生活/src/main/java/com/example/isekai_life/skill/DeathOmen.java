@@ -13,22 +13,46 @@ public final class DeathOmen {
     /** 目标身上的易伤层数。 */
     public static final String NBT_STACKS = "isekai:omen_stacks";
 
+    /** 死兆标记的到期刻（game time）。 */
+    public static final String NBT_EXPIRE_TICK = "isekai:omen_expire";
+
     private DeathOmen() {
     }
 
-    /** 当前层数（负数脏数据按 0 处理）。 */
+    /** 当前生效层数：标记过期、Buff 消失或层数脏数据都会归零并清理 NBT。 */
     public static int stacks(LivingEntity entity) {
-        return Math.max(0, entity.getPersistentData().getInt(NBT_STACKS));
+        int stored = Math.max(0, entity.getPersistentData().getInt(NBT_STACKS));
+        if (stored <= 0) {
+            return 0;
+        }
+        long expire = entity.getPersistentData().getLong(NBT_EXPIRE_TICK);
+        long now = entity.level().getGameTime();
+        boolean hasBuff = entity.hasEffect(
+                com.example.isekai_life.registry.ModEffects.OMEN_VULNERABILITY.get());
+        int active = AssassinRules.activeOmenStacks(stored, expire, now, hasBuff);
+        if (active <= 0) {
+            clear(entity);
+            return 0;
+        }
+        return active;
     }
 
     public static void setStacks(LivingEntity entity, int stacks) {
         entity.getPersistentData().putInt(NBT_STACKS, Math.max(0, stacks));
     }
 
-    /** 叠一层（不超过上限），返回叠完后层数。 */
-    public static int addStack(LivingEntity entity) {
-        int next = Math.min(AssassinRules.OMEN_MAX_STACKS, stacks(entity) + 1);
-        setStacks(entity, next);
+    /** 清理目标身上的死兆层数与到期刻，防止标记结束后残留永久易伤。 */
+    public static void clear(LivingEntity entity) {
+        entity.getPersistentData().remove(NBT_STACKS);
+        entity.getPersistentData().remove(NBT_EXPIRE_TICK);
+    }
+
+    /** 叠一层并同步标记到期刻（已过期或无 Buff 的旧层数先归零），返回叠完后层数。 */
+    public static int addStack(LivingEntity entity, long expireTick) {
+        int current = stacks(entity);
+        int next = Math.min(AssassinRules.OMEN_MAX_STACKS, current + 1);
+        entity.getPersistentData().putInt(NBT_STACKS, next);
+        entity.getPersistentData().putLong(NBT_EXPIRE_TICK, expireTick);
         return next;
     }
 }
