@@ -1,91 +1,264 @@
 package com.example.isekai_life.client;
 
-import com.example.isekai_life.network.*;
+import com.example.isekai_life.IsekaiLife;
 import com.example.isekai_life.client.gui.GuildRenderers;
+import com.example.isekai_life.client.gui.GuildUiTheme;
 import com.example.isekai_life.guild.currency.IsekaiCurrency;
+import com.example.isekai_life.network.NetworkHandler;
+import com.example.isekai_life.network.RequestProfilePacket;
+import com.example.isekai_life.network.SyncProfilePacket;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
 import static net.minecraft.world.entity.ai.attributes.Attributes.*;
 
+/**
+ * 冒险者凭证第 1 页：精装手账展开式角色档案。
+ *
+ * <p>左半区是角色立绘展台、战斗属性与主/副职业快捷卡（点击卡片跳到对应标签页），
+ * 右半区是公会履历、冒险战绩与随身金库。所有坐标在 {@link #init()} 里按面板尺寸算好，
+ * 绘制与点击命中用同一套字段，避免滚动/缩放时两边对不上。</p>
+ */
 public final class PlayerProfileScreen extends AdventurerCredentialScreen {
     public static SyncProfilePacket state;
-    private int x,y,w;
+    private static final int PANEL_H = 216;
     private boolean requested;
-    private static final int GOLD=0xffda86;
 
-    public PlayerProfileScreen() { super(Component.literal("冒险者档案"),3); }
+    private int panelX,panelY,panelW;
+    private int leftX,leftW,rightX,rightW,topY;
+    private int modelX,modelY;
+    private int oathX,oathY,oathW,oathH;
+    private int jobX,jobY,jobW,jobH;
+
+    public PlayerProfileScreen() { super(Component.literal("冒险者档案"), TAB_PROFILE); }
+
     @Override protected void init() {
-        w=Math.min(220,(width-18)/2);
-        x=width/2-w-2;
-        y=height/2-89;
-        navigation(y-21);
+        panelW = Math.min(width - 20, 412);
+        panelX = (width - panelW) / 2;
+        panelY = Math.max(21, (height - PANEL_H + 18) / 2);
+
+        int contentX = panelX + 8;
+        int contentW = panelW - 16;
+        leftW = (contentW - 8) / 2;
+        leftX = contentX;
+        rightX = leftX + leftW + 8;
+        rightW = contentW - leftW - 8;
+        topY = panelY + 28;
+
+        // 展台 58x78：模型脚底落在展台下沿上方 4px，鼠标参考点在脚上方 38px。
+        modelX = leftX + 29;
+        modelY = topY + 74;
+
+        int cardY = topY + 84;
+        oathX = leftX; oathY = cardY; oathW = leftW; oathH = 46;
+        jobX = leftX; jobY = cardY + 50; jobW = leftW; jobH = 46;
+
+        navigation(panelY - 20);
         if (!requested) {
-            requested=true;
-            state=null;
+            requested = true;
+            state = null;
             NetworkHandler.sendToServer(new RequestProfilePacket());
         }
     }
+
     private static String num(double n) { return String.format(java.util.Locale.ROOT,"%.2f",n).replaceFirst("[.]?0+$",""); }
-    private void row(GuiGraphics g,int side,int i,String s) {
-        int left=x+side*(w+4)+7, top=y+8+i*14;
-        g.drawString(font,font.plainSubstrByWidth(s,w-13),left,top,i==0?GOLD:0xd9ecf3);
+
+    private static String roleLabel(SyncProfilePacket d) {
+        if (!d.joined()) return "冒险者";
+        String role = d.role() == null ? "" : d.role();
+        return switch (role) {
+            case "LEADER" -> "会长";
+            case "OFFICER" -> "管理";
+            default -> "成员";
+        };
     }
-    private void bar(GuiGraphics g,int side,int i,int n,int total) {
-        int left=x+side*(w+4)+7, top=y+5+i*14;
-        g.fill(left,top,left+w-14,top+4,0xff0e1621);
-        g.fill(left,top,left+(int)((w-14)*Math.max(0,Math.min(1,n/(double)Math.max(1,total)))),top+4,0xff63ceba);
+
+    private static boolean inside(int x,int y,int w,int h,double mx,double my) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
     }
+
     @Override public void render(GuiGraphics g,int mx,int my,float dt) {
         renderBackground(g);
-        for (int a:new int[]{x,x+w+4}) {
-            g.fill(a,y,a+w,y+196,0xffc49b64);
-            g.fill(a+1,y+1,a+w-1,y+195,0xff192334);
+        GuildUiTheme.frame(g, panelX, panelY, panelW, PANEL_H);
+
+        var p = minecraft == null ? null : minecraft.player;
+        var d = state;
+
+        // ── 顶部标题栏（高 22px）──────────────────────────────
+        String name = p == null ? "冒险者" : p.getName().getString();
+        g.drawString(font, name, panelX + 10, panelY + 7, GuildUiTheme.PAPER);
+        if (p != null) {
+            g.drawString(font, "Lv." + p.experienceLevel,
+                    panelX + 10 + font.width(name) + 6, panelY + 7, GuildUiTheme.GOLD);
         }
-        var p=minecraft.player;
-        if (p==null) return;
-        row(g,0,0,"战斗属性");
-        row(g,0,1,"生命  "+num(p.getHealth())+" / "+num(p.getMaxHealth()));
-        row(g,0,2,"护甲  "+p.getArmorValue()+"    韧性  "+num(p.getAttributeValue(ARMOR_TOUGHNESS)));
-        row(g,0,3,"攻击  "+num(p.getAttributeValue(ATTACK_DAMAGE))+"    攻速  "+num(p.getAttributeValue(ATTACK_SPEED)));
-        row(g,0,4,"移速  "+num(p.getAttributeValue(MOVEMENT_SPEED))+"    抗击退  "+num(100*p.getAttributeValue(KNOCKBACK_RESISTANCE))+"%");
-        row(g,0,5,"幸运  "+num(p.getAttributeValue(LUCK))+"    经验 Lv."+p.experienceLevel);
-        var oath=ClientBerserkerData.getOath();
-        row(g,0,7,oath.displayName().getString()+" · 技能点 "+ClientBerserkerData.getPoints());
-        row(g,0,8,switch(oath) {
-            case BERSERKER -> "血池 "+num(ClientBerserkerData.getPool())+"/"+num(ClientBerserkerData.getCap());
-            case ASSASSIN -> "影点 "+ClientAssassinComboData.getShadowPoints();
-            case SWORDSMAN -> "盾势 "+ClientSwordsmanData.getShieldStacks()+" · 剑势 "+ClientSwordsmanData.getBladeStacks();
-            case RANGER -> "陷阱 "+ClientRangerData.getActiveTrapCount();
-            default -> "";
-        });
-        var job=ClientProfessionData.getProfession();
-        row(g,0,10,job.displayName().getString()+(job.isReal()?" · Lv."+ClientProfessionData.getLevel():""));
+        if (d != null) {
+            String rankStr = d.rank() == null || d.rank().isEmpty() ? "F" : d.rank();
+            String grade = roleLabel(d) + " · 评级 " + rankStr;
+            int badgeX = panelX + panelW - 10 - 15;
+            GuildRenderers.RankBadge.draw(g, badgeX, panelY + 4, rankStr);
+            g.drawString(font, grade, badgeX - 5 - font.width(grade), panelY + 7, GuildUiTheme.TEAL);
+        }
+        GuildUiTheme.divider(g, panelX + 8, panelY + 22, panelW - 16);
+
+        // ── 左半区：立绘 + 战斗属性 + 主副职业快捷卡 ─────────────
+        if (p == null) {
+            GuildUiTheme.slot(g, leftX, topY, 58, 78, false);
+            g.drawCenteredString(font, "…", leftX + 29, topY + 34, GuildUiTheme.MUTED);
+            GuildUiTheme.line(g, "正在读取角色信息…", leftX + 64, topY + 6, leftW - 64, GuildUiTheme.MUTED);
+        } else {
+            renderFigureAndStats(g, p, mx, my);
+        }
+        renderOathCard(g, mx, my);
+        renderJobCard(g, mx, my);
+
+        // ── 右半区：公会履历 / 冒险战绩 / 随身与金库 ─────────────
+        renderArchive(g, d);
+
+        super.render(g, mx, my, dt);
+    }
+
+    private void renderFigureAndStats(GuiGraphics g, Player p, int mx, int my) {
+        GuildUiTheme.slot(g, leftX, topY, 58, 78, false);
+        InventoryScreen.renderEntityInInventoryFollowsMouse(g, modelX, modelY, 26,
+                (float)(modelX - mx), (float)(modelY - 38 - my), p);
+
+        int ax = leftX + 64;
+        int aw = leftW - 64;
+        float maxHp = p.getMaxHealth();
+        int hpPct = maxHp > 0.0F ? Math.round(100.0F * p.getHealth() / maxHp) : 0;
+        GuildUiTheme.line(g, "生命 " + num(p.getHealth()) + " / " + num(maxHp), ax, topY + 1, aw, GuildUiTheme.PAPER);
+        GuildUiTheme.meter(g, ax, topY + 11, aw, hpPct, true);
+        GuildUiTheme.line(g, "护甲 " + p.getArmorValue() + " · 韧性 " + num(p.getAttributeValue(ARMOR_TOUGHNESS)),
+                ax, topY + 23, aw, GuildUiTheme.PAPER);
+        GuildUiTheme.line(g, "攻击 " + num(p.getAttributeValue(ATTACK_DAMAGE)) + " · 攻速 " + num(p.getAttributeValue(ATTACK_SPEED)),
+                ax, topY + 35, aw, GuildUiTheme.PAPER);
+        GuildUiTheme.line(g, "移速 " + num(p.getAttributeValue(MOVEMENT_SPEED)) + " · 抗击退 "
+                + num(100.0D * p.getAttributeValue(KNOCKBACK_RESISTANCE)) + "%", ax, topY + 47, aw, GuildUiTheme.PAPER);
+        GuildUiTheme.line(g, "幸运 " + num(p.getAttributeValue(LUCK)), ax, topY + 59, aw, GuildUiTheme.PAPER);
+    }
+
+    private void renderOathCard(GuiGraphics g, int mx, int my) {
+        var oath = ClientBerserkerData.getOath();
+        boolean hot = inside(oathX, oathY, oathW, oathH, mx, my);
+        GuildUiTheme.card(g, oathX, oathY, oathW, oathH,
+                hot ? GuildUiTheme.TEAL : GuildUiTheme.EDGE,
+                hot ? 0xff24485a : 0xff192d49,
+                hot ? 0xff367675 : GuildUiTheme.INK);
+
+        if (oath.iconPath() != null) {
+            ResourceLocation icon = new ResourceLocation(IsekaiLife.MOD_ID, oath.iconPath());
+            g.blit(icon, oathX + 5, oathY + 13, 0, 0, 20, 20, 20, 20);
+        }
+        int tx = oathX + 30;
+        int tw = oathW - 34;
+        String title = (oath.isReal() ? oath.displayName().getString() : "未刻印血誓")
+                + " · 技能点 " + ClientBerserkerData.getPoints();
+        GuildUiTheme.line(g, title, tx, oathY + 5, tw, GuildUiTheme.GOLD);
+        String resource = switch (oath) {
+            case BERSERKER -> "血池 " + num(ClientBerserkerData.getPool()) + " / " + num(ClientBerserkerData.getCap());
+            case ASSASSIN -> "影点 " + ClientAssassinComboData.getShadowPoints();
+            case SWORDSMAN -> "盾势 " + ClientSwordsmanData.getShieldStacks() + " · 剑势 " + ClientSwordsmanData.getBladeStacks();
+            case RANGER -> "陷阱 " + ClientRangerData.getActiveTrapCount();
+            default -> oath.isReal() ? oath.role().getString() : "点击选择战斗血誓";
+        };
+        GuildUiTheme.line(g, resource, tx, oathY + 18, tw, GuildUiTheme.PAPER);
+        GuildUiTheme.line(g, "主职业 · 点击前往血誓与技能 ›", tx, oathY + 31, tw,
+                hot ? GuildUiTheme.GOLD : GuildUiTheme.MUTED);
+    }
+
+    private void renderJobCard(GuiGraphics g, int mx, int my) {
+        var job = ClientProfessionData.getProfession();
+        boolean hot = inside(jobX, jobY, jobW, jobH, mx, my);
+        GuildUiTheme.card(g, jobX, jobY, jobW, jobH,
+                hot ? GuildUiTheme.TEAL : GuildUiTheme.EDGE,
+                hot ? 0xff24485a : 0xff192d49,
+                hot ? 0xff367675 : GuildUiTheme.INK);
+
+        if (job.isReal() && job.iconPath() != null) {
+            ResourceLocation icon = new ResourceLocation(IsekaiLife.MOD_ID, job.iconPath());
+            g.blit(icon, jobX + 5, jobY + 13, 0, 0, 20, 20, 20, 20);
+        }
+        int tx = jobX + 30;
+        int tw = jobW - 34;
         if (job.isReal()) {
-            int floor=ClientProfessionData.getFloorXp(), end=ClientProfessionData.getCeilXp(), xp=ClientProfessionData.getXp();
-            row(g,0,11,"熟练度 "+xp+(end>floor?" / "+end:" · 已满级"));
-            bar(g,0,12,end>floor?xp-floor:1,end>floor?end-floor:1);
+            GuildUiTheme.line(g, job.displayName().getString() + " · Lv." + ClientProfessionData.getLevel(),
+                    tx, jobY + 5, tw, GuildUiTheme.GOLD);
+            int pct = Math.round(ClientProfessionData.progress() * 100.0F);
+            GuildUiTheme.meter(g, tx, jobY + 18, tw, pct, false);
+            int floor = ClientProfessionData.getFloorXp();
+            int ceil = ClientProfessionData.getCeilXp();
+            String progress = ceil > floor
+                    ? "熟练度 " + ClientProfessionData.getXp() + " / " + ceil
+                    : "熟练度 · 已满级";
+            GuildUiTheme.line(g, progress, tx, jobY + 30, tw, GuildUiTheme.PAPER);
+        } else {
+            GuildUiTheme.line(g, "未修习副职业", tx, jobY + 5, tw, GuildUiTheme.GOLD);
+            GuildUiTheme.line(g, "点击前往副职业与天赋 ›", tx, jobY + 21, tw,
+                    hot ? GuildUiTheme.GOLD : GuildUiTheme.MUTED);
         }
-        row(g,1,0,"冒险者公会档案");
-        var d=state;
-        if (d!=null) {
-            int rank=Math.max(0,"FEDCBAS".indexOf(d.rank()));
-            GuildRenderers.RankBadge.draw(g,x+2*w-24,y+5,d.rank());
-            row(g,1,1,"完成 "+d.completed()+" 单 · "+(rank==0?"需 E 级考核":rank==6?"最高评级":"晋升还需 "+Math.max(0,rank*5-d.completed())+" 单"));
-            if (rank>0) bar(g,1,2,rank==6?5:d.completed()-(rank-1)*5,5);
-            row(g,1,3,"声望 "+d.reputation()+" · 前台好感 "+d.friendship()+"/100");
-            if (d.joined()) {
-                String role=switch(d.role()) {case "LEADER"->"会长";case "OFFICER"->"管理";default->"成员";};
-                row(g,1,4,role+" · 大厅 "+d.guildLevel()+"  宿舍 "+d.dormLevel());
-                row(g,1,5,"筹备池锻钢 "+d.poolSteel());
-            } else row(g,1,4,"尚未加入冒险者协会");
-            row(g,1,6,"同伴 "+d.companionCount()+" · 外派 "+d.dispatchCount());
-            row(g,1,7,"已击败首领 "+d.defeatedBossCount());
-            row(g,1,9,"存款 "+IsekaiCurrency.format(d.balance()));
-            row(g,1,10,"随身 "+IsekaiCurrency.format(WalletView.cash()));
-            String[] coins=WalletView.breakdown().split(" ");
-            row(g,1,11,coins[0]+"  "+coins[1]);
-            row(g,1,12,coins[2]+"  "+coins[3]);
-        } else row(g,1,1,"正在同步…");
-        super.render(g,mx,my,dt);
+    }
+
+    private void renderArchive(GuiGraphics g, SyncProfilePacket d) {
+        if (d == null) {
+            GuildUiTheme.sectionTitle(g, rightX, topY, rightW, "公会档案");
+            GuildUiTheme.line(g, "正在同步公会档案…", rightX, topY + 12, rightW, GuildUiTheme.MUTED);
+            return;
+        }
+        int y = topY;
+        String rankStr = d.rank() == null || d.rank().isEmpty() ? "F" : d.rank();
+        int rank = Math.max(0, "FEDCBAS".indexOf(rankStr));
+
+        // ── 公会履历 ─────────────────────────────────────────
+        GuildUiTheme.sectionTitle(g, rightX, y, rightW, "公会履历");
+        String rankNote = rank == 0 ? "需 E 级考核" : rank >= 6 ? "最高评级"
+                : "晋升还需 " + Math.max(0, rank * 5 - d.completed()) + " 单";
+        GuildUiTheme.line(g, "完成委托 " + d.completed() + " 单 · " + rankNote,
+                rightX, y + 11, rightW, GuildUiTheme.PAPER);
+        int advance = rank == 0 ? 0 : rank >= 6 ? 100
+                : (int) Math.round(100.0 * Math.max(0, Math.min(5, d.completed() - (rank - 1) * 5)) / 5.0);
+        GuildUiTheme.meter(g, rightX, y + 22, rightW, advance, false);
+        GuildUiTheme.line(g, "声望 " + d.reputation() + " · 前台好感 " + d.friendship() + "/100",
+                rightX, y + 33, rightW, GuildUiTheme.PAPER);
+        if (d.joined()) {
+            GuildUiTheme.line(g, roleLabel(d) + " · 大厅 Lv." + d.guildLevel() + " · 宿舍 Lv." + d.dormLevel(),
+                    rightX, y + 44, rightW, GuildUiTheme.PAPER);
+            GuildUiTheme.line(g, "筹备池锻钢 " + d.poolSteel(), rightX, y + 55, rightW, GuildUiTheme.PAPER);
+        } else {
+            GuildUiTheme.line(g, "尚未加入冒险者协会", rightX, y + 44, rightW, GuildUiTheme.MUTED);
+        }
+
+        // ── 冒险战绩 ─────────────────────────────────────────
+        GuildUiTheme.sectionTitle(g, rightX, y + 69, rightW, "冒险战绩");
+        GuildUiTheme.line(g, "同伴 " + d.companionCount() + " · 外派 " + d.dispatchCount(),
+                rightX, y + 80, rightW, GuildUiTheme.PAPER);
+        GuildUiTheme.line(g, "已击败首领 " + d.defeatedBossCount(), rightX, y + 91, rightW, GuildUiTheme.PAPER);
+
+        // ── 随身与金库 ───────────────────────────────────────
+        GuildUiTheme.sectionTitle(g, rightX, y + 105, rightW, "随身与金库");
+        GuildUiTheme.line(g, "存款 " + IsekaiCurrency.format(d.balance()), rightX, y + 116, rightW, GuildUiTheme.TEAL);
+        GuildUiTheme.line(g, "随身 " + IsekaiCurrency.format(WalletView.cash()), rightX, y + 127, rightW, GuildUiTheme.TEAL);
+        String[] coins = WalletView.breakdown().split(" ");
+        int cellW = (rightW - 4) / 2;
+        for (int i = 0; i < 4 && i < coins.length; i++) {
+            int col = i % 2;
+            int row = i / 2;
+            GuildUiTheme.line(g, coins[i], rightX + col * (cellW + 4), y + 140 + row * 11, cellW, GuildUiTheme.GOLD);
+        }
+    }
+
+    @Override public boolean mouseClicked(double mx, double my, int button) {
+        if (button == 0) {
+            if (inside(oathX, oathY, oathW, oathH, mx, my)) {
+                AdventurerCredentialScreen.open(TAB_OATH);
+                return true;
+            }
+            if (inside(jobX, jobY, jobW, jobH, mx, my)) {
+                AdventurerCredentialScreen.open(TAB_PROFESSION);
+                return true;
+            }
+        }
+        return super.mouseClicked(mx, my, button);
     }
 }

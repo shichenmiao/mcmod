@@ -1,12 +1,11 @@
 package com.example.isekai_life.client;
 
 import com.example.isekai_life.IsekaiLife;
+import com.example.isekai_life.client.gui.GuildUiTheme;
 import com.example.isekai_life.network.NetworkHandler;
 import com.example.isekai_life.network.RequestOathPacket;
 import com.example.isekai_life.oath.BloodOath;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
@@ -32,14 +31,12 @@ import java.util.List;
  *
  * <h2>布局坐标（都相对面板左上角）</h2>
  * <pre>
- * y=10   标题
- * y=24   技能点
+ * y=10   标题（古金）
+ * y=24   技能点（青绿）
  * y=42   六张卡片（52x80，间距 4，总宽 332）
- * y=128  定位行
- * y=142  描述（最多 3 行，行高 11）
+ * y=125  详情凹槽（高 48，内含定位行与描述）
  * y=178  状态提示（为什么点不了）
- * y=194  [刻印/取消] [关闭] 两个按钮
- * y=4    右上角 [副职业 ›]（翻到副职业页）
+ * y=194  [刻印/取消] [技能树] [关闭] 三个按钮
  * </pre>
  */
 public class BloodOathScreen extends AdventurerCredentialScreen {
@@ -60,7 +57,7 @@ public class BloodOathScreen extends AdventurerCredentialScreen {
     private static final int CARD_GAP = 4;
     private static final int CARDS_TOP = 42;
 
-    /** 图标是 32x32，卡片内水平居中：60 - 32 = 28，两侧各 14。 */
+    /** 图标是 32x32，卡片内水平居中：52 - 32 = 20，两侧各 10。 */
     private static final int ICON_SIZE = 32;
     private static final int ICON_INSET_X = (CARD_WIDTH - ICON_SIZE) / 2;
 
@@ -69,20 +66,20 @@ public class BloodOathScreen extends AdventurerCredentialScreen {
     private int cardsX;
     private int cardsY;
 
-    private Button actionButton;
-    private Button treeButton;
+    private GuildUiTheme.GoldButton actionButton;
+    private GuildUiTheme.GoldButton treeButton;
 
     /** 当前在界面上被选中的职业。默认落在「已刻印的那个」，没刻印就落狂战士。 */
     private BloodOath selected;
 
     public BloodOathScreen() {
-        super(Component.translatable("isekai.screen.ledger.title"),0);
+        super(Component.translatable("isekai.screen.ledger.title"), TAB_OATH);
     }
 
     @Override
     protected void init() {
         this.panelX = (this.width - PANEL_WIDTH) / 2;
-        this.panelY = Math.max(18,(this.height - PANEL_HEIGHT + 18) / 2);
+        this.panelY = Math.max(19, (this.height - PANEL_HEIGHT + 18) / 2);
 
         BloodOath[] cards = BloodOath.catalog();
         int rowWidth = cards.length * CARD_WIDTH + Math.max(0, cards.length - 1) * CARD_GAP;
@@ -93,27 +90,24 @@ public class BloodOathScreen extends AdventurerCredentialScreen {
         this.selected = current.isReal() ? current : BloodOath.BERSERKER;
 
         int buttonY = this.panelY + PANEL_HEIGHT - 30;
-        this.actionButton = this.addRenderableWidget(Button.builder(
-                        Component.translatable("isekai.screen.ledger.sign"),
-                        button -> this.onActionPressed())
-                .bounds(this.panelX + 12, buttonY, 96, 20)
-                .build());
+        this.actionButton = this.addRenderableWidget(new GuildUiTheme.GoldButton(
+                this.panelX + 12, buttonY, 96, 20,
+                Component.translatable("isekai.screen.ledger.sign"),
+                GuildUiTheme.Style.PRIMARY, this::onActionPressed));
 
         // 「技能树」对选中的职业生效：狂战士有真树，筹备中的职业打开的是空状态页。
         // 始终可点——让玩家能确认「这个职业确实还没做」，比按钮灰着不给理由好。
-        this.treeButton = this.addRenderableWidget(Button.builder(
-                        Component.translatable("isekai.screen.ledger.tree"),
-                        button -> this.openTree())
-                .bounds(this.panelX + 116, buttonY, 96, 20)
-                .build());
+        this.treeButton = this.addRenderableWidget(new GuildUiTheme.GoldButton(
+                this.panelX + 116, buttonY, 96, 20,
+                Component.translatable("isekai.screen.ledger.tree"),
+                GuildUiTheme.Style.NORMAL, this::openTree));
 
-        this.addRenderableWidget(Button.builder(
-                        Component.translatable("isekai.screen.ledger.close"),
-                        button -> this.onClose())
-                .bounds(this.panelX + 220, buttonY, 72, 20)
-                .build());
+        this.addRenderableWidget(new GuildUiTheme.GoldButton(
+                this.panelX + 220, buttonY, 72, 20,
+                Component.translatable("isekai.screen.ledger.close"),
+                GuildUiTheme.Style.NORMAL, this::onClose));
 
-        navigation(panelY-18);
+        navigation(panelY-22);
         this.refreshActionButton();
     }
 
@@ -198,17 +192,13 @@ public class BloodOathScreen extends AdventurerCredentialScreen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         this.renderBackground(graphics);
 
-        // 面板：外框 + 内底，和 1.0 的刻印界面同一套配色
-        graphics.fill(this.panelX - 1, this.panelY - 1,
-                this.panelX + PANEL_WIDTH + 1, this.panelY + PANEL_HEIGHT + 1, 0xFF3A2A2A);
-        graphics.fill(this.panelX, this.panelY,
-                this.panelX + PANEL_WIDTH, this.panelY + PANEL_HEIGHT, 0xF0181010);
+        GuildUiTheme.frame(graphics, this.panelX, this.panelY, PANEL_WIDTH, PANEL_HEIGHT);
 
         graphics.drawCenteredString(this.font, this.title,
-                this.panelX + PANEL_WIDTH / 2, this.panelY + 8, 0xFFE0C0C0);
+                this.panelX + PANEL_WIDTH / 2, this.panelY + 8, GuildUiTheme.GOLD);
         graphics.drawString(this.font,
                 Component.translatable("isekai.screen.ledger.points", ClientBerserkerData.getPoints()),
-                this.panelX + 12, this.panelY + 24, 0xFFC8A0A0, false);
+                this.panelX + 12, this.panelY + 24, GuildUiTheme.TEAL, false);
 
         this.renderCards(graphics, mouseX, mouseY);
         this.renderDetail(graphics, mouseX, mouseY);
@@ -232,27 +222,31 @@ public class BloodOathScreen extends AdventurerCredentialScreen {
             boolean isSigned = oath == current;
             boolean isHovered = oath == hovered;
 
-            int fillColor = isSelected ? 0xFF2C1A1C : (isHovered ? 0xFF241618 : 0xFF1A1012);
-            graphics.fill(x, y, x + CARD_WIDTH, y + CARD_HEIGHT, fillColor);
+            // 深海蓝 + 古金手账风：已刻印=深蓝翠绿高亮 + 顶部金条；选中=亮金边；悬停=青边；其余=暗金边。
+            int edge = isSelected ? GuildUiTheme.GOLD : isHovered ? GuildUiTheme.TEAL : GuildUiTheme.EDGE;
+            int light = isSigned ? 0xff1d4f46 : isHovered ? 0xff24485a : 0xff192d49;
+            int dark = isSigned ? 0xff0a211e : isHovered ? 0xff122433 : GuildUiTheme.INK;
+            GuildUiTheme.card(graphics, x, y, CARD_WIDTH, CARD_HEIGHT, edge, light, dark);
+            if (isSigned) {
+                graphics.fill(x + 1, y, x + CARD_WIDTH - 1, y + 2, GuildUiTheme.GOLD);
+            }
 
-            // 边框优先级：已刻印（红，和 1.0 的 Signed 边框一致）> 选中（金）> 普通（暗）
-            int borderColor = isSigned ? 0xFFC23A3A : (isSelected ? 0xFFE0B060 : 0xFF4A3034);
-            drawBorder(graphics, x, y, CARD_WIDTH, CARD_HEIGHT, borderColor);
-
-            ResourceLocation icon = new ResourceLocation(IsekaiLife.MOD_ID, oath.iconPath());
-            // ⚠ 坑（本轮真机实测踩到）：7 参的 blit(tex, x, y, u, v, w, h) 内部把 UV 基准写死成 256×256，
-            // 把 32×32 的图标喂进去只会采样「左上 1/8 区域再放大」——表现是卡片里一小块色斑。
-            // 必须用带 texWidth/texHeight 的 9 参重载（javap 实证：blit(ResourceLocation,int,int,float,float,int,int,int,int)）。
-            graphics.blit(icon, x + ICON_INSET_X, y + 8, 0.0F, 0.0F,
-                    ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
-            if (!oath.isAvailable()) {
-                // 未开放压一层 60% 黑：不用读字也能看出「这张卡还点不动」
-                graphics.fill(x + ICON_INSET_X, y + 8,
-                        x + ICON_INSET_X + ICON_SIZE, y + 8 + ICON_SIZE, 0x99000000);
+            if (oath.iconPath() != null) {
+                ResourceLocation icon = new ResourceLocation(IsekaiLife.MOD_ID, oath.iconPath());
+                // ⚠ 坑（本轮真机实测踩到）：7 参的 blit(tex, x, y, u, v, w, h) 内部把 UV 基准写死成 256×256，
+                // 把 32×32 的图标喂进去只会采样「左上 1/8 区域再放大」——表现是卡片里一小块色斑。
+                // 必须用带 texWidth/texHeight 的 9 参重载（javap 实证：blit(ResourceLocation,int,int,float,float,int,int,int,int)）。
+                graphics.blit(icon, x + ICON_INSET_X, y + 8, 0.0F, 0.0F,
+                        ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
+                if (!oath.isAvailable()) {
+                    // 未开放压一层 60% 黑：不用读字也能看出「这张卡还点不动」
+                    graphics.fill(x + ICON_INSET_X, y + 8,
+                            x + ICON_INSET_X + ICON_SIZE, y + 8 + ICON_SIZE, 0x99000000);
+                }
             }
 
             graphics.drawCenteredString(this.font, oath.displayName(),
-                    x + CARD_WIDTH / 2, y + 46, isSigned ? 0xFFFF7777 : 0xFFE8D8D8);
+                    x + CARD_WIDTH / 2, y + 46, isSigned ? GuildUiTheme.TEAL : GuildUiTheme.PAPER);
             graphics.drawCenteredString(this.font, this.stageLabel(oath, isSigned),
                     x + CARD_WIDTH / 2, y + 60, this.stageColor(oath, isSigned));
         }
@@ -274,16 +268,16 @@ public class BloodOathScreen extends AdventurerCredentialScreen {
 
     private int stageColor(BloodOath oath, boolean isSigned) {
         if (isSigned) {
-            return 0xFF66DD66;
+            return GuildUiTheme.GREEN;
         }
         if (!oath.isAvailable()) {
-            return 0xFF8C8C8C;
+            return GuildUiTheme.MUTED;
         }
-        return ClientBerserkerData.getPoints() >= oath.pointCost() ? 0xFFE0B060 : 0xFFA05A5A;
+        return ClientBerserkerData.getPoints() >= oath.pointCost() ? GuildUiTheme.GOLD : 0xFFFF8974;
     }
 
     private void renderDetail(GuiGraphics graphics, int mouseX, int mouseY) {
-        int detailX = this.panelX + 12;
+        int detailX = this.panelX + 14;
         int detailY = this.panelY + 128;
 
         // 详情只跟随「选中」的职业，不跟随鼠标。
@@ -291,17 +285,19 @@ public class BloodOathScreen extends AdventurerCredentialScreen {
         // 悬停的反馈交给卡片边框和底色（renderCards 里做），选中才是唯一的语义来源。
         BloodOath shown = this.selected;
 
+        GuildUiTheme.slot(graphics, this.panelX + 10, this.panelY + 125, PANEL_WIDTH - 20, 48, false);
+
         graphics.drawString(this.font,
                 Component.translatable("isekai.screen.ledger.role_line", shown.role()),
-                detailX, detailY, 0xFFD8B070, false);
+                detailX, detailY, GuildUiTheme.GOLD, false);
 
         // 描述最多 3 行：142 起到 142+2*11=164 结束，178 是提示行，顶部不会打架。
         // 超过 3 行说明文案该缩短了，不要靠加大面板来兜。
         List<FormattedCharSequence> lines =
-                this.font.split(shown.description(), PANEL_WIDTH - 24);
+                this.font.split(shown.description(), PANEL_WIDTH - 28);
         for (int i = 0; i < Math.min(lines.size(), 3); i++) {
             graphics.drawString(this.font, lines.get(i),
-                    detailX, detailY + 14 + i * 11, 0xFFB0A0A0, false);
+                    detailX, detailY + 14 + i * 11, GuildUiTheme.PAPER, false);
         }
     }
 
@@ -309,18 +305,19 @@ public class BloodOathScreen extends AdventurerCredentialScreen {
     private void renderHint(GuiGraphics graphics) {
         BloodOath current = ClientBerserkerData.getOath();
         Component hint = null;
-        int color = 0xFFFFAA00;
+        int color = GuildUiTheme.MUTED;
 
         if (!this.selected.isAvailable()) {
             hint = Component.translatable("isekai.screen.ledger.locked_hint",
                     BloodOath.BERSERKER.displayName());
-            color = 0xFF9C9C9C;
+            color = GuildUiTheme.MUTED;
         } else if (current.isReal() && current != this.selected) {
             hint = Component.translatable("isekai.message.oath_slot_taken", current.displayName());
-            color = 0xFFA05A5A;
+            color = 0xFFFF8974;
         } else if (this.selected != current
                 && ClientBerserkerData.getPoints() < this.selected.pointCost()) {
             hint = Component.translatable("isekai.screen.ledger.need_points");
+            color = GuildUiTheme.GOLD;
         }
 
         if (hint != null) {
@@ -345,18 +342,10 @@ public class BloodOathScreen extends AdventurerCredentialScreen {
      * 点是否落在矩形内。
      *
      * <p>自己写而不是用父类的 {@code isHovering}：那个方法的实现带 ±1 外扩，
-     * 卡片间距只有 6px，外扩会让相邻卡片的可点区域叠在一起，点边缘时选错职业。</p>
+     * 卡片间距只有 4px，外扩会让相邻卡片的可点区域叠在一起，点边缘时选错职业。</p>
      */
     private static boolean hitTest(int x, int y, int w, int h, double mouseX, double mouseY) {
         return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
-    }
-
-    /** 1px 矩形边框（GuiGraphics 没有 drawBorder，四根 fill 就是最省的写法）。 */
-    private static void drawBorder(GuiGraphics graphics, int x, int y, int w, int h, int color) {
-        graphics.fill(x, y, x + w, y + 1, color);
-        graphics.fill(x, y + h - 1, x + w, y + h, color);
-        graphics.fill(x, y, x + 1, y + h, color);
-        graphics.fill(x + w - 1, y, x + w, y + h, color);
     }
 
     @Override

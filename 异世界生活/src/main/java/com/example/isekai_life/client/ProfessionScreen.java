@@ -1,12 +1,12 @@
 package com.example.isekai_life.client;
 
 import com.example.isekai_life.IsekaiLife;
+import com.example.isekai_life.client.gui.GuildUiTheme;
 import com.example.isekai_life.network.NetworkHandler;
 import com.example.isekai_life.network.RequestProfessionPacket;
 import com.example.isekai_life.profession.Profession;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
@@ -14,11 +14,11 @@ import net.minecraft.util.FormattedCharSequence;
 import java.util.List;
 
 /**
- * 「冒险者凭证 · 副职业」页。首期只有一个条目：炼药师。
+ * 「冒险者凭证 · 副职业」页。
  *
  * <h2>为什么和职业页长得一模一样</h2>
  * 两页是同一本冒险者凭证的两面，玩家不应该在翻页时重新学一遍布局。所以这里刻意复用了
- * {@link BloodOathScreen} 的全部尺寸与配色：
+ * {@link BloodOathScreen} 的全部尺寸与配色（深海蓝 + 古金的手账视觉语言）：
  * <pre>
  * y=8    标题（右上角是「职业」返回）
  * y=24   副职业状态（已修习 / 未修习）
@@ -29,6 +29,7 @@ import java.util.List;
  * y=178  提示行（为什么点不了）
  * y=194  [修习/取消] [关闭]
  * </pre>
+ * 下半区所有 y 坐标以 {@code PanelLayout} 为准，本类只引用，不再另写一套数字。
  *
  * <h2>为什么按钮状态本地算、结果服务端定</h2>
  * 与职业页同一条纪律：本地只看缓存决定按钮能不能点（体验），服务端收到请求后重新校验
@@ -57,7 +58,6 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
 
     /** 熟练度条的尺寸（相对面板）。 */
     private static final int BAR_WIDTH = 140;
-    private static final int BAR_HEIGHT = 5;
 
     private int panelX;
     private int panelY;
@@ -65,17 +65,17 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
     private int cardsY;
     private int page = 0;
 
-    private Button actionButton;
-    private Button talentButton;
-    private Button quenchButton;
-    private Button closeButton;
-    private Button prevPageButton;
-    private Button nextPageButton;
+    private GuildUiTheme.GoldButton actionButton;
+    private GuildUiTheme.GoldButton talentButton;
+    private GuildUiTheme.GoldButton quenchButton;
+    private GuildUiTheme.GoldButton closeButton;
+    private GuildUiTheme.GoldButton prevPageButton;
+    private GuildUiTheme.GoldButton nextPageButton;
 
     private Profession selected;
 
     public ProfessionScreen() {
-        super(Component.translatable("isekai.screen.profession.title"),1);
+        super(Component.translatable("isekai.screen.profession.title"), TAB_PROFESSION);
     }
 
     @Override
@@ -99,53 +99,49 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
         this.page = Math.max(0, Math.min(this.page, this.totalPages() - 1));
         this.cardsX = this.pageCardsX();
 
-        navigation(Math.max(0,panelY-18));
+        navigation(Math.max(0,panelY-22));
         // 翻页按钮放在卡片区左右留白（各 41px）里，只有多页时才显示
-        this.prevPageButton = this.addRenderableWidget(Button.builder(
-                        Component.literal("<"), button -> this.turnPage(-1))
-                .bounds(this.panelX + 10, this.cardsY + 30, 20, 20)
-                .build());
-        this.nextPageButton = this.addRenderableWidget(Button.builder(
-                        Component.literal(">"), button -> this.turnPage(1))
-                .bounds(this.panelX + PANEL_WIDTH - 30, this.cardsY + 30, 20, 20)
-                .build());
+        this.prevPageButton = this.addRenderableWidget(new GuildUiTheme.GoldButton(
+                this.panelX + 10, this.cardsY + 30, 20, 20, Component.literal("<"),
+                GuildUiTheme.Style.NORMAL, () -> this.turnPage(-1)));
+        this.nextPageButton = this.addRenderableWidget(new GuildUiTheme.GoldButton(
+                this.panelX + PANEL_WIDTH - 30, this.cardsY + 30, 20, 20, Component.literal(">"),
+                GuildUiTheme.Style.NORMAL, () -> this.turnPage(1)));
         // 三个按钮的宽度与职业页一致（96/96/72 + 间距 8），翻页时手感不会变
         int buttonY = this.panelY + PANEL_HEIGHT - 30;
-        this.actionButton = this.addRenderableWidget(Button.builder(
-                        Component.translatable("isekai.screen.profession.sign"),
-                        button -> this.onActionPressed())
-                .bounds(this.panelX + 12, buttonY, 96, 20)
-                .build());
+        this.actionButton = this.addRenderableWidget(new GuildUiTheme.GoldButton(
+                this.panelX + 12, buttonY, 96, 20,
+                Component.translatable("isekai.screen.profession.sign"),
+                GuildUiTheme.Style.PRIMARY, this::onActionPressed));
 
-        this.talentButton = this.addRenderableWidget(Button.builder(
-                        Component.translatable("isekai.screen.profession.talents"),
-                        button -> this.minecraft.setScreen(new ProfessionTalentScreen()))
-                .bounds(this.panelX + 116, buttonY, 96, 20)
-                .build());
+        this.talentButton = this.addRenderableWidget(new GuildUiTheme.GoldButton(
+                this.panelX + 116, buttonY, 96, 20,
+                Component.translatable("isekai.screen.profession.talents"),
+                GuildUiTheme.Style.NORMAL,
+                () -> this.minecraft.setScreen(new ProfessionTalentScreen())));
 
         // 淬火印记：只有修习了锻造师才显示（见 refreshQuenchButton）。
         // 它不判断「主手是不是匠魂工具」——客户端不该 import 匠魂类型；点错时服务端会提示。
         // ⚠ 位置必须避开描述区（y=128~162，按整行宽排版到 x=328）：
         // 放在提示行（y=178）与底部按钮行（y=214）之间的空隙里，右侧对齐。
-        this.quenchButton = this.addRenderableWidget(Button.builder(
-                        Component.translatable("isekai.screen.profession.quench"),
-                        button -> NetworkHandler.sendToServer(
-                                new com.example.isekai_life.network.RequestQuenchPacket(
-                                        com.example.isekai_life.profession.ForgesmithRules.markLevelCap(
-                                                ClientProfessionData.getLevel()))))
-                .bounds(this.panelX + com.example.isekai_life.profession.PanelLayout.QUENCH_X,
-                        this.panelY + com.example.isekai_life.profession.PanelLayout.QUENCH_Y,
-                        com.example.isekai_life.profession.PanelLayout.QUENCH_W,
-                        com.example.isekai_life.profession.PanelLayout.QUENCH_H)
-                .tooltip(net.minecraft.client.gui.components.Tooltip.create(
-                        Component.translatable("isekai.screen.profession.quench_hint")))
-                .build());
+        this.quenchButton = this.addRenderableWidget(new GuildUiTheme.GoldButton(
+                this.panelX + com.example.isekai_life.profession.PanelLayout.QUENCH_X,
+                this.panelY + com.example.isekai_life.profession.PanelLayout.QUENCH_Y,
+                com.example.isekai_life.profession.PanelLayout.QUENCH_W,
+                com.example.isekai_life.profession.PanelLayout.QUENCH_H,
+                Component.translatable("isekai.screen.profession.quench"),
+                GuildUiTheme.Style.NORMAL,
+                () -> NetworkHandler.sendToServer(
+                        new com.example.isekai_life.network.RequestQuenchPacket(
+                                com.example.isekai_life.profession.ForgesmithRules.markLevelCap(
+                                        ClientProfessionData.getLevel())))));
+        this.quenchButton.setTooltip(Tooltip.create(
+                Component.translatable("isekai.screen.profession.quench_hint")));
 
-        this.closeButton = this.addRenderableWidget(Button.builder(
-                        Component.translatable("isekai.screen.ledger.close"),
-                        button -> this.onClose())
-                .bounds(this.panelX + 220, buttonY, 72, 20)
-                .build());
+        this.closeButton = this.addRenderableWidget(new GuildUiTheme.GoldButton(
+                this.panelX + 220, buttonY, 72, 20,
+                Component.translatable("isekai.screen.ledger.close"),
+                GuildUiTheme.Style.NORMAL, this::onClose));
 
         this.refreshActionButton();
         this.refreshPageButtons();
@@ -296,21 +292,18 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         this.renderBackground(graphics);
 
-        // 面板配色与职业页完全一致：外框深红、内底近黑
-        graphics.fill(this.panelX - 1, this.panelY - 1,
-                this.panelX + PANEL_WIDTH + 1, this.panelY + PANEL_HEIGHT + 1, 0xFF3A2A2A);
-        graphics.fill(this.panelX, this.panelY,
-                this.panelX + PANEL_WIDTH, this.panelY + PANEL_HEIGHT, 0xF0181010);
+        GuildUiTheme.frame(graphics, this.panelX, this.panelY, PANEL_WIDTH, PANEL_HEIGHT);
 
         if(height>=264)graphics.drawCenteredString(this.font, this.title,
-                this.panelX + PANEL_WIDTH / 2, this.panelY + 8, 0xFFE0C0C0);
+                this.panelX + PANEL_WIDTH / 2, this.panelY + 8, GuildUiTheme.GOLD);
 
         Profession current = ClientProfessionData.getProfession();
         Component statusLine = current.isReal()
                 ? Component.translatable("isekai.screen.profession.current", current.displayName(),
                 ClientProfessionData.getLevel(), ClientProfessionData.getTalentPoints())
                 : Component.translatable("isekai.screen.profession.none");
-        graphics.drawString(this.font, statusLine, this.panelX + 12, Math.max(22,this.panelY + 24), 0xFFC8A0A0, false);
+        graphics.drawString(this.font, statusLine, this.panelX + 12, Math.max(22,this.panelY + 24),
+                GuildUiTheme.TEAL, false);
 
         this.renderCards(graphics, mouseX, mouseY);
         this.renderDetail(graphics);
@@ -335,11 +328,14 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
             boolean isSigned = profession == current;
             boolean isHovered = profession == hovered;
 
-            int fillColor = isSelected ? 0xFF2C1A1C : (isHovered ? 0xFF241618 : 0xFF1A1012);
-            graphics.fill(x, y, x + CARD_WIDTH, y + CARD_HEIGHT, fillColor);
-
-            int borderColor = isSigned ? 0xFFC23A3A : (isSelected ? 0xFFE0B060 : 0xFF4A3034);
-            drawBorder(graphics, x, y, CARD_WIDTH, CARD_HEIGHT, borderColor);
+            // 与血誓页完全一致的卡片视觉语言：已刻印=深蓝翠绿 + 顶部金条；选中=金边；悬停=青边。
+            int edge = isSelected ? GuildUiTheme.GOLD : isHovered ? GuildUiTheme.TEAL : GuildUiTheme.EDGE;
+            int light = isSigned ? 0xff1d4f46 : isHovered ? 0xff24485a : 0xff192d49;
+            int dark = isSigned ? 0xff0a211e : isHovered ? 0xff122433 : GuildUiTheme.INK;
+            GuildUiTheme.card(graphics, x, y, CARD_WIDTH, CARD_HEIGHT, edge, light, dark);
+            if (isSigned) {
+                graphics.fill(x + 1, y, x + CARD_WIDTH - 1, y + 2, GuildUiTheme.GOLD);
+            }
 
             // ⚠ 必须用 9 参 blit（带 texWidth/texHeight）。7 参重载把 UV 基准写死 256×256，
             // 32×32 的图标会被采样成左上角一小块色斑——职业页踩过同一个坑。
@@ -354,7 +350,7 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
             }
 
             graphics.drawCenteredString(this.font, profession.displayName(),
-                    x + CARD_WIDTH / 2, y + 46, isSigned ? 0xFFFF7777 : 0xFFE8D8D8);
+                    x + CARD_WIDTH / 2, y + 46, isSigned ? GuildUiTheme.TEAL : GuildUiTheme.PAPER);
             graphics.drawCenteredString(this.font, this.stageLabel(profession, isSigned),
                     x + CARD_WIDTH / 2, y + 60, this.stageColor(profession, isSigned));
         }
@@ -364,7 +360,7 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
             String pageText = "第 " + (this.page + 1) + "/" + total + " 页";
             graphics.drawString(this.font, pageText,
                     this.panelX + PANEL_WIDTH - 12 - this.font.width(pageText),
-                    this.cardsY - 9, 0xFFC8A0A0, false);
+                    this.cardsY - 9, GuildUiTheme.MUTED, false);
         }
     }
 
@@ -380,25 +376,28 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
 
     private int stageColor(Profession profession, boolean isSigned) {
         if (isSigned) {
-            return 0xFF66DD66;
+            return GuildUiTheme.GREEN;
         }
-        return profession.isAvailable() ? 0xFFE0B060 : 0xFF8C8C8C;
+        return profession.isAvailable() ? GuildUiTheme.GOLD : GuildUiTheme.MUTED;
     }
 
     private void renderDetail(GuiGraphics graphics) {
-        int detailX = this.panelX + 12;
+        int detailX = this.panelX + 14;
         int detailY = this.panelY + com.example.isekai_life.profession.PanelLayout.DETAIL_TOP;
         Profession shown = this.selected == null ? Profession.NONE : this.selected;
 
+        // 详情区外框：顶部对齐 DETAIL_TOP-3，底部止于 174（PROGRESS_Y+8），不碰 178 的提示行。
+        GuildUiTheme.slot(graphics, this.panelX + 10, detailY - 3, PANEL_WIDTH - 20, 49, false);
+
         graphics.drawString(this.font,
                 Component.translatable("isekai.screen.profession.role_line", shown.role()),
-                detailX, detailY, 0xFFD8B070, false);
+                detailX, detailY, GuildUiTheme.GOLD, false);
 
         // 描述最多 2 行：142、153；166 是熟练度条，留一行空白以免贴死
-        List<FormattedCharSequence> lines = this.font.split(shown.description(), PANEL_WIDTH - 24);
+        List<FormattedCharSequence> lines = this.font.split(shown.description(), PANEL_WIDTH - 28);
         for (int i = 0; i < Math.min(lines.size(), 2); i++) {
             graphics.drawString(this.font, lines.get(i),
-                    detailX, detailY + 12 + i * 11, 0xFFB0A0A0, false);
+                    detailX, detailY + 12 + i * 11, GuildUiTheme.PAPER, false);
         }
 
         if (ClientProfessionData.has(shown)) {
@@ -407,42 +406,37 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
         }
     }
 
-    /** 熟练度：一条细进度条 + 「120 / 320」文字。满级时条画满并写「已满级」。 */
+    /** 熟练度：一条主题进度条 + 「等级 段内经验 / 升级所需」文字。满级时条画满并写「已满级」。 */
     private void renderProgress(GuiGraphics graphics, int x, int y) {
         int level = ClientProfessionData.getLevel();
         int floor = ClientProfessionData.getFloorXp();
         int ceil = ClientProfessionData.getCeilXp();
         boolean maxed = ceil <= floor;
+        int pct = maxed ? 100 : Math.round(ClientProfessionData.progress() * 100.0F);
 
-        graphics.fill(x, y, x + BAR_WIDTH, y + BAR_HEIGHT, 0xFF2A1A1A);
-        drawBorder(graphics, x, y, BAR_WIDTH, BAR_HEIGHT, 0xFF4A3034);
-        int filled = maxed ? BAR_WIDTH : (int) (BAR_WIDTH * ClientProfessionData.progress());
-        if (filled > 0) {
-            graphics.fill(x + 1, y + 1, x + 1 + Math.min(filled, BAR_WIDTH - 1), y + BAR_HEIGHT - 1,
-                    0xFFB06A2A);
-        }
+        GuildUiTheme.meter(graphics, x, y, BAR_WIDTH, pct, false);
 
         Component text = maxed
                 ? Component.translatable("isekai.screen.profession.progress_max", level)
                 : Component.translatable("isekai.screen.profession.progress",
                 level, ClientProfessionData.getXp() - floor, ceil - floor);
-        graphics.drawString(this.font, text, x + BAR_WIDTH + 8, y - 2, 0xFFC8B090, false);
+        graphics.drawString(this.font, text, x + BAR_WIDTH + 8, y - 2, GuildUiTheme.PAPER, false);
     }
 
     private void renderHint(GuiGraphics graphics) {
         Component hint = null;
-        int color = 0xFFFFAA00;
+        int color = GuildUiTheme.MUTED;
         Profession current = ClientProfessionData.getProfession();
 
         if (this.selected != null && !this.selected.isAvailable()) {
             hint = Component.translatable("isekai.screen.profession.locked_hint");
-            color = 0xFF9C9C9C;
+            color = GuildUiTheme.MUTED;
         } else if (current.isReal() && current != this.selected) {
             hint = Component.translatable("isekai.message.profession_slot_taken", current.displayName());
-            color = 0xFFA05A5A;
+            color = 0xFFFF8974;
         } else {
             hint = Component.translatable(this.selected == null ? "isekai.screen.profession.hint" : "isekai.screen.profession.hint." + this.selected.id());
-            color = 0xFF9C9C9C;
+            color = GuildUiTheme.MUTED;
         }
 
         if (hint != null) {
@@ -468,13 +462,6 @@ public class ProfessionScreen extends AdventurerCredentialScreen {
     /** 自己写 hitTest：父类的 isHovering 带 ±1 外扩，卡片间距只有 6px，会选错卡。 */
     private static boolean hitTest(int x, int y, int w, int h, double mouseX, double mouseY) {
         return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
-    }
-
-    private static void drawBorder(GuiGraphics graphics, int x, int y, int w, int h, int color) {
-        graphics.fill(x, y, x + w, y + 1, color);
-        graphics.fill(x, y + h - 1, x + w, y + h, color);
-        graphics.fill(x, y, x + 1, y + h, color);
-        graphics.fill(x + w - 1, y, x + w, y + h, color);
     }
 
     @Override

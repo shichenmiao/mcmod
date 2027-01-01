@@ -699,7 +699,7 @@ public final class ClientForgeEvents {
         if (!holdingLedger) {
             return;
         }
-        AdventurerCredentialScreen.open(minecraft.player.isShiftKeyDown()?1:0);
+        AdventurerCredentialScreen.open(minecraft.player.isShiftKeyDown() ? AdventurerCredentialScreen.TAB_PROFESSION : AdventurerCredentialScreen.TAB_PROFILE);
         event.setSwingHand(true);
         event.setCanceled(true);
     }

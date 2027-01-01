@@ -19,7 +19,7 @@ public final class ClientScreens {
         if (minecraft.player == null) {
             return;
         }
-        AdventurerCredentialScreen.open(0);
+        AdventurerCredentialScreen.open(AdventurerCredentialScreen.TAB_PROFILE);
     }
 
     /** 「冒险者凭证」的副职业页（Shift + 右键冒险者凭证，或职业页右上角的切换按钮）。 */
@@ -28,6 +28,6 @@ public final class ClientScreens {
         if (minecraft.player == null) {
             return;
         }
-        AdventurerCredentialScreen.open(1);
+        AdventurerCredentialScreen.open(AdventurerCredentialScreen.TAB_PROFESSION);
     }
 }
