@@ -44,14 +44,14 @@ public final class TachiWeaponCapabilities {
             return base;
         });
 
-        // 融合镰刀「蚀月死镰」：继承 WOM 弑神镰刀（wom:antitheus）普攻/待机/奔跑/冲刺/跳劈，
+        // 融合镰刀「蚀月死镰」：继承 EpicFight Nightfall 赤月（efn:scythe）普攻5连/冲刺/跳劈/待机/奔跑，
         // 并将 WEAPON_INNATE 槽替换为 EpicFight-Extra 的 ScytheSkill（60能量条 + 抓取/斩首/吸血派生）。
         final Map<ResourceLocation, Function<Item, CapabilityItem.Builder>> entries = event.getTypeEntry();
         entries.put(Tachiaddon.rl("eclipse_scythe"), item -> {
-            Function<Item, CapabilityItem.Builder> womAntitheus =
-                    entries.get(new ResourceLocation("wom", "antitheus"));
-            CapabilityItem.Builder base = womAntitheus != null
-                    ? womAntitheus.apply(item)
+            Function<Item, CapabilityItem.Builder> efnScythe =
+                    entries.get(new ResourceLocation("efn", "scythe"));
+            CapabilityItem.Builder base = efnScythe != null
+                    ? efnScythe.apply(item)
                     : WeaponCapabilityPresets.LONGSWORD.apply(item);
             if (base instanceof WeaponCapability.Builder weaponBuilder) {
                 Skill scytheSkill = SkillManager.getSkill("epicfightx:scythe_skill");
@@ -59,6 +59,7 @@ public final class TachiWeaponCapabilities {
                     weaponBuilder.innateSkill(CapabilityItem.Styles.TWO_HAND, stack -> scytheSkill);
                     weaponBuilder.innateSkill(CapabilityItem.Styles.OCHS, stack -> scytheSkill);
                     weaponBuilder.innateSkill(CapabilityItem.Styles.ONE_HAND, stack -> scytheSkill);
+                    weaponBuilder.innateSkill(CapabilityItem.Styles.SHEATH, stack -> scytheSkill);
                 } else {
                     Tachiaddon.LOGGER.warn("[tachiaddon] epicfightx:scythe_skill not found; eclipse_scythe keeps fallback innate");
                 }

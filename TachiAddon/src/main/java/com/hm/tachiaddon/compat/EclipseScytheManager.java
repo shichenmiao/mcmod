@@ -24,7 +24,7 @@ import yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch;
  */
 public final class EclipseScytheManager {
 
-    private static final ResourceLocation WOM_LAPSE_ID = new ResourceLocation("wom", "biped/skill/antitheus_lapse");
+    private static final ResourceLocation EFN_HARVEST_ID = new ResourceLocation("efn", "biped/scythe/skill/scythe_harvest");
     private static final float WHIRLWIND_STAMINA_COST = 2.5F;
 
     private EclipseScytheManager() {
@@ -64,9 +64,9 @@ public final class EclipseScytheManager {
             return;
         }
 
-        AnimationManager.AnimationAccessor<StaticAnimation> lapse = AnimationManager.byKey(WOM_LAPSE_ID);
-        if (lapse == null) {
-            Tachiaddon.LOGGER.warn("[tachiaddon] WOM animation not found: {}", WOM_LAPSE_ID);
+        AnimationManager.AnimationAccessor<StaticAnimation> harvest = AnimationManager.byKey(EFN_HARVEST_ID);
+        if (harvest == null) {
+            Tachiaddon.LOGGER.warn("[tachiaddon] EFN animation not found: {}", EFN_HARVEST_ID);
             return;
         }
 
@@ -76,7 +76,7 @@ public final class EclipseScytheManager {
             }
             patch.consumeForSkill(null, yesman.epicfight.skill.Skill.Resource.STAMINA, WHIRLWIND_STAMINA_COST);
         }
-        patch.playAnimationSynchronized(lapse, 0.0F);
+        patch.playAnimationSynchronized(harvest, 0.0F);
     }
 
     private static boolean isLapseRecovering(ServerPlayerPatch patch) {
@@ -85,7 +85,7 @@ public final class EclipseScytheManager {
             return false;
         }
         ResourceLocation name = animPlayer.getRealAnimation().registryName();
-        return WOM_LAPSE_ID.equals(name) && animPlayer.getElapsedTime() >= animPlayer.getRealAnimation().get().getTotalTime() * 0.72F;
+        return EFN_HARVEST_ID.equals(name) && animPlayer.getElapsedTime() >= animPlayer.getRealAnimation().get().getTotalTime() * 0.72F;
     }
 
     static boolean isInGrabSequence(yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch<?> patch) {
