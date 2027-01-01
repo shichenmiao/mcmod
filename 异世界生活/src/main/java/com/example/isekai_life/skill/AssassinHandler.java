@@ -941,6 +941,10 @@ public final class AssassinHandler {
             }
             if (dispatchExecution(player, target, true)) {
                 Execution run = ACTIVE_EXECUTIONS.get(player.getUUID());
+                if (run != null) {
+                    // 覆盖整段处决动画窗口，防止挥刀擦伤旁边小怪意外打破「瞬影杀击杀保留隐身」。
+                    protectStealth(player, run.end);
+                }
                 BLINK_KILL_WATCH.put(player.getUUID(), new BlinkKillWatch(target.getId(),
                         run == null ? now + 1 : run.end));
             }
@@ -1269,7 +1273,7 @@ public final class AssassinHandler {
     }
 
     /**
-     * 准星选取：视线锥 ±60°、16 格内、有视线、最近的存活生物。
+     * 准星选取：视线锥 ±60°、16 格内、有视线、排除友善单位，按<b>准星夹角优先</b>（夹角接近时优先近处）选目标。
      *
      * <p>排除玩家：瞬影杀是刺客的 PvE 收割手段，对玩家用会让这东西变成 PvP 秒杀技能。</p>
      */
@@ -1277,7 +1281,7 @@ public final class AssassinHandler {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getLookAngle();
         LivingEntity best = null;
-        double bestDistance = Double.MAX_VALUE;
+        double bestScore = Double.NEGATIVE_INFINITY;
         for (LivingEntity candidate : player.level().getEntitiesOfClass(LivingEntity.class,
                 player.getBoundingBox().inflate(AssassinRules.BLINK_RANGE))) {
             if (!candidate.isAlive() || candidate.isSpectator()) {
@@ -1292,21 +1296,24 @@ public final class AssassinHandler {
             if (distance < 1.0E-3D || distance > AssassinRules.BLINK_RANGE) {
                 continue;
             }
-            if (!AssassinRules.withinBlinkCone(to.normalize().dot(look))) {
+            double dot = to.normalize().dot(look);
+            if (!AssassinRules.withinBlinkCone(dot)) {
                 continue;
             }
             if (!player.hasLineOfSight(candidate)) {
                 continue;
             }
-            if (distance < bestDistance) {
-                bestDistance = distance;
+            // 准星指向占主导权重，距离只做 0.15 轻量平局修正，避免边缘近怪抢掉准星正对的残血目标。
+            double score = dot - (distance / AssassinRules.BLINK_RANGE) * 0.15D;
+            if (score > bestScore) {
+                bestScore = score;
                 best = candidate;
             }
         }
         return best;
     }
 
-    /** 把玩家挪到目标背后（沿目标视线反方向 1.2 格），并转成面向目标。 */
+    /** 把玩家安全挪到目标背后（带防穿墙碰撞探测 + 起止点暗影粒子与瞬步音效），并转成面向目标。 */
     private static void teleportBehind(ServerPlayer player, LivingEntity target) {
         Vec3 look = target.getLookAngle();
         double dx = -look.x;
@@ -1323,16 +1330,68 @@ public final class AssassinHandler {
                 length = 1.0D;
             }
         }
-        double x = target.getX() + dx / length * AssassinRules.BLINK_BEHIND_OFFSET;
-        double z = target.getZ() + dz / length * AssassinRules.BLINK_BEHIND_OFFSET;
-        double y = target.getY();
+        double bx = dx / length;
+        double bz = dz / length;
 
+        // 起步点暗影残影与音效
+        spawnBlinkParticles(player.serverLevel(), player.getX(), player.getY(), player.getZ());
+        player.level().playSound(null, player.blockPosition(),
+                net.minecraft.sounds.SoundEvents.ENDERMAN_TELEPORT,
+                net.minecraft.sounds.SoundSource.PLAYERS, 0.65F, 1.35F);
+
+        Vec3 dest = findSafeBlinkSpot(player, target, bx, bz);
         // 朝向换算：原版 yaw 以 -Z 为 0°，atan2(dz, dx) 出来的角度要减 90°
-        float yaw = (float) Math.toDegrees(Math.atan2(target.getZ() - z, target.getX() - x)) - 90.0F;
-        player.teleportTo(player.serverLevel(), x, y, z, yaw, 0.0F);
+        double faceDx = target.getX() - dest.x;
+        double faceDz = target.getZ() - dest.z;
+        float yaw = (faceDx * faceDx + faceDz * faceDz > 1.0E-4D)
+                ? (float) Math.toDegrees(Math.atan2(faceDz, faceDx)) - 90.0F
+                : target.getYRot();
+        player.teleportTo(player.serverLevel(), dest.x, dest.y, dest.z, yaw, 0.0F);
+        player.fallDistance = 0.0F;
+        spawnBlinkParticles(player.serverLevel(), dest.x, dest.y, dest.z);
         LOGGER.info("[assassin] 瞬影杀瞬移 player={} target={} to=({}, {}, {})",
                 player.getGameProfile().getName(), target.getType(),
-                String.format("%.2f", x), String.format("%.2f", y), String.format("%.2f", z));
+                String.format("%.2f", dest.x), String.format("%.2f", dest.y), String.format("%.2f", dest.z));
+    }
+
+    /** 依次探测背后/近距背后/侧后方/台阶等安全无碰撞落点，全被封死时兜底落到目标同位置不穿墙。 */
+    private static Vec3 findSafeBlinkSpot(ServerPlayer player, LivingEntity target, double bx, double bz) {
+        double[][] candidates = {
+                {0.0D, AssassinRules.BLINK_BEHIND_OFFSET, 0.0D},
+                {0.0D, 0.8D, 0.0D},
+                {0.0D, AssassinRules.BLINK_BEHIND_OFFSET, 1.0D},
+                {Math.toRadians(35.0D), 1.1D, 0.0D},
+                {Math.toRadians(-35.0D), 1.1D, 0.0D},
+                {Math.toRadians(35.0D), 1.1D, 1.0D},
+                {Math.toRadians(-35.0D), 1.1D, 1.0D},
+                {Math.toRadians(70.0D), 1.0D, 0.0D},
+                {Math.toRadians(-70.0D), 1.0D, 0.0D}
+        };
+        net.minecraft.world.phys.AABB baseBox = player.getBoundingBox();
+        double px = player.getX();
+        double py = player.getY();
+        double pz = player.getZ();
+        for (double[] c : candidates) {
+            double cos = Math.cos(c[0]);
+            double sin = Math.sin(c[0]);
+            double rx = bx * cos - bz * sin;
+            double rz = bx * sin + bz * cos;
+            double cx = target.getX() + rx * c[1];
+            double cy = target.getY() + c[2];
+            double cz = target.getZ() + rz * c[1];
+            net.minecraft.world.phys.AABB box = baseBox.move(cx - px, cy - py, cz - pz);
+            if (player.serverLevel().noCollision(player, box)) {
+                return new Vec3(cx, cy, cz);
+            }
+        }
+        return new Vec3(target.getX(), target.getY(), target.getZ());
+    }
+
+    private static void spawnBlinkParticles(net.minecraft.server.level.ServerLevel level, double x, double y, double z) {
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL,
+                x, y + 0.9D, z, 14, 0.25D, 0.45D, 0.25D, 0.08D);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.SQUID_INK,
+                x, y + 0.9D, z, 8, 0.2D, 0.35D, 0.2D, 0.03D);
     }
 
     /** 仅实际死亡刷新瞬影杀，不把 CE 拒绝或超时算作击杀。 */
