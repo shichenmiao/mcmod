@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>3D 火柴人动作工作室 · TachiAddon</title>
+<title>3D 火柴人动作工作室 v3 · TachiAddon</title>
 <style>
   :root {
     --bg: #11161f; --panel: #18202c; --panel2: #1f2a3a; --border: #2c3a4f;
@@ -11,7 +11,8 @@
   }
   * { box-sizing: border-box; user-select: none; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 "Segoe UI", "Microsoft YaHei", sans-serif; overflow: hidden; }
-  .app { display: grid; grid-template-rows: 46px 1fr 126px; height: 100vh; }
+  .app { display: grid; grid-template-rows: auto 1fr 126px; height: 100vh; }
+  .app .topbar { flex-wrap: wrap; min-height: 46px; padding-block: 6px; gap: 5px 8px; }
   .topbar { display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--panel); border-bottom: 1px solid var(--border); overflow-x: auto; }
   .brand { font-weight: 700; color: var(--accent); margin-right: 6px; white-space: nowrap; }
   .sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
@@ -73,24 +74,37 @@
     opacity: 0; transform: translateY(8px); transition: all 0.2s; pointer-events: none; z-index: 20;
   }
   .toast.show { opacity: 1; transform: translateY(0); }
+  dialog {width:min(390px,94vw); padding:24px; color:var(--text); background:var(--panel); border:1px solid var(--border); border-radius:14px; box-shadow:0 18px 70px #0008}
+  dialog::backdrop {background:#050910b8}
+  dialog h2 {margin:0 0 16px}
+  dialog label {display:grid; gap:6px; margin-bottom:14px; color:var(--muted)}
+  dialog input, dialog select {width:100%; min-height:34px}
+  dialog footer {display:flex; gap:10px; justify-content:flex-end; margin-top:22px}
+  #chainStatus {display:block; margin:8px 0; color:#53ffe2}
+  #selWeapon {max-width:182px}
 </style>
 </head>
 <body>
 <div class="app">
   <div class="topbar">
-    <span class="brand">3D 火柴人动作工作室</span>
+    <span class="brand">3D 火柴人动作工作室 v3</span>
+    <button class="primary" id="btnNewAction">+ 新建动作</button>
     <button data-view="back">1 背后</button>
     <button data-view="side">2 侧面</button>
     <button data-view="threeq">3 斜45°</button>
     <button data-view="front">4 正面</button>
     <div class="sep"></div>
     <label class="chk"><input type="checkbox" id="chkFollow" checked />镜头跟随</label>
-    <label class="chk"><input type="checkbox" id="chkTwoHand" checked />双手握剑</label>
-    <label class="chk"><input type="checkbox" id="chkExtraHandles" checked />肘/膝/视线/刃面点</label>
+    <label class="chk"><input type="checkbox" id="chkTwoHand" checked />双手握持</label>
+    <label class="chk"><input type="checkbox" id="chkExtraHandles" checked />肘/膝/视线/旋转点</label>
     <label class="chk" title="显示上一关键帧的半透明残影，方便对比前后两帧的位移与姿势变化"><input type="checkbox" id="chkOnion" checked />洋葱皮(上帧残影)</label>
-    <label class="chk"><input type="checkbox" id="chkTrail" checked />剑尖轨迹</label>
+    <label class="chk"><input type="checkbox" id="chkTrail" checked />末端轨迹</label>
     <div class="sep"></div>
     <select id="selPreset" title="加载内置预设">
+      <option value="ready">双截棍 · 空白起势</option>
+      <option value="cross">双截棍 · ① 横扫</option>
+      <option value="back">双截棍 · ② 反抽</option>
+      <option value="drop">双截棍 · ③ 下劈</option>
       <option value="diagonal_slash">预设：左上→右下飞身大斜劈</option>
       <option value="charge_pulse">预设：三段蓄力顿挫</option>
     </select>
@@ -101,6 +115,7 @@
     <button id="btnImport">导入 JSON</button>
     <input type="file" id="fileImport" accept=".json" style="display:none" />
     <button id="btnExport" class="primary">导出 JSON</button>
+    <button id="btnExportBlender">导出 Blender (Steve)</button>
     <button id="btnCopyPrompt">复制转动画指令</button>
   </div>
 
@@ -117,11 +132,7 @@
         <h3>当前关键帧属性</h3>
         <div class="row"><span>动作名称</span><input type="text" id="inpAnimName" /></div>
         <div class="row"><span>武器形态</span>
-          <select id="selWeapon">
-            <option value="greatsword">大剑 (1.62 格)</option>
-            <option value="tachi">太刀 (1.25 格)</option>
-            <option value="none">空手</option>
-          </select>
+          <select id="selWeapon"></select>
         </div>
         <div class="row"><span>时间 (秒)</span><input type="number" id="inpTime" step="0.05" min="0" /></div>
         <div class="row"><span>阶段标签</span><input type="text" id="inpLabel" placeholder="如 HOLD / HANG / IMPACT" /></div>
@@ -137,7 +148,18 @@
         <div class="row"><span>胸口扭腰 (°)</span><input type="number" id="inpYaw" step="2" min="-90" max="90" /></div>
         <div class="row"><span>头左右转 (°)</span><input type="range" id="rngHeadYaw" min="-85" max="85" step="1" value="0" /></div>
         <div class="row"><span>头上下俯仰 (°)</span><input type="range" id="rngHeadPitch" min="-60" max="60" step="1" value="0" /></div>
-        <div class="row"><span>武器刃面自转 (°)</span><input type="range" id="rngWeaponRoll" min="-180" max="180" step="5" value="0" /></div>
+        <div class="row"><span id="rollTitle">武器刃面自转 (°)</span><input type="range" id="rngWeaponRoll" min="-180" max="180" step="5" value="0" /></div>
+        <div class="row" id="offhandPanel"><span>副手刃面自转 (°)</span><input type="range" id="rngOffhandRoll" min="-180" max="180"></div>
+        <div id="chainPanel" style="display:none;color:#ffd684">
+          <div class="row"><span>折角 <b id="bendValue"></b></span><input type="range" id="bend" min="-180" max="180" step="5"></div>
+          拖橙球移握点，黄球定主棍轴，浅金球转链面。折角 0° 伸直，±180° 折回。拖青点调整副棍末端。
+          <div class="row"><button id="swapGrip">切换握持端 (A↔B)</button><span id="gripLabel"></span></div>
+          <label class="chk"><input type="checkbox" id="liveChain">铁链实时物理</label>
+          <label class="row">重力倍率<input id="gravityScale" type="range" min="0" max="3" step=".05"></label>
+          <label class="row">阻尼<input id="damping" type="range" min="0" max=".2" step=".001"></label>
+          <div class="row"><button id="bakeChain">烘焙物理到独立轨</button><button id="clearChain">清除烘焙轨</button></div>
+          <output id="chainStatus"></output>
+        </div>
         <div class="row">
           <label class="chk"><input type="checkbox" id="chkMoveWhole" checked />拖骨盆带动全身</label>
         </div>
@@ -165,10 +187,10 @@
           <span><i class="dot" style="background:#b975ff"></i>骨盆</span>
           <span><i class="dot" style="background:#38d9ff"></i>胸口</span>
           <span><i class="dot" style="background:#51cf66"></i>头部视线</span>
-          <span><i class="dot" style="background:#ff9f43"></i>右手/剑柄</span>
+          <span><i class="dot" style="background:#ff9f43"></i>右手/握点</span>
           <span><i class="dot" style="background:#74b9ff"></i>左手</span>
-          <span><i class="dot" style="background:#ffd32a"></i>剑尖</span>
-          <span><i class="dot" style="background:#fff3bf"></i>刃面朝向</span>
+          <span><i class="dot" style="background:#ffd32a"></i>武器轴端</span>
+          <span><i class="dot" style="background:#fff3bf"></i>旋转方向</span>
           <span><i class="dot" style="background:#22b8cf"></i>左肘</span>
           <span><i class="dot" style="background:#ffa94d"></i>右肘</span>
           <span><i class="dot" style="background:#339af0"></i>左膝</span>
@@ -206,6 +228,18 @@
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<script src="./nunchaku.js"></script>
+<dialog id="newActionModal" aria-labelledby="newTitle">
+  <form id="newActionForm">
+    <h2 id="newTitle">新建动作</h2>
+    <label>动作名称<input id="newName" type="text" required autofocus value="custom_anim"></label>
+    <label>武器<select id="newWeapon"></select></label>
+    <label>起始模板<select id="newTemplate"><option value="attack5">五帧攻击 · 起势至收招</option><option value="single">单帧待机</option></select></label>
+    <footer><button type="button" id="cancelNew">取消</button><button class="primary">创建</button></footer>
+  </form>
+</dialog>
+<script src="./weapons.js"></script>
+<script src="./nunchaku_physics.js"></script>
 <script src="./studio.js"></script>
 </body>
 </html>

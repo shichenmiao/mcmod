@@ -1,17 +1,24 @@
 (() => {
   "use strict";
 
-  const WEAPON_LEN = { greatsword: 1.62, tachi: 1.25, none: 0.0 };
+  const {WEAPONS, createStarterDoc} = window.StickmanWeapons;
+  const physics = window.NunchakuPhysics;
+  const weapon = () => WEAPONS[doc.weapon] || WEAPONS.greatsword;
+  const WEAPON_LEN = Object.fromEntries(Object.entries(WEAPONS).map(([id,w])=>[id,w.length]));
+  const lerpRoll = (a=0,b=0,u) => a + ((b-a+540)%360-180)*u;
   const CORE_POINT_KEYS = [
-    "pelvis", "chest", "handR", "handL", "swordTip", "footL", "footR",
+    "pelvis", "chest", "handR", "handL", "swordTip", "footL", "footR", "offhandTip",
     "elbowL", "elbowR", "kneeL", "kneeR",
   ];
   const HANDLES = [
+    { key:"offhandTip", label:"副手轴端", color:"#48dbfb", r:8 },
+    { key:"offhandBladeEdge", label:"副手刃面", color:"#c8f7ff", r:7 },
+    { key:"nunchakuFreeEnd", label:"副棍末端", color:"#53ffe2", r:8 },
     { key: "pelvis", label: "骨盆", color: "#b975ff", r: 9, extra: false },
     { key: "chest", label: "胸口", color: "#38d9ff", r: 8, extra: false },
-    { key: "handR", label: "右手/剑柄", color: "#ff9f43", r: 8, extra: false },
+    { key: "handR", label: "右手/握点", color: "#ff9f43", r: 8, extra: false },
     { key: "handL", label: "左手", color: "#74b9ff", r: 7, extra: false },
-    { key: "swordTip", label: "剑尖", color: "#ffd32a", r: 9, extra: false },
+    { key: "swordTip", label: "武器轴端", color: "#ffd32a", r: 9, extra: false },
     { key: "footL", label: "左脚", color: "#4dabf7", r: 8, extra: false },
     { key: "footR", label: "右脚", color: "#ff6b6b", r: 8, extra: false },
     { key: "elbowL", label: "左肘", color: "#22b8cf", r: 6.5, extra: true },
@@ -19,7 +26,7 @@
     { key: "kneeL", label: "左膝", color: "#339af0", r: 7, extra: true },
     { key: "kneeR", label: "右膝", color: "#fa5252", r: 7, extra: true },
     { key: "headLook", label: "头部视线", color: "#51cf66", r: 6.5, extra: true, virtual: true },
-    { key: "bladeEdge", label: "刃面朝向", color: "#fff3bf", r: 6.5, extra: true, virtual: true },
+    { key: "bladeEdge", label: "旋转方向", color: "#fff3bf", r: 6.5, extra: true, virtual: true },
   ];
 
   // ---------------- 3D Vector Math (+X right, +Y forward, +Z up) ----------------
@@ -137,6 +144,12 @@
 
   // ---------------- Built-in Presets ----------------
   function makePreset(type) {
+    if (Object.hasOwn(window.nunchakuPresets, type)) {
+      const preset = JSON.parse(JSON.stringify(window.nunchakuPresets[type]));
+      preset.schema = "tachiaddon.stickman.v2";
+      preset.keyframes.forEach(ensureExtraJoints);
+      return preset;
+    }
     let raw;
     if (type === "charge_pulse") {
       raw = {
@@ -256,7 +269,8 @@
   }
 
   // ---------------- App State & Auto-Save / Undo ----------------
-  const DRAFT_KEY = "tachiaddon.stickman.studio.draft.v2";
+  const dedicated = location.hash === "#nunchaku";
+  const DRAFT_KEY = dedicated ? "efnunchaku.studio.v1" : "tachiaddon.stickman.studio.draft.v2";
   const undoStack = [];
   let hasUnsavedChanges = false;
 
@@ -271,12 +285,13 @@
         }
       }
     } catch (_) {}
-    return { doc: makePreset("diagonal_slash"), restored: false };
+    return { doc: makePreset(dedicated ? "cross" : "diagonal_slash"), restored: false };
   }
 
   const bootState = loadDraftOrDefault();
   let doc = bootState.doc;
-  let selectedIdx = Math.min(3, doc.keyframes.length - 1);
+  let selectedIdx = doc.weapon === "nunchaku" ? doc.keyframes.findIndex(k => k.label === "击中") : Math.min(3, doc.keyframes.length - 1);
+  selectedIdx = Math.max(0, selectedIdx);
   let currentTime = doc.keyframes[selectedIdx].time;
   let playing = false;
   let scrubbing = false;
@@ -368,6 +383,10 @@
     else if (viewName === "side") { cam.yaw = Math.PI * 0.5; cam.pitch = 0.14; cam.dist = 5.4; }
     else if (viewName === "threeq") { cam.yaw = Math.PI * 0.25; cam.pitch = 0.28; cam.dist = 5.4; }
     else if (viewName === "front") { cam.yaw = 0.0; cam.pitch = 0.22; cam.dist = 5.0; }
+    if (doc.weapon === "nunchaku") {
+      cam.dist = 3.85;
+      if (viewName === "threeq") cam.yaw = Math.PI * .38;
+    }
   }
 
   // ---------------- Pose Sampling & Constraints ----------------
@@ -377,7 +396,11 @@
     if (wlen > 0) {
       const dir = vnorm(vsub(kf.swordTip, kf.handR));
       kf.swordTip = vadd(kf.handR, vmul(dir, wlen));
-      if ($("chkTwoHand").checked) {
+      if (weapon().dual) {
+        const left = kf.offhandTip ? vnorm(vsub(kf.offhandTip,kf.handL)) : vnorm([-.4,1,.3]);
+        kf.offhandTip = vadd(kf.handL,vmul(left,wlen));
+        kf.offhandRollDeg ??= 0;
+      } else if (doc.weapon !== "nunchaku" && $("chkTwoHand").checked) {
         kf.handL = vsub(kf.handR, vmul(dir, 0.18));
       }
     }
@@ -402,7 +425,9 @@
       headYawDeg: k.headYawDeg || 0,
       headPitchDeg: k.headPitchDeg || 0,
       weaponRollDeg: k.weaponRollDeg || 0,
-      trail: !!k.trail, fracture: !!k.fracture,
+      gripEnd:k.gripEnd || "A", offhandRollDeg:k.offhandRollDeg || 0,
+      offhandTip:k.offhandTip?.slice(),
+      chainBendDeg: k.chainBendDeg ?? 0, trail: !!k.trail, fracture: !!k.fracture,
     };
     return ensureExtraJoints(out);
   }
@@ -434,13 +459,20 @@
           chestYawDeg: a.chestYawDeg + (b.chestYawDeg - a.chestYawDeg) * u,
           headYawDeg: (a.headYawDeg || 0) + ((b.headYawDeg || 0) - (a.headYawDeg || 0)) * u,
           headPitchDeg: (a.headPitchDeg || 0) + ((b.headPitchDeg || 0) - (a.headPitchDeg || 0)) * u,
-          weaponRollDeg: (a.weaponRollDeg || 0) + ((b.weaponRollDeg || 0) - (a.weaponRollDeg || 0)) * u,
+          weaponRollDeg: lerpRoll(a.weaponRollDeg,b.weaponRollDeg,u),
+          gripEnd:(t>=b.time?b:a).gripEnd || "A",
+          offhandRollDeg: lerpRoll(a.offhandRollDeg,b.offhandRollDeg,u),
+          chainBendDeg: (a.chainBendDeg ?? 0)*(1-u) + (b.chainBendDeg ?? 0)*u,
           trail: a.trail, fracture: a.fracture,
         };
         const wlen = WEAPON_LEN[doc.weapon] ?? 1.62;
         if (wlen > 0) {
           const dir = vnorm(vsub(out.swordTip, out.handR));
           out.swordTip = vadd(out.handR, vmul(dir, wlen));
+          if (weapon().dual) {
+            const left = vsub(vlerp(a.offhandTip,b.offhandTip,u),out.handL);
+            out.offhandTip = vadd(out.handL,vmul(vnorm(left),wlen));
+          }
         }
         return out;
       }
@@ -449,6 +481,36 @@
   }
 
   // ---------------- Skeleton & Virtual Handle Positions ----------------
+  // Tool_R -Z is the extended axis. Local lengths match the item elements in pixels / 16.
+  const chainPose = p => physics.computeKinematicChain(p,getWeaponBasis);
+  const validBake = () => doc.weapon==="nunchaku" && doc.bakedChain?.frames?.length &&
+    doc.bakedChain.sourceHash===physics.computeSourceHash(doc);
+  let live, liveTick, track;
+
+  function displayedChain(p,t,preview=false) {
+    const chain = chainPose(p);
+    if (track) {
+      const i=Math.min(Math.floor(t*60),track.length-1);
+      const a=track[i], b=track[i+1] || a;
+      const u=a===b?0:clamp((t-a.time)/(b.time-a.time),0,1);
+      const chainNodes=a.chainNodes.map((pt,j)=>vlerp(pt,b.chainNodes[j],u));
+      chainNodes[0]=chain.pin;
+      return {...chain,chainNodes,hinge:chainNodes.at(-1),end:vlerp(a.end,b.end,u)};
+    }
+    if (!preview || !playing || !doc.liveChain) return chain;
+    const tick=Math.floor(t/physics.DT);
+    if (!live || tick<liveTick || tick-liveTick>60) {
+      live=new physics.ChainSimulator();
+      liveTick=tick;
+      live.reset(chain);
+    }
+    while(liveTick<tick) {
+      liveTick++;
+      live.step(chainPose(samplePose(liveTick*physics.DT)),doc);
+    }
+    return {...chain,chainNodes:[chain.pin,...live.pos.slice(1,5)],hinge:live.pos[4],end:live.pos[5]};
+  }
+
   function buildSkeleton(pose) {
     ensureExtraJoints(pose);
     const yawRad = (pose.chestYawDeg * Math.PI) / 180;
@@ -483,7 +545,7 @@
       kneeL: legL.mid, ankleL: legL.end,
       kneeR: legR.mid, ankleR: legR.end,
       elbowL: armL.mid, wristL: armL.end,
-      elbowR: armR.mid, wristR: armR.end,
+      elbowR: armR.mid, wristR: doc.weapon === "nunchaku" ? pose.handR : armR.end,
       bladeEdge, weaponBasis,
     };
   }
@@ -560,32 +622,86 @@
 
     // 3D flat weapon with bright sharp edge showing roll orientation
     const wlen = WEAPON_LEN[doc.weapon] ?? 1.62;
-    if (wlen > 0 && sk.weaponBasis) {
-      const { dir, edgeDir } = sk.weaponBasis;
-      const pommel = vsub(pose.handR, vmul(dir, 0.28));
-      const guard = vadd(pose.handR, vmul(dir, 0.12));
-      const tip = vadd(pose.handR, vmul(dir, wlen));
-      const bw = doc.weapon === "greatsword" ? 0.12 : 0.045;
-      const gw = doc.weapon === "greatsword" ? 0.22 : 0.11;
+    if (doc.weapon === "nunchaku") {
+      const {butt,pin,chainNodes,hinge,end,gripEnd} = alpha===1 && (playing || findKeyframeIndexAt(currentTime)<0)
+        ? displayedChain(pose,currentTime,true) : chainPose(pose);
+      const baton = (a,b,isA) => {
 
-      seg(pommel, guard, "#c99738", 4.5);
-      seg(vsub(guard, vmul(edgeDir, gw)), vadd(guard, vmul(edgeDir, gw)), "#f5b841", 5);
+        const part = (lo,hi,col,size) => seg(vlerp(a,b,lo), vlerp(a,b,hi),col,size);
+        part(0,1,"#2a191b",8);
+        part(.03,.97,"#754935",6);
+        part(.31,.69,isA?"#e44138":"#ffc451",7);
+        for (const t of [.14,.86]) part(t-.02,t+.02,"#ffc451",7);
+        for (const t of [.03,.97]) part(t-.02,t+.02,"#bed3e2",7);
+      };
+      baton(butt,pin,gripEnd==="A");
+      for (let i=1;i<chainNodes.length;i++)
+        seg(chainNodes[i-1],chainNodes[i],i%2?"#edb758":"#e7effa",i%2?3:4.5);
+      baton(hinge,end,gripEnd==="B");
 
-      // Blade polygon: back spine -> guard edge -> tip edge -> tip
-      const baseBack = vsub(guard, vmul(edgeDir, bw * 0.65));
-      const baseSharp = vadd(guard, vmul(edgeDir, bw));
-      const nearTip = vadd(pose.handR, vmul(dir, wlen * 0.88));
-      const tipBack = vsub(nearTip, vmul(edgeDir, bw * 0.45));
-      const tipSharp = vadd(nearTip, vmul(edgeDir, bw * 0.85));
-      poly([baseBack, baseSharp, tipSharp, tip, tipBack], "rgba(218, 232, 250, 0.88)", "#7b93b5");
-      // Highlight sharp blade edge in bright gold-white so roll angle is unmistakable
-      seg(baseSharp, tipSharp, "#fff3bf", 2.8);
-      seg(tipSharp, tip, "#fff3bf", 2.5);
-
-      if (alpha > 0.7 && sk.bladeEdge && $("chkExtraHandles").checked) {
-        const bladeMid = vadd(pose.handR, vmul(dir, wlen * 0.55));
-        seg(bladeMid, sk.bladeEdge, "rgba(255, 243, 191, 0.6)", 1.6);
+      seg(end,end,"#53ffe2",6);
+      if (!playing && alpha > .7) {
+        seg(pin,pose.swordTip,"rgba(255,216,100,.42)",1);
+        if ($("chkExtraHandles").checked) seg(vlerp(pose.handR,pose.swordTip,.55),sk.bladeEdge,"#b8a878",1);
       }
+    } else if (wlen > 0 && sk.weaponBasis) {
+      const {style,backLen=.16,dual}=weapon();
+      function drawTool(hand,tip,roll,left=false) {
+        const {dir,edgeDir}=getWeaponBasis(hand,tip,roll);
+        const pt=(along,across=0)=>vadd(vadd(hand,vmul(dir,along)),vmul(edgeDir,across));
+        const light=left?"#c8f7ff":"#fff3bf";
+        const metal="#bdcee6", gold="#f6b647";
+        if (left || $("chkExtraHandles").checked)
+          seg(pt(wlen*.55),pt(wlen*.55,.38),left?"#83bdcf":"#b8a878",1);
+        if (["staff","spear","scythe","axe"].includes(style)) {
+          seg(pt(-backLen),tip,"#372930",7);
+          seg(pt(-backLen),tip,"#96613e",4.5);
+          seg(pt(-backLen),pt(-backLen+.1),metal,7);
+          seg(pt(-.23),pt(.22),"#303948",6);
+          for(let i=-4;i<=4;i++) seg(pt(i*.05),pt(i*.05+.012),gold,6);
+          if(style==="staff") {
+            for(const x of [-1,1]) {
+              seg(pt(x*1.69),pt(x*1.9),metal,7);
+              seg(pt(x*1.62),pt(x*1.65),gold,7);
+            }
+          } else if(style==="spear") {
+            poly([pt(1.6),pt(1.71,.085),tip,pt(1.71,-.085)],metal,"#8295ae");
+            seg(pt(1.71,.085),tip,light,2);
+          } else {
+            const crescent=style==="scythe";
+            const spine=[],cut=[];
+            for(let i=0;i<=20;i++) {
+              const u=i/20;
+              if(crescent) {
+                const x=wlen-.54*u*u;
+                spine.push(pt(x,.98*u));
+                cut.push(pt(x-.19*(1-u),.98*u));
+              } else {
+                spine.push(pt(wlen-.27*u,.045+.11*u));
+                cut.push(pt(wlen+.06-.45*u,.32+.08*Math.sin(Math.PI*u)));
+              }
+            }
+            poly([...spine,...cut.slice().reverse()],metal,"#8196ac");
+            ctx.save();
+            ctx.shadowColor="#74eaff"; ctx.shadowBlur=8;
+            for(let i=1;i<cut.length;i++) seg(cut[i-1],cut[i],"#c8f7ff",2.5);
+            ctx.restore();
+          }
+          return;
+        }
+        const bw={greatsword:.12,dagger:.038,tachi:.042,sword:.055}[style];
+        const guard=style==="dagger" ? .065 : .12;
+        const gw=bw*1.9;
+        seg(pt(-Math.min(.27,wlen*.22)),pt(guard),gold,4);
+        seg(pt(guard,-gw),pt(guard,gw),gold,5);
+        const sharp=pt(guard,bw), bevel=pt(wlen*.86,bw*.8);
+        poly([pt(guard,-bw*.65),sharp,bevel,tip,pt(wlen*.86,-bw*.48)],metal,"#7b93b5");
+        seg(sharp,bevel,light,2.6);
+        seg(bevel,tip,light,2.5);
+      }
+      drawTool(pose.handR,pose.swordTip,pose.weaponRollDeg);
+      if(dual) drawTool(pose.handL,pose.offhandTip,pose.offhandRollDeg,true);
+
     }
 
     ctx.restore();
@@ -623,10 +739,20 @@
     const dur = duration();
     const steps = 64;
     let prev = null;
+    let leftPrev=null;
     for (let i = 0; i <= steps; i++) {
       const t = (dur * i) / steps;
       const p = samplePose(t);
-      const pr = project(p.swordTip, basis, w, h);
+      if (weapon().dual) {
+        const next=project(p.offhandTip,basis,w,h);
+        if(leftPrev && next) {
+          ctx.strokeStyle=p.trail?"#48dbfb":"#48dbfb55";
+          ctx.lineWidth=p.trail?3:1.5;
+          ctx.beginPath(); ctx.moveTo(leftPrev.x,leftPrev.y); ctx.lineTo(next.x,next.y); ctx.stroke();
+        }
+        leftPrev=next;
+      }
+      const pr = project(doc.weapon==="nunchaku"?displayedChain(p,t).end:p.swordTip,basis,w,h);
       if (prev && pr) {
         ctx.strokeStyle = p.trail ? "rgba(255, 211, 42, 0.85)" : "rgba(130, 180, 255, 0.25)";
         ctx.lineWidth = p.trail ? 3.2 : 1.5;
@@ -673,6 +799,13 @@
   }
 
   function getHandleWorldPos(pose, sk, key) {
+    // Keep the axis control separate from the free tip at full extension.
+    if (key==="swordTip" && doc.weapon==="nunchaku") return vlerp(pose.handR,pose.swordTip,.74);
+    if (key==="nunchakuFreeEnd") return chainPose(pose).end;
+    if (key==="offhandBladeEdge") {
+      const b=getWeaponBasis(pose.handL,pose.offhandTip,pose.offhandRollDeg);
+      return vadd(vlerp(pose.handL,pose.offhandTip,.55),vmul(b.edgeDir,.38));
+    }
     if (key === "headLook") return sk.headLook;
     if (key === "bladeEdge") return sk.bladeEdge;
     if (key === "kneeL") return sk.kneeL;
@@ -720,6 +853,12 @@
     drawRefVideo(w, h);
     const basis = getCamBasis();
     drawGrid(basis, w, h);
+    track=validBake()?doc.bakedChain.frames:null;
+    if (doc.weapon!=="nunchaku" || !playing || track || !doc.liveChain) live=null;
+    if (doc.weapon==="nunchaku") {
+      const status=track?"已烘焙 (60fps)":doc.bakedChain?"源帧已改·需重烘焙":doc.liveChain?"实时物理":"关键帧控制";
+      if ($("chainStatus").textContent!==status) $("chainStatus").textContent=status;
+    }
     drawSwordTrail(basis, w, h);
 
     if (!playing && $("chkOnion").checked && onKeyframe && activeKfIdx > 0) {
@@ -735,6 +874,8 @@
       const twoHand = $("chkTwoHand").checked && hasWeapon;
 
       for (const hd of HANDLES) {
+        if (hd.key.startsWith("offhand") && !weapon().dual) continue;
+        if (hd.key==="nunchakuFreeEnd" && doc.weapon!=="nunchaku") continue;
         if (hd.extra && !showExtra) continue;
         if ((hd.key === "swordTip" || hd.key === "bladeEdge") && !hasWeapon) continue;
         if (hd.key === "handL" && twoHand) continue;
@@ -770,7 +911,7 @@
     playhead.style.left = `${Math.min(100, Math.max(0, (currentTime / dur) * 100))}%`;
     const modeTag = playing ? "播放中" : (onKeyframe ? `关键帧 ${doc.keyframes[activeKfIdx].label || activeKfIdx}` : "中间过渡帧(点「此处插帧」可编辑)");
     hud.textContent =
-      `[${modeTag}] 时间: ${currentTime.toFixed(3)}s / ${dur.toFixed(2)}s | 前冲 Y: ${pose.pelvis[1].toFixed(2)} | 骨盆 Z: ${pose.pelvis[2].toFixed(2)} | 剑尖 Z: ${pose.swordTip[2].toFixed(2)} | 刃面: ${Math.round(pose.weaponRollDeg || 0)}°`;
+      `[${modeTag}] 时间: ${currentTime.toFixed(3)}s / ${dur.toFixed(2)}s | 前冲 Y: ${pose.pelvis[1].toFixed(2)} | 骨盆 Z: ${pose.pelvis[2].toFixed(2)} | 末端 Z: ${(doc.weapon === "nunchaku" ? (onKeyframe ? chainPose(pose) : displayedChain(pose,currentTime,true)).end : pose.swordTip)[2].toFixed(2)} | 自转: ${Math.round(pose.weaponRollDeg || 0)}°`;
   }
 
   // ---------------- Timeline & Sidebar Sync ----------------
@@ -782,6 +923,11 @@
       el.className = "kf-dot" + (idx === selectedIdx ? " active" : "") + (kf.fracture ? " fracture" : "");
       el.style.left = `${Math.min(98, Math.max(2, (kf.time / dur) * 100))}%`;
       el.textContent = `${kf.label || "KF" + idx} (${kf.time.toFixed(2)}s)`;
+      if (doc.weapon === "nunchaku") {
+        el.title = el.textContent;
+        el.textContent = kf.label || String(idx+1);
+        el.style.top = idx%2 ? "72%" : "28%";
+      }
       el.addEventListener("click", (e) => {
         e.stopPropagation();
         selectKeyframe(idx);
@@ -795,6 +941,21 @@
     const kf = doc.keyframes[selectedIdx];
     $("inpAnimName").value = doc.name;
     $("selWeapon").value = doc.weapon;
+    const chain = doc.weapon === "nunchaku";
+    const grip = $("chkTwoHand");
+    grip.disabled=chain || weapon().dual || !weapon().length;
+    grip.checked=!grip.disabled && (doc.twoHand ?? weapon().twoHandDefault);
+    $("offhandPanel").style.display=weapon().dual?"flex":"none";
+    $("rngOffhandRoll").value=kf?.offhandRollDeg??0;
+    $("liveChain").checked=!!doc.liveChain;
+    $("gravityScale").value=doc.gravityScale??1;
+    $("damping").value=doc.damping??.018;
+    $("gripLabel").textContent="握持 "+(kf?.gripEnd||"A");
+
+    $("chainPanel").style.display = chain ? "block" : "none";
+    $("rollTitle").textContent = chain ? "链面旋转 (°)" : "武器自转 (°)";
+    $("bend").value = kf?.chainBendDeg ?? 0;
+    $("bendValue").textContent = $("bend").value + "°";
     if (!kf) return;
     $("inpTime").value = kf.time;
     $("inpLabel").value = kf.label;
@@ -926,6 +1087,14 @@
         kf.headYawDeg = clamp(totalYaw - (kf.chestYawDeg || 0), -85, 85);
         kf.headPitchDeg = clamp(pitch, -60, 60);
         refreshSidebar();
+      } else if (dragHandleKey==="nunchakuFreeEnd") {
+        physics.solveFromFreeEndDrag(kf,vadd(curWp,delta),getWeaponBasis);
+        refreshSidebar();
+      } else if (dragHandleKey==="offhandBladeEdge") {
+        const b=getWeaponBasis(kf.handL,kf.offhandTip,0);
+        const v=vsub(vadd(curWp,delta),vlerp(kf.handL,kf.offhandTip,.55));
+        kf.offhandRollDeg=Math.atan2(vdot(v,b.side0),vdot(v,b.up0))*180/Math.PI;
+        refreshSidebar();
       } else if (dragHandleKey === "bladeEdge" && sk.weaponBasis) {
         const nextPt = vadd(sk.bladeEdge, delta);
         const wlen = WEAPON_LEN[doc.weapon] ?? 1.62;
@@ -943,6 +1112,8 @@
           if (kf[k]) kf[k] = vadd(kf[k], delta);
         }
       } else if (kf[dragHandleKey]) {
+        if (weapon().dual && dragHandleKey==="handL") kf.offhandTip=vadd(kf.offhandTip,delta);
+        if (doc.weapon === "nunchaku" && dragHandleKey === "handR") kf.swordTip = vadd(kf.swordTip, delta);
         kf[dragHandleKey] = vadd(kf[dragHandleKey], delta);
       }
       enforceWeaponConstraints(kf);
@@ -981,6 +1152,7 @@
   });
 
   window.addEventListener("keydown", (e) => {
+    if ($("newActionModal").open) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
       e.preventDefault();
       saveDraft(false);
@@ -1027,6 +1199,60 @@
       showToast("已撤销上一步");
     } catch (_) {}
   }
+  for (const [id,w] of Object.entries(WEAPONS)) {
+    for (const select of ["selWeapon","newWeapon"]) $(select).add(new Option(w.label,id));
+  }
+  $("btnNewAction").onclick=()=>{
+    $("newWeapon").value=doc.weapon;
+    $("newActionModal").showModal();
+    $("newName").select();
+  };
+  $("cancelNew").onclick=()=>$("newActionModal").close();
+  $("newActionForm").onsubmit=e=>{
+    e.preventDefault();
+    pushUndo();
+    doc=createStarterDoc($("newName").value.trim()||"custom_anim",$("newWeapon").value,$("newTemplate").value);
+    doc.keyframes.forEach(ensureExtraJoints);
+    $("newActionModal").close();
+    selectKeyframe(0);
+    setPresetView("threeq");
+    saveDraft();
+  };
+  $("chkTwoHand").onchange=e=>{
+    pushUndo();
+    doc.twoHand=e.target.checked;
+    if(doc.twoHand) doc.keyframes.forEach(enforceWeaponConstraints);
+    saveDraft();
+  };
+  $("rngOffhandRoll").onpointerdown=pushUndo;
+  $("rngOffhandRoll").oninput=e=>{
+    doc.keyframes[selectedIdx].offhandRollDeg=Number(e.target.value);
+    saveDraft();
+  };
+  $("swapGrip").onclick=()=>{
+    pushUndo();
+    const k=doc.keyframes[selectedIdx];
+    k.gripEnd=k.gripEnd==="B"?"A":"B";
+    refreshSidebar();
+    saveDraft();
+  };
+  for(const key of ["liveChain","gravityScale","damping"]) {
+    $(key).oninput=e=>{
+      doc[key]=key==="liveChain"?e.target.checked:Number(e.target.value);
+      live=null;
+      saveDraft();
+    };
+  }
+  $("bakeChain").onclick=()=>{
+    pushUndo();
+    doc.bakedChain=new physics.ChainSimulator().bakeTrajectory(doc,samplePose,getWeaponBasis);
+    saveDraft();
+  };
+  $("clearChain").onclick=()=>{
+    pushUndo();
+    delete doc.bakedChain;
+    saveDraft();
+  };
 
   // ---------------- UI Bindings ----------------
   document.querySelectorAll("button[data-view]").forEach((btn) => {
@@ -1055,7 +1281,7 @@
     pushUndo();
     doc = makePreset($("selPreset").value);
     selectKeyframe(0);
-    setPresetView("back");
+    setPresetView(doc.weapon === "nunchaku" ? "threeq" : "back");
     saveDraft(true);
     showToast("已载入预设：" + doc.name);
   });
@@ -1122,6 +1348,8 @@
   $("selWeapon").addEventListener("change", (e) => {
     pushUndo();
     doc.weapon = e.target.value;
+    doc.twoHand=weapon().twoHandDefault;
+    refreshSidebar();
     doc.keyframes.forEach(enforceWeaponConstraints);
     saveDraft(true);
   });
@@ -1142,6 +1370,12 @@
   $("inpYaw").addEventListener("input", (e) => { doc.keyframes[selectedIdx].chestYawDeg = parseFloat(e.target.value) || 0; saveDraft(true); });
   $("rngHeadYaw").addEventListener("input", (e) => { doc.keyframes[selectedIdx].headYawDeg = parseFloat(e.target.value) || 0; saveDraft(true); });
   $("rngHeadPitch").addEventListener("input", (e) => { doc.keyframes[selectedIdx].headPitchDeg = parseFloat(e.target.value) || 0; saveDraft(true); });
+  $("bend").addEventListener("pointerdown",pushUndo);
+  $("bend").addEventListener("input", e => {
+    doc.keyframes[selectedIdx].chainBendDeg = Number(e.target.value);
+    $("bendValue").textContent = e.target.value + "°";
+    saveDraft(true);
+  });
   $("rngWeaponRoll").addEventListener("input", (e) => { doc.keyframes[selectedIdx].weaponRollDeg = parseFloat(e.target.value) || 0; saveDraft(true); });
   $("chkKfTrail").addEventListener("change", (e) => { doc.keyframes[selectedIdx].trail = e.target.checked; saveDraft(true); });
   $("chkKfFracture").addEventListener("change", (e) => {
@@ -1180,7 +1414,7 @@
         doc.weaponLength = WEAPON_LEN[doc.weapon] ?? 1.62;
         doc.keyframes.forEach(ensureExtraJoints);
         selectKeyframe(0);
-        setPresetView("back");
+        setPresetView(doc.weapon === "nunchaku" ? "threeq" : "back");
         showToast("已导入：" + file.name + "（" + doc.keyframes.length + " 帧）");
       } catch (err) {
         showToast("导入失败：" + err.message);
@@ -1191,8 +1425,13 @@
   });
 
   function buildExportObject() {
-    return {
-      schema: "tachiaddon.stickman.v2",
+    const {begin=null,end=null,length,backLen=0,dual,style}=weapon();
+    const result = {
+      schema: "tachiaddon.stickman.v3",
+      weaponMeta:{begin,end,length,backLen,dual,style},
+      twoHand:doc.twoHand??weapon().twoHandDefault,
+      ...(style==="nunchaku"?{gravityScale:doc.gravityScale??1,damping:doc.damping??.018,liveChain:!!doc.liveChain}:{}),
+
       name: doc.name,
       fps: doc.fps || 60,
       weapon: doc.weapon,
@@ -1218,12 +1457,37 @@
           headYawDeg: Math.round((k.headYawDeg || 0) * 10) / 10,
           headPitchDeg: Math.round((k.headPitchDeg || 0) * 10) / 10,
           weaponRollDeg: Math.round((k.weaponRollDeg || 0) * 10) / 10,
+          ...(dual?{offhandTip:roundPt(k.offhandTip),offhandRollDeg:k.offhandRollDeg??0}:{}),
+          ...(doc.weapon === "nunchaku" ? {
+            gripEnd:k.gripEnd||"A",
+            chainBendDeg: k.chainBendDeg ?? 0,
+            chainPin: roundPt(chainPose(k).pin), freeGrip: roundPt(chainPose(k).hinge),
+            freeTip: roundPt(chainPose(k).end),
+          } : {}),
           trail: !!k.trail,
           fracture: !!k.fracture,
         };
       }),
     };
+    // Export rounds coordinates and resolves IK poles. Hash the serialized source too.
+    if(validBake()) result.bakedChain={...doc.bakedChain,sourceHash:physics.computeSourceHash(result)};
+    return result;
   }
+
+  $("btnExportBlender").onclick=async()=>{
+    try {
+      if(location.protocol==="file:") throw new Error("offline");
+      const response=await fetch("/api/export-blender",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({doc:buildExportObject(),openBlender:true})
+      });
+      if(!response.ok) throw new Error(response.statusText);
+      showToast("已提交 Blender (Steve) 导出");
+    } catch {
+      $("btnExport").click();
+      showToast("当前为离线模式：请双击「启动动作工作室.bat」启用一键导入 Blender，已为你改为下载 JSON");
+    }
+  };
 
   $("btnExport").addEventListener("click", () => {
     const payload = JSON.stringify(buildExportObject(), null, 2) + "\n";
@@ -1238,7 +1502,7 @@
 
   $("btnCopyPrompt").addEventListener("click", () => {
     const kfs = doc.keyframes.map((k) => `${k.label}@${k.time.toFixed(2)}s(${k.easing}${k.fracture ? ",砸地开裂" : ""})`).join(" -> ");
-    const text = `请把导出的火柴人动作文件 \`${doc.name}.stickman.json\` 交给 GPT-6.3，严格按其中的关键帧坐标（含双肘/双膝极点、头部朝向与武器刃面自转、官方 Tool_R 剑轴）与缓动节奏重定向到 Epic Fight 模板并导出游戏动画。关键帧流程：${kfs}`;
+    const text = `请把导出的火柴人动作文件 \`${doc.name}.stickman.json\` 交给 GPT-6.3，严格按其中的关键帧坐标（含双肘/双膝极点、头部朝向与武器自转、Tool_R 轴向及双截棍折角与副棍末端）与缓动节奏重定向到 Epic Fight 模板并导出游戏动画。关键帧流程：${kfs}`;
     navigator.clipboard?.writeText(text).then(() => showToast("已复制转换指令到剪贴板")).catch(() => showToast("请先导出 JSON 发给 AGY"));
   });
 
@@ -1246,7 +1510,13 @@
   window.addEventListener("resize", resizeCanvas);
   resizeCanvas();
   selectKeyframe(selectedIdx);
-  setPresetView("back");
+  $("selPreset").value = dedicated ? "cross" : "diagonal_slash";
+  if (dedicated) {
+    document.title = "双截棍 · 火柴人动作工作室";
+    document.querySelector(".brand").textContent = "双截棍 · 动作工作室";
+    $("chkOnion").checked = false;
+  }
+  setPresetView(doc.weapon === "nunchaku" ? "threeq" : "back");
   if (bootState.restored) {
     showToast("已自动恢复上次未完成的草稿进度");
   }
