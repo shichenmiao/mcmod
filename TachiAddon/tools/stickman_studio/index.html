@@ -101,10 +101,11 @@
     <label class="chk"><input type="checkbox" id="chkTrail" checked />末端轨迹</label>
     <div class="sep"></div>
     <select id="selPreset" title="加载内置预设">
+      <option value="feng_chuan_hua">WoM 长棍 · 凤穿花（转身低蹲突刺）</option>
       <option value="ready">双截棍 · 空白起势</option>
-      <option value="cross">双截棍 · ① 横扫</option>
-      <option value="back">双截棍 · ② 反抽</option>
-      <option value="drop">双截棍 · ③ 下劈</option>
+      <option value="combo">双截棍 · 三段连贯预览</option><option value="cross">双截棍 · ① 上撩背接</option>
+      <option value="back">双截棍 · ② 绕背横扫</option>
+      <option value="drop">双截棍 · ③ 直刺回环</option>
       <option value="diagonal_slash">预设：左上→右下飞身大斜劈</option>
       <option value="charge_pulse">预设：三段蓄力顿挫</option>
     </select>
@@ -145,7 +146,15 @@
             <option value="hold">hold (顿帧定格)</option>
           </select>
         </div>
-        <div class="row"><span>胸口扭腰 (°)</span><input type="number" id="inpYaw" step="2" min="-90" max="90" /></div>
+        <div class="row"><span>全身旋转 (°)</span><input type="number" id="inpBodyYaw" step="15" min="-1080" max="1080" value="0" /></div>
+        <div class="row" style="gap:4px">
+          <button type="button" data-spin="-90">-90°</button>
+          <button type="button" data-spin="90">+90°</button>
+          <button type="button" data-spin="180">+180°</button>
+          <button type="button" data-spin="360">+360°</button>
+        </div>
+        <div class="row"><span>骨盆转向 (°)</span><input type="number" id="hipYaw" step="2"></div>
+        <div class="row"><span>胸口扭腰 (°)</span><input type="number" id="inpYaw" step="2" min="-180" max="180" /></div>
         <div class="row"><span>头左右转 (°)</span><input type="range" id="rngHeadYaw" min="-85" max="85" step="1" value="0" /></div>
         <div class="row"><span>头上下俯仰 (°)</span><input type="range" id="rngHeadPitch" min="-60" max="60" step="1" value="0" /></div>
         <div class="row"><span id="rollTitle">武器刃面自转 (°)</span><input type="range" id="rngWeaponRoll" min="-180" max="180" step="5" value="0" /></div>
@@ -153,6 +162,9 @@
         <div id="chainPanel" style="display:none;color:#ffd684">
           <div class="row"><span>折角 <b id="bendValue"></b></span><input type="range" id="bend" min="-180" max="180" step="5"></div>
           拖橙球移握点，黄球定主棍轴，浅金球转链面。折角 0° 伸直，±180° 折回。拖青点调整副棍末端。
+          <div class="row"><span>本帧握法</span><select id="handMode">
+          <option value="R">右手主握</option><option value="RL">右握 · 左接</option>
+          <option value="L">左手主握</option><option value="LR">左握 · 右接</option></select></div>
           <div class="row"><button id="swapGrip">切换握持端 (A↔B)</button><span id="gripLabel"></span></div>
           <label class="chk"><input type="checkbox" id="liveChain">铁链实时物理</label>
           <label class="row">重力倍率<input id="gravityScale" type="range" min="0" max="3" step=".05"></label>
@@ -234,12 +246,13 @@
     <h2 id="newTitle">新建动作</h2>
     <label>动作名称<input id="newName" type="text" required autofocus value="custom_anim"></label>
     <label>武器<select id="newWeapon"></select></label>
-    <label>起始模板<select id="newTemplate"><option value="attack5">五帧攻击 · 起势至收招</option><option value="single">单帧待机</option></select></label>
+    <label>起始模板<select id="newTemplate"><option value="stand">自然站立</option><option value="inherit">继承当前动作末帧</option><option value="attack5">五帧攻击 · 起势至收招</option><option value="single">单帧待机</option></select></label>
     <footer><button type="button" id="cancelNew">取消</button><button class="primary">创建</button></footer>
   </form>
 </dialog>
 <script src="./weapons.js"></script>
 <script src="./nunchaku_physics.js"></script>
+<script src="./wom_presets.js"></script>
 <script src="./studio.js"></script>
 </body>
 </html>

@@ -7,6 +7,7 @@ import com.hm.tachiaddon.animations.GreatswordChargePulseAnimation;
 import com.hm.tachiaddon.animations.GreatswordChargeSlashAnimation;
 import com.hm.tachiaddon.animations.SheathAnimation;
 import com.hm.tachiaddon.animations.SheathIdleAnimation;
+import com.hm.tachiaddon.animations.StaffFengChuanHuaAnimation;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import yesman.epicfight.api.animation.AnimationManager;
@@ -43,6 +44,8 @@ public final class AddonAnimations {
     /** 大剑蓄力斩重劈（资源来自 greatsword_auto1，1.25s）。 */
     public static AnimationManager.AnimationAccessor<GreatswordChargeSlashAnimation> GREATSWORD_CHARGE_SLASH;
 
+    public static AnimationManager.AnimationAccessor<StaffFengChuanHuaAnimation> STAFF_FENG_CHUAN_HUA;
+
     private AddonAnimations() {
     }
 
@@ -52,6 +55,7 @@ public final class AddonAnimations {
     }
 
     private static void build(AnimationManager.AnimationBuilder builder) {
+        STAFF_FENG_CHUAN_HUA = builder.nextAccessor("biped/staff_feng_chuan_hua", StaffFengChuanHuaAnimation::new);
         // 0.15s 过渡 = Epic Fight 自己的默认值（StaticAnimation 的 3 参构造器就是 0.15）。
         // 收刀是从任意动作跨进来的，0.1 会显得"啪"一下切过去。
         SHEATH = builder.nextAccessor("biped/sheath",

@@ -13,19 +13,20 @@
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   const wrap=x=>((x+180)%360+360)%360-180;
 
+  const anchor=p=>p.handMode?.startsWith("L")?p.handL:p.handR;
   function computeKinematicChain(p,basis) {
-    const {dir,edgeDir}=basis(p.handR,p.swordTip,p.weaponRollDeg||0);
+    const {dir,edgeDir}=basis(anchor(p),p.swordTip,p.weaponRollDeg||0);
     const bend=(p.chainBendDeg||0)*rad;
     const axis=t=>dir.map((x,i)=>x*Math.cos(t)+edgeDir[i]*Math.sin(t));
-    const butt=add(p.handR,dir,-MAIN_BUTT), pin=add(p.handR,dir,MAIN_PIN);
+    const butt=add(anchor(p),dir,-MAIN_BUTT), pin=add(anchor(p),dir,MAIN_PIN);
     const chainNodes=Array.from({length:CHAIN_SEGMENTS+1},(_,i)=>add(pin,axis(bend/2),CHAIN_LEN*i/CHAIN_SEGMENTS));
     const hinge=chainNodes[CHAIN_SEGMENTS];
-    return {butt,pin,chainNodes,hinge,end:add(hinge,axis(bend),FREE_LEN),gripEnd:p.gripEnd||"A"};
+    return {locked:p.handMode?.length===2,hand:p.handMode?.[0]||"R",butt,pin,chainNodes,hinge,end:add(hinge,axis(bend),FREE_LEN),gripEnd:p.gripEnd||"A"};
   }
 
   function solveFromFreeEndDrag(p,target,basis) {
-    const {dir,edgeDir,flatNormal}=basis(p.handR,p.swordTip,0);
-    const pin=add(p.handR,dir,MAIN_PIN);
+    const {dir,edgeDir,flatNormal}=basis(anchor(p),p.swordTip,0);
+    const pin=add(anchor(p),dir,MAIN_PIN);
     const delta=sub(target,pin), ray=unit(delta,dir);
     const clampedTarget=add(pin,ray,clamp(norm(delta),.08,CHAIN_LEN+FREE_LEN));
     const axial=dot(ray,dir), transverse=add(ray,dir,-axial);
@@ -59,12 +60,16 @@
 
   class ChainSimulator {
     reset(chain) {
+      this.hand=chain.hand;
       this.pos=[...chain.chainNodes,chain.end];
       this.prev=this.pos.slice();
     }
 
     step(chain,{gravityScale=1,damping=.018}={}) {
-      if(!this.pos) this.reset(chain);
+      if(!this.pos || chain.locked || this.hand!==chain.hand) {
+        this.reset(chain);
+        return {chainNodes:chain.chainNodes,hinge:chain.hinge,end:chain.end};
+      }
       const {pin,butt}=chain, p=this.pos;
       const axis=unit(sub(pin,butt),[0,1,0]);
       p[0]=pin;

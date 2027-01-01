@@ -23,7 +23,7 @@
   function createStarterDoc(name,weaponId,templateType) {
     const w = WEAPONS[weaponId];
     const extend = (p,d,len=w.length) => p.map((x,i)=>x+d[i]*len/Math.hypot(...d));
-    const times = templateType==="single" ? [0] : [0,.18,.32,.42,.78];
+    const times = ["single","stand","inherit"].includes(templateType) ? [0] : [0,.18,.32,.42,.78];
     const keyframes = times.map((time,i)=>{
       const x = [.24,.41,.29,.04,.16][i], reach = [.32,.14,.42,.56,.34][i];
       const handR = [x,3.8+reach,[1.14,1.52,1.42,1.19,1.06][i]];
@@ -38,6 +38,15 @@
         ...(w.dual?{offhandTip:extend(handL,[-.45,.8,.35-axis[2]]),offhandRollDeg:-35}:{}),
         ...(weaponId==="nunchaku"?{gripEnd:"A",chainBendDeg:[-100,-145,-60,0,-90][i]}:{})};
     });
+    if (templateType==="stand") {
+      const k=keyframes[0], handR=[.36,3.94,.896], axis=[.24,.95,-.19];
+      Object.assign(k,{label:"站立",pelvis:[0,3.8,.762],chest:[0,3.8,1.38],
+        footL:[-.18,3.8,.016],footR:[.18,3.8,.016],handR,
+        handL:w.twoHandDefault?extend(handR,axis,-.18):[-.36,3.94,.896],
+        swordTip:extend(handR,axis)});
+      if(w.dual) k.offhandTip=extend(k.handL,[-.24,.95,-.19]);
+      if(weaponId==="nunchaku") Object.assign(k,{handMode:"R",chainBendDeg:110,weaponRollDeg:180});
+    }
     return {schema:"tachiaddon.stickman.v3",name,weapon:weaponId,weaponLength:w.length,fps:60,keyframes};
   }
   window.StickmanWeapons = {WEAPONS,createStarterDoc};

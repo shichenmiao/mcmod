@@ -37,6 +37,9 @@ public final class TachiNetwork {
                 EclipseScythePacket::encode,
                 EclipseScythePacket::decode,
                 EclipseScythePacket::handle);
+        CHANNEL.registerMessage(nextMessageId++, StaffBranchPacket.class,
+                StaffBranchPacket::encode, StaffBranchPacket::decode, StaffBranchPacket::handle,
+                java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER));
     }
 
     public static void sendToServer(Object packet) {

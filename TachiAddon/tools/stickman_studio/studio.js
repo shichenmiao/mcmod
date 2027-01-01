@@ -112,14 +112,35 @@
     return [Math.sin(totalYaw) * cp, Math.cos(totalYaw) * cp, Math.sin(pitch)];
   }
 
+  function rotYaw(pt, pivot, deg) {
+    if (!deg) return clonePt(pt);
+    const r = (deg * Math.PI) / 180;
+    const c = Math.cos(r), s = Math.sin(r);
+    const dx = pt[0] - pivot[0], dy = pt[1] - pivot[1];
+    return [pivot[0] + dx * c + dy * s, pivot[1] - dx * s + dy * c, pt[2]];
+  }
+
+  function setBodyYaw(kf, nextYaw) {
+    const prev = kf.bodyYawDeg || 0;
+    const target = clamp(Math.round(nextYaw * 10) / 10, -1080, 1080);
+    const delta = target - prev;
+    if (Math.abs(delta) > 1e-4) {
+      for (const k of CORE_POINT_KEYS) {
+        if (k !== "pelvis" && kf[k]) kf[k] = rotYaw(kf[k], kf.pelvis, delta);
+      }
+    }
+    kf.bodyYawDeg = target;
+  }
+
   // Fill in default elbow/knee pole points for v1 keyframes or freshly created frames
   function ensureExtraJoints(kf) {
+    kf.bodyYawDeg = typeof kf.bodyYawDeg === "number" ? kf.bodyYawDeg : 0;
     kf.chestYawDeg = typeof kf.chestYawDeg === "number" ? kf.chestYawDeg : 0;
     kf.headYawDeg = typeof kf.headYawDeg === "number" ? kf.headYawDeg : 0;
     kf.headPitchDeg = typeof kf.headPitchDeg === "number" ? kf.headPitchDeg : 0;
     kf.weaponRollDeg = typeof kf.weaponRollDeg === "number" ? kf.weaponRollDeg : 0;
 
-    const yawRad = (kf.chestYawDeg * Math.PI) / 180;
+    const yawRad = ((kf.bodyYawDeg + kf.chestYawDeg) * Math.PI) / 180;
     const rightAxis = [Math.cos(yawRad), -Math.sin(yawRad), 0];
     const fwdAxis = [Math.sin(yawRad), Math.cos(yawRad), 0];
     const shL = vsub(kf.chest, vmul(rightAxis, 0.24));
@@ -144,6 +165,11 @@
 
   // ---------------- Built-in Presets ----------------
   function makePreset(type) {
+    if (Object.hasOwn(window.womPresets || {}, type)) {
+      const preset = JSON.parse(JSON.stringify(window.womPresets[type]));
+      preset.keyframes.forEach(ensureExtraJoints);
+      return preset;
+    }
     if (Object.hasOwn(window.nunchakuPresets, type)) {
       const preset = JSON.parse(JSON.stringify(window.nunchakuPresets[type]));
       preset.schema = "tachiaddon.stickman.v2";
@@ -285,7 +311,7 @@
         }
       }
     } catch (_) {}
-    return { doc: makePreset(dedicated ? "cross" : "diagonal_slash"), restored: false };
+    return { doc: makePreset(dedicated ? "combo" : "diagonal_slash"), restored: false };
   }
 
   const bootState = loadDraftOrDefault();
@@ -390,12 +416,20 @@
   }
 
   // ---------------- Pose Sampling & Constraints ----------------
+  const gripKey=p=>doc.weapon==="nunchaku" && p.handMode?.startsWith("L")?"handL":"handR";
+  const anchor=p=>p[gripKey(p)];
+  function lockCatch(p) {
+    if(doc.weapon!=="nunchaku" || p.handMode?.length!==2) return;
+    const c=chainPose(p);
+    p[gripKey(p)==="handR"?"handL":"handR"]=vlerp(c.hinge,c.end,.49);
+  }
   function enforceWeaponConstraints(kf) {
     const wlen = WEAPON_LEN[doc.weapon] ?? 1.62;
     doc.weaponLength = wlen;
     if (wlen > 0) {
-      const dir = vnorm(vsub(kf.swordTip, kf.handR));
-      kf.swordTip = vadd(kf.handR, vmul(dir, wlen));
+      const dir = vnorm(vsub(kf.swordTip, anchor(kf)));
+      kf.swordTip = vadd(anchor(kf), vmul(dir, wlen));
+      lockCatch(kf);
       if (weapon().dual) {
         const left = kf.offhandTip ? vnorm(vsub(kf.offhandTip,kf.handL)) : vnorm([-.4,1,.3]);
         kf.offhandTip = vadd(kf.handL,vmul(left,wlen));
@@ -421,6 +455,7 @@
       elbowR: k.elbowR ? clonePt(k.elbowR) : null,
       kneeL: k.kneeL ? clonePt(k.kneeL) : null,
       kneeR: k.kneeR ? clonePt(k.kneeR) : null,
+      bodyYawDeg: k.bodyYawDeg || 0, hipYawDeg:k.hipYawDeg??k.chestYawDeg, handMode:k.handMode||"R",
       chestYawDeg: k.chestYawDeg || 0,
       headYawDeg: k.headYawDeg || 0,
       headPitchDeg: k.headPitchDeg || 0,
@@ -443,19 +478,32 @@
       if (t >= a.time && t <= b.time) {
         const span = Math.max(1e-5, b.time - a.time);
         const u = applyEasing((t - a.time) / span, a.easing);
+        const yawA = a.bodyYawDeg || 0, yawB = b.bodyYawDeg || 0;
+        const bodyYaw = yawA + (yawB - yawA) * u;
+        const pelvis = vlerp(a.pelvis, b.pelvis, u);
+        const spinLerp = (pa, pb) => {
+          if (!pa || !pb) return pa ? clonePt(pa) : (pb ? clonePt(pb) : null);
+          if (Math.abs(yawB - yawA) < 1e-4) return vlerp(pa, pb, u);
+          const la = rotYaw(vsub(pa, a.pelvis), [0, 0, 0], -yawA);
+          const lb = rotYaw(vsub(pb, b.pelvis), [0, 0, 0], -yawB);
+          return vadd(pelvis, rotYaw(vlerp(la, lb, u), [0, 0, 0], bodyYaw));
+        };
         const out = {
           time: t, label: a.label, easing: a.easing,
-          pelvis: vlerp(a.pelvis, b.pelvis, u),
-          chest: vlerp(a.chest, b.chest, u),
-          handR: vlerp(a.handR, b.handR, u),
-          handL: vlerp(a.handL, b.handL, u),
-          swordTip: vlerp(a.swordTip, b.swordTip, u),
-          footL: vlerp(a.footL, b.footL, u),
-          footR: vlerp(a.footR, b.footR, u),
-          elbowL: vlerp(a.elbowL, b.elbowL, u),
-          elbowR: vlerp(a.elbowR, b.elbowR, u),
-          kneeL: vlerp(a.kneeL, b.kneeL, u),
-          kneeR: vlerp(a.kneeR, b.kneeR, u),
+          pelvis,
+          chest: spinLerp(a.chest, b.chest),
+          handR: spinLerp(a.handR, b.handR),
+          handL: spinLerp(a.handL, b.handL),
+          swordTip: spinLerp(a.swordTip, b.swordTip),
+          footL: spinLerp(a.footL, b.footL),
+          footR: spinLerp(a.footR, b.footR),
+          elbowL: spinLerp(a.elbowL, b.elbowL),
+          elbowR: spinLerp(a.elbowR, b.elbowR),
+          kneeL: spinLerp(a.kneeL, b.kneeL),
+          kneeR: spinLerp(a.kneeR, b.kneeR),
+          bodyYawDeg: bodyYaw,
+          hipYawDeg:(a.hipYawDeg??a.chestYawDeg)*(1-u)+(b.hipYawDeg??b.chestYawDeg)*u,
+          handMode:(t>=b.time?b:a).handMode||"R",
           chestYawDeg: a.chestYawDeg + (b.chestYawDeg - a.chestYawDeg) * u,
           headYawDeg: (a.headYawDeg || 0) + ((b.headYawDeg || 0) - (a.headYawDeg || 0)) * u,
           headPitchDeg: (a.headPitchDeg || 0) + ((b.headPitchDeg || 0) - (a.headPitchDeg || 0)) * u,
@@ -467,11 +515,13 @@
         };
         const wlen = WEAPON_LEN[doc.weapon] ?? 1.62;
         if (wlen > 0) {
-          const dir = vnorm(vsub(out.swordTip, out.handR));
-          out.swordTip = vadd(out.handR, vmul(dir, wlen));
+          const dir = gripKey(a)!==gripKey(b) && t<b.time
+            ? vnorm(vsub(a.swordTip,anchor(a))) : vnorm(vsub(out.swordTip, anchor(out)));
+          out.swordTip = vadd(anchor(out), vmul(dir, wlen));
+          lockCatch(out);
           if (weapon().dual) {
-            const left = vsub(vlerp(a.offhandTip,b.offhandTip,u),out.handL);
-            out.offhandTip = vadd(out.handL,vmul(vnorm(left),wlen));
+            const left = vsub(spinLerp(a.offhandTip, b.offhandTip), out.handL);
+            out.offhandTip = vadd(out.handL, vmul(vnorm(left), wlen));
           }
         }
         return out;
@@ -513,18 +563,21 @@
 
   function buildSkeleton(pose) {
     ensureExtraJoints(pose);
-    const yawRad = (pose.chestYawDeg * Math.PI) / 180;
+    const totalYawDeg = (pose.bodyYawDeg || 0) + (pose.chestYawDeg || 0);
+    const yawRad = (totalYawDeg * Math.PI) / 180;
     const rightAxis = [Math.cos(yawRad), -Math.sin(yawRad), 0];
     const spineDir = vnorm(vsub(pose.chest, pose.pelvis));
 
     const head = vadd(pose.chest, vmul(spineDir, 0.34));
-    const headDir = getHeadLookDir(pose.chestYawDeg, pose.headYawDeg, pose.headPitchDeg);
+    const headDir = getHeadLookDir(totalYawDeg, pose.headYawDeg, pose.headPitchDeg);
     const headLook = vadd(head, vmul(headDir, 0.55));
 
     const shL = vsub(pose.chest, vmul(rightAxis, 0.24));
     const shR = vadd(pose.chest, vmul(rightAxis, 0.24));
-    const hipL = vsub(pose.pelvis, vmul(rightAxis, 0.14));
-    const hipR = vadd(pose.pelvis, vmul(rightAxis, 0.14));
+    const hipAngle=((pose.bodyYawDeg||0)+(pose.hipYawDeg??pose.chestYawDeg))*Math.PI/180;
+    const hipAxis=[Math.cos(hipAngle),-Math.sin(hipAngle),0];
+    const hipL = vsub(pose.pelvis, vmul(hipAxis, 0.14));
+    const hipR = vadd(pose.pelvis, vmul(hipAxis, 0.14));
 
     const legL = solveIK(hipL, pose.footL, 0.42, 0.42, pose.kneeL, true);
     const legR = solveIK(hipR, pose.footR, 0.42, 0.42, pose.kneeR, true);
@@ -535,8 +588,8 @@
     let bladeEdge = null;
     let weaponBasis = null;
     if (wlen > 0) {
-      weaponBasis = getWeaponBasis(pose.handR, pose.swordTip, pose.weaponRollDeg);
-      const bladeMid = vadd(pose.handR, vmul(weaponBasis.dir, wlen * 0.55));
+      weaponBasis = getWeaponBasis(anchor(pose), pose.swordTip, pose.weaponRollDeg);
+      const bladeMid = vadd(anchor(pose), vmul(weaponBasis.dir, wlen * 0.55));
       bladeEdge = vadd(bladeMid, vmul(weaponBasis.edgeDir, 0.38));
     }
 
@@ -544,7 +597,7 @@
       head, headDir, headLook, shL, shR, hipL, hipR,
       kneeL: legL.mid, ankleL: legL.end,
       kneeR: legR.mid, ankleR: legR.end,
-      elbowL: armL.mid, wristL: armL.end,
+      elbowL: armL.mid, wristL: doc.weapon==="nunchaku"?pose.handL:armL.end,
       elbowR: armR.mid, wristR: doc.weapon === "nunchaku" ? pose.handR : armR.end,
       bladeEdge, weaponBasis,
     };
@@ -642,7 +695,7 @@
       seg(end,end,"#53ffe2",6);
       if (!playing && alpha > .7) {
         seg(pin,pose.swordTip,"rgba(255,216,100,.42)",1);
-        if ($("chkExtraHandles").checked) seg(vlerp(pose.handR,pose.swordTip,.55),sk.bladeEdge,"#b8a878",1);
+        if ($("chkExtraHandles").checked) seg(vlerp(anchor(pose),pose.swordTip,.55),sk.bladeEdge,"#b8a878",1);
       }
     } else if (wlen > 0 && sk.weaponBasis) {
       const {style,backLen=.16,dual}=weapon();
@@ -800,7 +853,7 @@
 
   function getHandleWorldPos(pose, sk, key) {
     // Keep the axis control separate from the free tip at full extension.
-    if (key==="swordTip" && doc.weapon==="nunchaku") return vlerp(pose.handR,pose.swordTip,.74);
+    if (key==="swordTip" && doc.weapon==="nunchaku") return vlerp(anchor(pose),pose.swordTip,.74);
     if (key==="nunchakuFreeEnd") return chainPose(pose).end;
     if (key==="offhandBladeEdge") {
       const b=getWeaponBasis(pose.handL,pose.offhandTip,pose.offhandRollDeg);
@@ -879,6 +932,7 @@
         if (hd.extra && !showExtra) continue;
         if ((hd.key === "swordTip" || hd.key === "bladeEdge") && !hasWeapon) continue;
         if (hd.key === "handL" && twoHand) continue;
+        if(doc.weapon==="nunchaku" && pose.handMode?.length===2 && hd.key.startsWith("hand") && hd.key!==gripKey(pose)) continue;
         const wp = getHandleWorldPos(pose, sk, hd.key);
         if (!wp) continue;
         const pr = project(wp, basis, w, h);
@@ -911,7 +965,7 @@
     playhead.style.left = `${Math.min(100, Math.max(0, (currentTime / dur) * 100))}%`;
     const modeTag = playing ? "播放中" : (onKeyframe ? `关键帧 ${doc.keyframes[activeKfIdx].label || activeKfIdx}` : "中间过渡帧(点「此处插帧」可编辑)");
     hud.textContent =
-      `[${modeTag}] 时间: ${currentTime.toFixed(3)}s / ${dur.toFixed(2)}s | 前冲 Y: ${pose.pelvis[1].toFixed(2)} | 骨盆 Z: ${pose.pelvis[2].toFixed(2)} | 末端 Z: ${(doc.weapon === "nunchaku" ? (onKeyframe ? chainPose(pose) : displayedChain(pose,currentTime,true)).end : pose.swordTip)[2].toFixed(2)} | 自转: ${Math.round(pose.weaponRollDeg || 0)}°`;
+      `[${modeTag}] 时间: ${currentTime.toFixed(3)}s / ${dur.toFixed(2)}s | 全身: ${Math.round(pose.bodyYawDeg || 0)}° | 前冲 Y: ${pose.pelvis[1].toFixed(2)} | 骨盆 Z: ${pose.pelvis[2].toFixed(2)} | 末端 Z: ${(doc.weapon === "nunchaku" ? (onKeyframe ? chainPose(pose) : displayedChain(pose,currentTime,true)).end : pose.swordTip)[2].toFixed(2)} | 武器自转: ${Math.round(pose.weaponRollDeg || 0)}°`;
   }
 
   // ---------------- Timeline & Sidebar Sync ----------------
@@ -950,6 +1004,8 @@
     $("liveChain").checked=!!doc.liveChain;
     $("gravityScale").value=doc.gravityScale??1;
     $("damping").value=doc.damping??.018;
+    $("handMode").value=kf?.handMode||"R";
+    $("hipYaw").value=kf?.hipYawDeg??kf?.chestYawDeg??0;
     $("gripLabel").textContent="握持 "+(kf?.gripEnd||"A");
 
     $("chainPanel").style.display = chain ? "block" : "none";
@@ -960,6 +1016,7 @@
     $("inpTime").value = kf.time;
     $("inpLabel").value = kf.label;
     $("selEasing").value = kf.easing;
+    $("inpBodyYaw").value = Math.round(kf.bodyYawDeg || 0);
     $("inpYaw").value = Math.round(kf.chestYawDeg || 0);
     $("rngHeadYaw").value = Math.round(kf.headYawDeg || 0);
     $("rngHeadPitch").value = Math.round(kf.headPitchDeg || 0);
@@ -1084,7 +1141,8 @@
         const dir = vnorm(vsub(nextLook, sk.head));
         const totalYaw = (Math.atan2(dir[0], dir[1]) * 180) / Math.PI;
         const pitch = (Math.asin(clamp(dir[2], -0.95, 0.95)) * 180) / Math.PI;
-        kf.headYawDeg = clamp(totalYaw - (kf.chestYawDeg || 0), -85, 85);
+        const relYaw = ((totalYaw - ((kf.bodyYawDeg || 0) + (kf.chestYawDeg || 0)) + 180) % 360 + 360) % 360 - 180;
+        kf.headYawDeg = clamp(relYaw, -85, 85);
         kf.headPitchDeg = clamp(pitch, -60, 60);
         refreshSidebar();
       } else if (dragHandleKey==="nunchakuFreeEnd") {
@@ -1098,7 +1156,7 @@
       } else if (dragHandleKey === "bladeEdge" && sk.weaponBasis) {
         const nextPt = vadd(sk.bladeEdge, delta);
         const wlen = WEAPON_LEN[doc.weapon] ?? 1.62;
-        const bladeMid = vadd(kf.handR, vmul(sk.weaponBasis.dir, wlen * 0.55));
+        const bladeMid = vadd(anchor(kf), vmul(sk.weaponBasis.dir, wlen * 0.55));
         let v = vsub(nextPt, bladeMid);
         v = vsub(v, vmul(sk.weaponBasis.dir, vdot(v, sk.weaponBasis.dir)));
         if (vlen(v) > 1e-4) {
@@ -1113,7 +1171,7 @@
         }
       } else if (kf[dragHandleKey]) {
         if (weapon().dual && dragHandleKey==="handL") kf.offhandTip=vadd(kf.offhandTip,delta);
-        if (doc.weapon === "nunchaku" && dragHandleKey === "handR") kf.swordTip = vadd(kf.swordTip, delta);
+        if (doc.weapon === "nunchaku" && dragHandleKey === gripKey(kf)) kf.swordTip = vadd(kf.swordTip, delta);
         kf[dragHandleKey] = vadd(kf[dragHandleKey], delta);
       }
       enforceWeaponConstraints(kf);
@@ -1211,8 +1269,20 @@
   $("newActionForm").onsubmit=e=>{
     e.preventDefault();
     pushUndo();
+    const previous=doc;
     doc=createStarterDoc($("newName").value.trim()||"custom_anim",$("newWeapon").value,$("newTemplate").value);
     doc.keyframes.forEach(ensureExtraJoints);
+    if($("newTemplate").value==="inherit") {
+      const k=cloneKf(previous.keyframes.at(-1));
+      Object.assign(k,{time:0,label:"承接",trail:false,fracture:false});
+      if(previous.weapon!==doc.weapon) {
+        k.handMode="R"; k.chainBendDeg=0;
+        k.swordTip=vadd(k.handR,vsub(doc.keyframes[0].swordTip,doc.keyframes[0].handR));
+        if(weapon().dual) k.offhandTip=vadd(k.handL,[-.2,.7,.2]);
+      }
+      doc.keyframes=[k];
+      selectedIdx=0; refreshSidebar(); enforceWeaponConstraints(k);
+    }
     $("newActionModal").close();
     selectKeyframe(0);
     setPresetView("threeq");
@@ -1228,6 +1298,21 @@
   $("rngOffhandRoll").oninput=e=>{
     doc.keyframes[selectedIdx].offhandRollDeg=Number(e.target.value);
     saveDraft();
+  };
+  $("hipYaw").onchange=e=>{
+    pushUndo(); doc.keyframes[selectedIdx].hipYawDeg=Number(e.target.value); saveDraft();
+  };
+  $("handMode").onchange=e=>{
+    pushUndo();
+    const k=doc.keyframes[selectedIdx], old=chainPose(k), oldKey=gripKey(k);
+    k.handMode=e.target.value;
+    if(oldKey!==gripKey(k)) {
+      k.swordTip=vadd(anchor(k),vnorm(vsub(old.hinge,old.end)));
+      k.gripEnd=k.gripEnd==="B"?"A":"B";
+      k.chainBendDeg=0;
+      physics.solveFromFreeEndDrag(k,old.butt,getWeaponBasis);
+    }
+    lockCatch(k); refreshSidebar(); saveDraft();
   };
   $("swapGrip").onclick=()=>{
     pushUndo();
@@ -1367,16 +1452,35 @@
     saveDraft(true);
   });
   $("selEasing").addEventListener("change", (e) => { doc.keyframes[selectedIdx].easing = e.target.value; saveDraft(true); });
+  $("inpBodyYaw").addEventListener("change", (e) => {
+    pushUndo();
+    const kf = doc.keyframes[selectedIdx];
+    setBodyYaw(kf, parseFloat(e.target.value) || 0);
+    enforceWeaponConstraints(kf);
+    refreshSidebar();
+    saveDraft(true);
+  });
+  document.querySelectorAll("button[data-spin]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      pushUndo();
+      const kf = doc.keyframes[selectedIdx];
+      setBodyYaw(kf, (kf.bodyYawDeg || 0) + Number(btn.dataset.spin));
+      enforceWeaponConstraints(kf);
+      refreshSidebar();
+      saveDraft(true);
+    });
+  });
   $("inpYaw").addEventListener("input", (e) => { doc.keyframes[selectedIdx].chestYawDeg = parseFloat(e.target.value) || 0; saveDraft(true); });
   $("rngHeadYaw").addEventListener("input", (e) => { doc.keyframes[selectedIdx].headYawDeg = parseFloat(e.target.value) || 0; saveDraft(true); });
   $("rngHeadPitch").addEventListener("input", (e) => { doc.keyframes[selectedIdx].headPitchDeg = parseFloat(e.target.value) || 0; saveDraft(true); });
   $("bend").addEventListener("pointerdown",pushUndo);
   $("bend").addEventListener("input", e => {
     doc.keyframes[selectedIdx].chainBendDeg = Number(e.target.value);
+    lockCatch(doc.keyframes[selectedIdx]);
     $("bendValue").textContent = e.target.value + "°";
     saveDraft(true);
   });
-  $("rngWeaponRoll").addEventListener("input", (e) => { doc.keyframes[selectedIdx].weaponRollDeg = parseFloat(e.target.value) || 0; saveDraft(true); });
+  $("rngWeaponRoll").addEventListener("input", (e) => { doc.keyframes[selectedIdx].weaponRollDeg = parseFloat(e.target.value) || 0; lockCatch(doc.keyframes[selectedIdx]); saveDraft(true); });
   $("chkKfTrail").addEventListener("change", (e) => { doc.keyframes[selectedIdx].trail = e.target.checked; saveDraft(true); });
   $("chkKfFracture").addEventListener("change", (e) => {
     doc.keyframes[selectedIdx].fracture = e.target.checked;
@@ -1453,13 +1557,15 @@
           elbowR: roundPt(sk.elbowR),
           kneeL: roundPt(sk.kneeL),
           kneeR: roundPt(sk.kneeR),
+          hipYawDeg:k.hipYawDeg??k.chestYawDeg,
+          bodyYawDeg: Math.round((k.bodyYawDeg || 0) * 10) / 10,
           chestYawDeg: Math.round((k.chestYawDeg || 0) * 10) / 10,
           headYawDeg: Math.round((k.headYawDeg || 0) * 10) / 10,
           headPitchDeg: Math.round((k.headPitchDeg || 0) * 10) / 10,
           weaponRollDeg: Math.round((k.weaponRollDeg || 0) * 10) / 10,
           ...(dual?{offhandTip:roundPt(k.offhandTip),offhandRollDeg:k.offhandRollDeg??0}:{}),
           ...(doc.weapon === "nunchaku" ? {
-            gripEnd:k.gripEnd||"A",
+            handMode:k.handMode||"R", gripEnd:k.gripEnd||"A",
             chainBendDeg: k.chainBendDeg ?? 0,
             chainPin: roundPt(chainPose(k).pin), freeGrip: roundPt(chainPose(k).hinge),
             freeTip: roundPt(chainPose(k).end),
@@ -1510,7 +1616,7 @@
   window.addEventListener("resize", resizeCanvas);
   resizeCanvas();
   selectKeyframe(selectedIdx);
-  $("selPreset").value = dedicated ? "cross" : "diagonal_slash";
+  $("selPreset").value = dedicated ? "combo" : "diagonal_slash";
   if (dedicated) {
     document.title = "双截棍 · 火柴人动作工作室";
     document.querySelector(".brand").textContent = "双截棍 · 动作工作室";
