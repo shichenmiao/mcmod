@@ -71,6 +71,8 @@ public final class AssassinHandler {
     private static final Map<UUID, Execution> ACTIVE_EXECUTIONS = new HashMap<>();
     /** 正在手动结算 Boss 3 倍处决伤害的玩家 UUID（仅放行这一发精准伤害，吞掉演出动画自带的攻击判定帧）。 */
     private static UUID applyingBossDamagePlayer;
+    /** 当前正在结算的 Boss 处决分段精确伤害值（在 LivingHurtEvent LOWEST 锁回，防止 EF ExecuteAnimation 的 Phase 修改器覆写）。 */
+    private static float applyingBossDamageAmount;
 
     private static final class Execution {
         final ServerPlayer player;
@@ -81,6 +83,11 @@ public final class AssassinHandler {
         long end;
         boolean nativeTask;
         boolean suppressAnimDamage;
+        float[] bossHitDamages;
+        float bossTotalDamage;
+        int bossHitsDelivered;
+        float bossDamageRemaining;
+        long lastBossHitTick = -100L;
 
         Execution(ServerPlayer player, LivingEntity target, boolean keepStealth) {
             this.player = player;
@@ -496,9 +503,45 @@ public final class AssassinHandler {
         if (!(event.getSource().getEntity() instanceof ServerPlayer attacker)) return;
         Execution run = ACTIVE_EXECUTIONS.get(attacker.getUUID());
         if (run != null && run.suppressAnimDamage && !attacker.getUUID().equals(applyingBossDamagePlayer)) {
-            LOGGER.info("[assassin] 拦截 Boss 处决演出动画自带伤害(Attack) player={} target={} amount={}",
-                    attacker.getGameProfile().getName(), event.getEntity().getType(), event.getAmount());
             event.setCanceled(true);
+            if (run.bossHitDamages != null && event.getEntity() == run.target && run.target.isAlive()
+                    && run.bossHitsDelivered < run.bossHitDamages.length) {
+                long now = attacker.level().getGameTime();
+                if (now - run.lastBossHitTick >= 2L) {
+                    int idx = run.bossHitsDelivered++;
+                    float segDamage = run.bossHitDamages[idx];
+                    run.bossDamageRemaining = Math.max(0.0F, run.bossDamageRemaining - segDamage);
+                    run.lastBossHitTick = now;
+                    boolean finisher = run.bossHitsDelivered >= run.bossHitDamages.length;
+                    LOGGER.info("[assassin] Boss 处决随刀结算第 {}/{} 段 player={} target={} seg={} rem={}",
+                            idx + 1, run.bossHitDamages.length, attacker.getGameProfile().getName(),
+                            run.target.getType(), segDamage, run.bossDamageRemaining);
+                    deliverBossExecutionDamage(attacker, run.target, segDamage, finisher, run.bossTotalDamage);
+                    return;
+                }
+            }
+            LOGGER.info("[assassin] 拦截 Boss 处决演出动画多余伤害(Attack) player={} target={} amount={}",
+                    attacker.getGameProfile().getName(), event.getEntity().getType(), event.getAmount());
+        }
+    }
+
+    private static void deliverBossExecutionDamage(
+            ServerPlayer player, LivingEntity target, float damage, boolean finisher, float totalDamage) {
+        if (damage <= 0.0F || !target.isAlive()) return;
+        // EF 处决连段间隔可能短于原版 10 tick 无敌帧，清零以防后续刀刃被无敌帧吞伤。
+        target.invulnerableTime = 0;
+        applyingBossDamagePlayer = player.getUUID();
+        applyingBossDamageAmount = damage;
+        try {
+            target.hurt(player.damageSources().playerAttack(player), damage);
+        } finally {
+            applyingBossDamagePlayer = null;
+            applyingBossDamageAmount = 0.0F;
+        }
+        if (finisher) {
+            playExecutionEffects(player, target);
+            player.displayClientMessage(Component.translatable("isekai.message.assassin_boss_hit",
+                    target.getDisplayName(), String.format("%.1f", totalDamage)), true);
         }
     }
 
@@ -511,6 +554,20 @@ public final class AssassinHandler {
             LOGGER.info("[assassin] 拦截 Boss 处决演出动画自带伤害(Hurt) player={} target={} amount={}",
                     attacker.getGameProfile().getName(), event.getEntity().getType(), event.getAmount());
             event.setCanceled(true);
+        }
+    }
+
+    /**
+     * EpicFight 在 LivingHurtEvent(NORMAL) 中会读取攻击者当前播放的 {@code ExecuteAnimation} Phase 修改器
+     * （例如前几刀 {@code setter(1.0f)}、终结刀附带 15% 最大生命值真伤），即使伤害源是普通 {@code playerAttack}
+     * 也会被覆写。此处在 {@code LOWEST}（护甲/抗性结算前）将本段 Boss 处决伤害锁回精确分段值。
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onBossExecutionDamageLock(LivingHurtEvent event) {
+        if (event.getEntity().level().isClientSide) return;
+        if (!(event.getSource().getEntity() instanceof ServerPlayer attacker)) return;
+        if (attacker.getUUID().equals(applyingBossDamagePlayer) && applyingBossDamageAmount > 0.0F) {
+            event.setAmount(applyingBossDamageAmount);
         }
     }
 
@@ -612,23 +669,21 @@ public final class AssassinHandler {
         try {
             EpicFightBridge.ensureBattleMode(player);
             if (isExecutionBoss(target)) {
-                // 不创建 CE 任务，也不给异形 Boss 套受刑者骨架；固定覆盖完整演出动画时长（65t），吞掉其自带 Hitbox 伤害。
-                run.suppressAnimDamage = true;
-                run.end = run.start + 65L;
-                if (!EpicFightBridge.playPlayerExecutionAnimation(player)) {
-                    playExecutionEffects(player, target);
-                    run.end = run.start + 5L;
-                }
-                float damage = AssassinRules.bossExecutionDamage((float) player.getAttributeValue(Attributes.ATTACK_DAMAGE));
-                applyingBossDamagePlayer = player.getUUID();
-                try {
-                    target.hurt(player.damageSources().playerAttack(player), damage);
-                } finally {
-                    applyingBossDamagePlayer = null;
-                }
+                // 不创建 CE 任务，也不给异形 Boss 套受刑者骨架；随玩家侧演出动画的每一刀真实命中帧分段出伤，总伤精准等于 3× 攻击力。
+                float attackDamage = (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE);
+                float totalDamage = AssassinRules.bossExecutionDamage(attackDamage);
+                int phases = EpicFightBridge.playPlayerExecutionAnimationPhases(player);
                 applyOmenOnExecution(player, target);
-                player.displayClientMessage(Component.translatable("isekai.message.assassin_boss_hit",
-                        target.getDisplayName(), String.format("%.1f", damage)), true);
+                if (phases > 0) {
+                    run.suppressAnimDamage = true;
+                    run.bossHitDamages = AssassinRules.bossExecutionHitDamages(attackDamage, phases);
+                    run.bossTotalDamage = totalDamage;
+                    run.bossDamageRemaining = totalDamage;
+                    run.end = run.start + 65L;
+                } else {
+                    run.end = run.start + 5L;
+                    deliverBossExecutionDamage(player, target, totalDamage, true, totalDamage);
+                }
                 return true;
             }
 
@@ -660,6 +715,17 @@ public final class AssassinHandler {
         if (!player.isAlive() || player.isSpectator() || run.player != player || !run.target.isAlive()
                 || run.target.isRemoved() || run.target.level() != player.level() || now >= run.end
                 || (run.nativeTask && now > run.start + 1 && !CombatEvolutionBridge.executing(player, run.target))) {
+            // 若 Boss 处决动画自然结束但因位移导致部分挥砍挥空，在收尾帧兜底补齐剩余伤害，确保总伤不亏损。
+            if (now >= run.end && run.bossHitDamages != null && run.bossDamageRemaining > 0.01F
+                    && player.isAlive() && !player.isSpectator()
+                    && run.target.isAlive() && !run.target.isRemoved() && run.target.level() == player.level()) {
+                float remaining = run.bossDamageRemaining;
+                run.bossDamageRemaining = 0.0F;
+                run.bossHitsDelivered = run.bossHitDamages.length;
+                LOGGER.info("[assassin] Boss 处决动画结束兜底补齐剩余伤害 player={} target={} rem={}",
+                        player.getGameProfile().getName(), run.target.getType(), remaining);
+                deliverBossExecutionDamage(player, run.target, remaining, true, run.bossTotalDamage);
+            }
             run.release();
             return;
         }

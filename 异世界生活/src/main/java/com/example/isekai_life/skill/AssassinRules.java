@@ -414,6 +414,40 @@ public final class AssassinRules {
         return (float) ((double) attackDamage * SkillEffects.ASSASSIN_EXECUTION_DAMAGE_MULTIPLIER);
     }
 
+    /**
+     * 将 Boss 处决总伤害按动画攻击段数拆分为「前轻后重」的多段伤害，保证各段之和严格等于
+     * {@link #bossExecutionDamage(float)}（末段吃剩余浮点差额）。
+     */
+    public static float[] bossExecutionHitDamages(float attackDamage, int hitCount) {
+        float total = bossExecutionDamage(attackDamage);
+        if (hitCount <= 1) {
+            return new float[]{total};
+        }
+        double[] weights = switch (hitCount) {
+            case 2 -> new double[]{0.35D, 0.65D};
+            case 3 -> new double[]{0.20D, 0.25D, 0.55D};
+            case 4 -> new double[]{0.15D, 0.20D, 0.20D, 0.45D};
+            default -> {
+                double[] w = new double[hitCount];
+                double front = 0.55D / (hitCount - 1);
+                for (int i = 0; i < hitCount - 1; i++) {
+                    w[i] = front;
+                }
+                w[hitCount - 1] = 0.45D;
+                yield w;
+            }
+        };
+        float[] segments = new float[hitCount];
+        float sum = 0.0F;
+        for (int i = 0; i < hitCount - 1; i++) {
+            float seg = (float) ((double) total * weights[i]);
+            segments[i] = seg;
+            sum += seg;
+        }
+        segments[hitCount - 1] = Math.max(0.0F, total - sum);
+        return segments;
+    }
+
     // ------------------------------------------------------------------
     // 灾兆群袭（死兆的互斥分支，0.5.14）：非 boss 处决改成群伤
     // ------------------------------------------------------------------

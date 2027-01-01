@@ -152,29 +152,57 @@ public final class EpicFightBridge {
      * @return 是否成功播放（重生没装 / 反射失败时为 false，调用方照常结算伤害）
      */
     public static boolean playPlayerExecutionAnimation(ServerPlayer player) {
+        return playPlayerExecutionAnimationPhases(player) > 0;
+    }
+
+    /**
+     * 只给<b>玩家</b>播处决动画（boss 处决用），并返回该动画自带的攻击段数（{@code AttackAnimation#phases.length}）。
+     *
+     * @return 成功播放时返回 {@code >= 1} 的攻击段数；未装重生 / 反射失败时返回 {@code 0}
+     */
+    public static int playPlayerExecutionAnimationPhases(ServerPlayer player) {
         probe();
         if (getEntityPatch == null || playAnimationSync == null || daggerExecute == null) {
-            return false;
+            return 0;
         }
         try {
             Object playerPatch = getEntityPatch.invoke(null, player, Class.forName(LIVING_PATCH_CLASS));
             if (playerPatch == null) {
-                return false;
+                return 0;
             }
             boolean dual = isDualDagger(player);
             Object execute = dual ? dualDaggerExecute : daggerExecute;
             if (execute == null) {
-                return false;
+                return 0;
             }
             playAnimationSync.invoke(playerPatch, execute, 0.0F);
-            LOGGER.info("[resurrection] boss 处决：只播玩家侧动画 player={} dual={}",
-                    player.getGameProfile().getName(), dual);
-            return true;
+            int phases = resolveAttackPhaseCount(execute);
+            LOGGER.info("[resurrection] boss 处决：只播玩家侧动画 player={} dual={} phases={}",
+                    player.getGameProfile().getName(), dual, phases);
+            return phases;
         } catch (Throwable error) {
             LOGGER.info("[resurrection] boss 处决动画播放失败: {}",
                     error.getClass().getSimpleName() + ": " + error.getMessage());
-            return false;
+            return 0;
         }
+    }
+
+    private static int resolveAttackPhaseCount(Object animationAccessor) {
+        try {
+            Object anim = animationAccessor.getClass().getMethod("get").invoke(animationAccessor);
+            if (anim != null) {
+                Object phases = anim.getClass().getField("phases").get(anim);
+                if (phases != null && phases.getClass().isArray()) {
+                    int len = java.lang.reflect.Array.getLength(phases);
+                    if (len >= 1) {
+                        return len;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            // 降级为单段，保证流程不中断
+        }
+        return 1;
     }
 
     /**
