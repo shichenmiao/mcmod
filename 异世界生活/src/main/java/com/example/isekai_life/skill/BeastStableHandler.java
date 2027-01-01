@@ -4,6 +4,15 @@ import com.example.isekai_life.IsekaiLife;
 import com.example.isekai_life.network.NetworkHandler;
 import com.example.isekai_life.network.RequestBeastActionPacket;
 import com.example.isekai_life.network.SyncBeastStablePacket;
+import com.example.isekai_life.skill.BeastRules.BeastSkill;
+import com.example.isekai_life.skill.BeastStableState.BeastEntry;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -731,6 +740,7 @@ public final class BeastStableHandler {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
+        HOWLS.remove(player.getUUID());
         BeastStableState state = BeastStableState.load(player);
         if (state.activeSlot() >= 0 || ACTIVE_ENTITY.containsKey(player.getUUID())) {
             stashActive(player, state, false);
@@ -743,11 +753,179 @@ public final class BeastStableHandler {
         ACTIVE_ENTITY.clear();
         ENTITY_OWNER.clear();
         TARGET_XP_CD.clear();
+        HOWLS.clear();
     }
 
     // ------------------------------------------------------------------
     // 战斗事件
     // ------------------------------------------------------------------
+
+    private static final ThreadLocal<Boolean> IN_SKILL_EFFECT = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
+    public static boolean isInSkillSideEffect() {
+        return IN_SKILL_EFFECT.get();
+    }
+
+    private record Howl(UUID beast, long untilTick, float bonus) {}
+    private static final Map<UUID, Howl> HOWLS = new ConcurrentHashMap<>();
+
+    private static BeastSkill species(BeastEntry entry) {
+        return BeastRules.speciesSkillFor(entry.entityType(), entry.isBossSoul());
+    }
+
+    private static void startCooldown(ServerPlayer owner, BeastStableState state, BeastSkill skill, long tick) {
+        // 范围伤害可能同步触发死亡和经验写回，先保存冷却，之后不再写回旧快照。
+        state.getActiveEntry().setSkillCooldownUntilTick(tick + BeastRules.cooldownTicks(skill));
+        BeastStableState.save(owner, state);
+        sync(owner);
+    }
+
+    private static void particles(LivingEntity at, SimpleParticleType type) {
+        if (at.level() instanceof ServerLevel level) {
+            level.sendParticles(type, at.getX(), at.getY(.5D), at.getZ(), 16, .5D, .4D, .5D, .06D);
+        }
+    }
+
+    private static boolean tryDodge(LivingEntity victim) {
+        ServerPlayer owner = activeOwner(victim);
+        if (owner == null || getActiveBeast(owner) != victim) return false;
+        BeastStableState state = BeastStableState.load(owner);
+        BeastEntry entry = state.getActiveEntry();
+        if (entry == null || species(entry) != BeastSkill.SPIRIT_AGILITY) return false;
+        int rank = entry.rank(BeastSkill.SPIRIT_AGILITY.id());
+        long tick = now(owner);
+        if (rank <= 0 || entry.skillCooldownRemaining(tick) > 0
+                || victim.getRandom().nextFloat() >= BeastRules.dodgeChance(rank)) return false;
+        startCooldown(owner, state, BeastSkill.SPIRIT_AGILITY, tick);
+        owner.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, BeastRules.SPIRIT_SPEED_DURATION));
+        victim.playSound(SoundEvents.FOX_TELEPORT, .8F, 1.4F);
+        particles(victim, ParticleTypes.HAPPY_VILLAGER);
+        return true;
+    }
+
+    private static boolean bossTarget(LivingEntity target) {
+        return target.getType().is(SOUL_BEAST_TARGETS) || RangerBeastHandler.isBoss(target);
+    }
+
+    private static boolean enemy(ServerPlayer owner, LivingEntity target) {
+        return target.isAlive() && !(target instanceof Player)
+                && (target instanceof Enemy || bossTarget(target)) && !friendly(owner, target);
+    }
+
+    private static void attack(LivingHurtEvent event, ServerPlayer owner, boolean beastHit) {
+        LivingEntity target = event.getEntity();
+        UUID ownerId = owner.getUUID();
+        UUID beastId = ACTIVE_ENTITY.get(ownerId);
+        Howl howl = HOWLS.get(ownerId);
+        if (beastId == null && howl == null) return;
+        long tick = now(owner);
+        if (howl != null && tick >= howl.untilTick()) {
+            HOWLS.remove(ownerId);
+            howl = null;
+        }
+        if (howl != null && (!beastHit || howl.beast().equals(beastId)) && !friendly(owner, target)) {
+            event.setAmount(event.getAmount() * (1F + howl.bonus()));
+        }
+        if (beastId == null || !enemy(owner, target)
+                || !(getActiveBeast(owner) instanceof LivingEntity beast) || !beast.isAlive()) return;
+        if (beastHit) {
+            if (event.getSource().getEntity() != beast && event.getSource().getDirectEntity() != beast) return;
+        } else if (owner.level() != beast.level()
+                || owner.distanceToSqr(beast) > BeastRules.OWNER_LINK_RANGE * BeastRules.OWNER_LINK_RANGE) return;
+
+        BeastStableState state = BeastStableState.load(owner);
+        BeastEntry entry = state.getActiveEntry();
+        if (entry == null) return;
+        BeastSkill skill = species(entry);
+        int rank = entry.rank(skill.id());
+        if (rank <= 0 || skill == BeastSkill.SPIRIT_AGILITY) return;
+        if (skill == BeastSkill.WILD_INSTINCT) {
+            if (beastHit) {
+                float bonus = BeastRules.wildBonus(rank, beast.getHealth(), beast.getMaxHealth());
+                event.setAmount(event.getAmount() * (1F + bonus));
+            }
+            return;
+        }
+        if (entry.skillCooldownRemaining(tick) > 0) return;
+        startCooldown(owner, state, skill, tick);
+        switch (skill) {
+            case PACK_HOWL -> {
+                float bonus = BeastRules.howlBonus(rank);
+                HOWLS.put(ownerId, new Howl(beastId, tick + BeastRules.PACK_HOWL_DURATION, bonus));
+                if (howl == null || (beastHit && !howl.beast().equals(beastId))) {
+                    event.setAmount(event.getAmount() * (1F + bonus));
+                }
+                for (LivingEntity ally : List.of(owner, beast)) {
+                    ally.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, BeastRules.PACK_HOWL_DURATION));
+                    particles(ally, ParticleTypes.HAPPY_VILLAGER);
+                }
+                beast.playSound(SoundEvents.WOLF_HOWL, 1F, 1F);
+            }
+            case SHADOW_PAW -> {
+                event.setAmount(event.getAmount() + BeastRules.shadowDamage(rank, target.getHealth(),
+                        bossTarget(target)));
+                target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, BeastRules.SHADOW_PAW_DURATION));
+                target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, BeastRules.SHADOW_PAW_DURATION));
+                particles(target, ParticleTypes.SQUID_INK);
+                target.playSound(SoundEvents.CAT_HISS, 1F, .85F);
+            }
+            case WAR_TRAMPLE -> trample(owner, beast, target, rank);
+            case SOUL_DOMINION -> dominion(owner, target, rank);
+        }
+    }
+
+    private static List<LivingEntity> nearbyEnemies(ServerPlayer owner, LivingEntity center, double radius) {
+        List<LivingEntity> targets = center.level().getEntitiesOfClass(LivingEntity.class,
+                center.getBoundingBox().inflate(radius), other -> other != center
+                        && center.distanceToSqr(other) <= radius * radius && enemy(owner, other));
+        targets.add(center); // 主目标已通过 enemy，且只处理一次。
+        return targets;
+    }
+
+    private static void trample(ServerPlayer owner, LivingEntity beast, LivingEntity center, int rank) {
+        center.playSound(SoundEvents.RAVAGER_STEP, 1.5F, .85F);
+        for (LivingEntity target : nearbyEnemies(owner, center, BeastRules.WAR_TRAMPLE_RADIUS)) {
+            LivingEntity origin = target == center ? beast : center;
+            target.knockback(1.25D, origin.getX() - target.getX(), origin.getZ() - target.getZ());
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, BeastRules.trampleSlowTicks(rank), 1));
+            particles(target, ParticleTypes.CRIT);
+            if (target == center) continue;
+            int previous = target.invulnerableTime;
+            IN_SKILL_EFFECT.set(true);
+            try {
+                target.invulnerableTime = 0;
+                target.hurt(beast.damageSources().mobAttack(beast), BeastRules.trampleDamage(rank));
+            } finally {
+                target.invulnerableTime = previous;
+                IN_SKILL_EFFECT.remove();
+            }
+        }
+    }
+
+    private static void dominion(ServerPlayer owner, LivingEntity center, int rank) {
+        int duration = BeastRules.dominionTicks(rank);
+        for (LivingEntity target : nearbyEnemies(owner, center, BeastRules.SOUL_DOMINION_RADIUS)) {
+            target.addEffect(new MobEffectInstance(MobEffects.WITHER, duration, 1));
+            target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration));
+            particles(target, ParticleTypes.SOUL);
+        }
+        owner.heal(BeastRules.dominionHeal(rank));
+        center.playSound(SoundEvents.SOUL_ESCAPE, 1F, 1F);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onLivingDamage(LivingDamageEvent event) {
+        if (isInSkillSideEffect() || event.getEntity().level().isClientSide || event.getAmount() <= 0F) return;
+        Entity source = event.getSource().getEntity();
+        if (activeOwner(source) == null) source = event.getSource().getDirectEntity();
+        ServerPlayer owner = activeOwner(source);
+        if (owner == null || !(source instanceof LivingEntity beast) || !beast.isAlive()
+                || getActiveBeast(owner) != beast || !enemy(owner, event.getEntity())) return;
+        BeastEntry entry = BeastStableState.load(owner).getActiveEntry();
+        if (entry == null || species(entry) != BeastSkill.WILD_INSTINCT) return;
+        float ratio = BeastRules.wildRatio(entry.rank(BeastSkill.WILD_INSTINCT.id()));
+        if (ratio > 0F) beast.heal(event.getAmount() * ratio);
+    }
 
     /**
      * HIGHEST：免误伤 + 忠犬护主。
@@ -776,6 +954,18 @@ public final class BeastStableHandler {
         if (victim instanceof ServerPlayer owner && isOwnedBeastOf(attacker, owner)) {
             event.setCanceled(true);
             return;
+        }
+
+        if (!isInSkillSideEffect() && event.getAmount() > 0F) {
+            if (tryDodge(victim)) {
+                event.setCanceled(true);
+                return;
+            }
+            if (master != null) {
+                attack(event, master, true);
+            } else if (attacker instanceof ServerPlayer player) {
+                attack(event, player, false);
+            }
         }
 
         if (!(victim instanceof ServerPlayer owner)) {

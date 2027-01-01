@@ -1,13 +1,9 @@
 package com.example.isekai_life.skill;
 
+import com.example.isekai_life.skill.BeastRules.BeastSkill;
+
 /**
- * P3-1「兽栏 / 契约兽」的断言套餐：<b>零 Minecraft 依赖</b>，可以直接 {@code main} 跑。
- *
- * <h2>为什么不引用 BeastStableState / BeastStableHandler</h2>
- * <p>那两个类引用了 {@code ServerPlayer} / {@code CompoundTag} / {@code Mob} / 事件总线，
- * 一加载就会在没有 MC 运行时的纯 JVM 上失败。所以本文件只测 {@link BeastRules}：
- * 容量、槽位成本、经验曲线、连续升级、技能目录与属性倍率全部是纯 Java 数值，
- * 正是最容易在真机上出事、又最难肉眼发现的部分。</p>
+ * 兽栏规则和条目 NBT 往返自检。
  *
  * <h2>每条断言对应什么事故</h2>
  * <ul>
@@ -24,6 +20,52 @@ package com.example.isekai_life.skill;
  * @see BeastRules
  */
 public final class BeastRulesChecks {
+
+    private static void checkSpeciesEffects() {
+        checkEq("howl cooldown", 320, BeastRules.cooldownTicks(BeastSkill.PACK_HOWL));
+        checkEq("shadow cooldown", 120, BeastRules.cooldownTicks(BeastSkill.SHADOW_PAW));
+        checkEq("trample cooldown", 200, BeastRules.cooldownTicks(BeastSkill.WAR_TRAMPLE));
+        checkEq("dodge cooldown", 30, BeastRules.cooldownTicks(BeastSkill.SPIRIT_AGILITY));
+        checkEq("dominion cooldown", 200, BeastRules.cooldownTicks(BeastSkill.SOUL_DOMINION));
+        checkEq("passive", 0, BeastRules.cooldownTicks(BeastSkill.WILD_INSTINCT));
+        checkEq("howl duration", 120, BeastRules.PACK_HOWL_DURATION);
+        checkEq("shadow duration", 60, BeastRules.SHADOW_PAW_DURATION);
+        checkEq("speed duration", 60, BeastRules.SPIRIT_SPEED_DURATION);
+        checkNear("trample radius", 4, BeastRules.WAR_TRAMPLE_RADIUS);
+        checkNear("dominion radius", 4.5, BeastRules.SOUL_DOMINION_RADIUS);
+        checkNear("owner range", 12, BeastRules.OWNER_LINK_RANGE);
+        for (int r : new int[]{-1, 0, 1, 2, 3, 99}) {
+            int i = Math.max(0, Math.min(3, r));
+            checkNear("howl " + r, new double[]{0, .10, .18, .26}[i], BeastRules.howlBonus(r));
+            checkNear("shadow " + r, new int[]{0, 5, 8, 11}[i], BeastRules.shadowDamage(r, 100, false));
+            checkNear("minimum " + r, i == 0 ? 0 : 1, BeastRules.shadowDamage(r, 1, false));
+            checkNear("cap " + r, new int[]{0, 6, 10, 14}[i], BeastRules.shadowDamage(r, 1000, true));
+            checkNear("trample " + r, new int[]{0, 4, 7, 10}[i], BeastRules.trampleDamage(r));
+            checkEq("slow " + r, new int[]{0, 40, 60, 80}[i], BeastRules.trampleSlowTicks(r));
+            checkNear("dodge " + r, new double[]{0, .20, .32, .45}[i], BeastRules.dodgeChance(r));
+            checkEq("wither " + r, new int[]{0, 80, 100, 120}[i], BeastRules.dominionTicks(r));
+            checkNear("heal " + r, new int[]{0, 2, 3, 4}[i], BeastRules.dominionHeal(r));
+            double ratio = new double[]{0, .15, .25, .35}[i];
+            checkNear("leech " + r, ratio, BeastRules.wildRatio(r));
+            checkNear("low health " + r, ratio, BeastRules.wildBonus(r, 49, 100));
+            checkNear("half health " + r, 0, BeastRules.wildBonus(r, 50, 100));
+        }
+
+        var entry = new BeastStableState.BeastEntry();
+        long tick = 5_000_000_000L;
+        entry.setSkillCooldownUntilTick(tick);
+        var tag = entry.toTag();
+        check("long tick", tag.getLong("skill_cd_until_tick") == tick);
+        var loaded = BeastStableState.BeastEntry.fromTag(tag);
+        check("round trip", loaded.skillCooldownUntilTick() == tick);
+        check("remaining", loaded.skillCooldownRemaining(tick - 30) == 30);
+        check("ready", loaded.skillCooldownRemaining(tick) == 0);
+        check("expired", loaded.skillCooldownRemaining(tick + 1) == 0);
+        tag.remove("skill_cd_until_tick");
+        check("legacy", BeastStableState.BeastEntry.fromTag(tag).skillCooldownUntilTick() == 0);
+        loaded.setSkillCooldownUntilTick(-1);
+        check("negative", loaded.skillCooldownUntilTick() == 0);
+    }
 
     private static final double EPS = 1.0E-6D;
 
@@ -50,6 +92,7 @@ public final class BeastRulesChecks {
         checkConstants();
         checkCapacity();
         checkStable();
+        checkSpeciesEffects();
         checkXpCurve();
         checkLevelUp();
         checkSkillCatalog();

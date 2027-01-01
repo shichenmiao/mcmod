@@ -550,6 +550,7 @@ public final class RangerBeastHandler {
      */
     @SubscribeEvent
     public static void onBeastHurt(LivingHurtEvent event) {
+        if (BeastStableHandler.isInSkillSideEffect()) return;
         LivingEntity victim = event.getEntity();
         if (victim.level().isClientSide) {
             return;
@@ -623,6 +624,7 @@ public final class RangerBeastHandler {
                 : BeastRules.dashDamageMultiplier(entry.rank(BeastRules.BeastSkill.SWIFT_POUNCE.id())));
         // 清 invulnerableTime：陷阱的伤害与扑咬可能在同一 tick 结算，不清的话扑咬会被原版无敌帧吞掉。
         target.invulnerableTime = 0;
+        // 保留兽为伤害来源，扑咬和普攻共用兽栏的 Hurt / Damage 事件。
         target.hurt(owner.damageSources().mobAttack(beast), damage);
         if (target.level() instanceof ServerLevel level) {
             level.playSound(null, target.getX(), target.getY(), target.getZ(),

@@ -47,6 +47,7 @@ public final class BeastStableState {
     private static final String K_XP = "xp";
     private static final String K_SKILL_POINTS = "skill_points";
     private static final String K_LEARNED_SKILLS = "learned_skills";
+    private static final String K_SKILL_CD = "skill_cd_until_tick";
     private static final String K_SLEEP_UNTIL = "sleep_until_tick";
     private static final String K_BOSS_SOUL = "is_boss_soul";
 
@@ -257,6 +258,7 @@ public final class BeastStableState {
         private int xp;
         private int skillPoints;
         private final CompoundTag learnedSkills = new CompoundTag();
+        private long skillCooldownUntilTick;
         private long sleepUntilTick;
         private boolean bossSoul;
 
@@ -353,6 +355,18 @@ public final class BeastStableState {
             return learnedSkills.copy();
         }
 
+        public long skillCooldownUntilTick() {
+            return skillCooldownUntilTick;
+        }
+
+        public void setSkillCooldownUntilTick(long tick) {
+            skillCooldownUntilTick = Math.max(0L, tick);
+        }
+
+        public long skillCooldownRemaining(long now) {
+            return Math.max(0L, skillCooldownUntilTick - now);
+        }
+
         public long sleepUntilTick() {
             return sleepUntilTick;
         }
@@ -392,6 +406,7 @@ public final class BeastStableState {
             tag.putInt(K_XP, Math.max(0, xp));
             tag.putInt(K_SKILL_POINTS, Math.max(0, skillPoints));
             tag.put(K_LEARNED_SKILLS, learnedSkills.copy());
+            tag.putLong(K_SKILL_CD, skillCooldownUntilTick);
             tag.putLong(K_SLEEP_UNTIL, Math.max(0L, sleepUntilTick));
             tag.putBoolean(K_BOSS_SOUL, bossSoul);
             return tag;
@@ -421,6 +436,7 @@ public final class BeastStableState {
                     entry.learnedSkills.putInt(key, learned.getInt(key));
                 }
             }
+            entry.setSkillCooldownUntilTick(tag.getLong(K_SKILL_CD));
             entry.sleepUntilTick = Math.max(0L, tag.getLong(K_SLEEP_UNTIL));
             entry.bossSoul = tag.getBoolean(K_BOSS_SOUL);
             return entry;

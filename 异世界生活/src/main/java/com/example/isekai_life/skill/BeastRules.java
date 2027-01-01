@@ -358,6 +358,65 @@ public final class BeastRules {
         return Math.max(0, Math.min(maxRank, rank));
     }
 
+    public static final int PACK_HOWL_DURATION = 120;
+    public static final int SHADOW_PAW_DURATION = 60;
+    public static final int SPIRIT_SPEED_DURATION = 60;
+    public static final double WAR_TRAMPLE_RADIUS = 4.0D;
+    public static final double SOUL_DOMINION_RADIUS = 4.5D;
+    public static final double OWNER_LINK_RANGE = 12.0D;
+
+    public static int cooldownTicks(BeastSkill skill) {
+        return switch (skill) {
+            case PACK_HOWL -> 320;
+            case SHADOW_PAW -> 120;
+            case WAR_TRAMPLE, SOUL_DOMINION -> 200;
+            case SPIRIT_AGILITY -> 30;
+            default -> 0;
+        };
+    }
+
+    private static float ranked(int rank, float first, float second, float third) {
+        return rank <= 0 ? 0F : rank == 1 ? first : rank == 2 ? second : third;
+    }
+
+    public static float howlBonus(int rank) {
+        return ranked(rank, .10F, .18F, .26F);
+    }
+
+    public static float shadowDamage(int rank, float health, boolean boss) {
+        if (rank <= 0) return 0F;
+        float bonus = Math.max(1F, health * ranked(rank, .05F, .08F, .11F));
+        return boss ? Math.min(bonus, ranked(rank, 6, 10, 14)) : bonus;
+    }
+
+    public static float trampleDamage(int rank) {
+        return ranked(rank, 4, 7, 10);
+    }
+
+    public static int trampleSlowTicks(int rank) {
+        return (int) ranked(rank, 40, 60, 80);
+    }
+
+    public static float dodgeChance(int rank) {
+        return ranked(rank, .20F, .32F, .45F);
+    }
+
+    public static int dominionTicks(int rank) {
+        return (int) ranked(rank, 80, 100, 120);
+    }
+
+    public static float dominionHeal(int rank) {
+        return ranked(rank, 2, 3, 4);
+    }
+
+    public static float wildRatio(int rank) {
+        return ranked(rank, .15F, .25F, .35F);
+    }
+
+    public static float wildBonus(int rank, float health, float maxHealth) {
+        return health < maxHealth * .5F ? wildRatio(rank) : 0F;
+    }
+
     private BeastRules() {
     }
 }
