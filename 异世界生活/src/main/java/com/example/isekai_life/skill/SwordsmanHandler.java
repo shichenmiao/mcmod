@@ -1,5 +1,6 @@
 package com.example.isekai_life.skill;
 
+import com.example.isekai_life.Config;
 import com.example.isekai_life.IsekaiLife;
 import com.example.isekai_life.compat.WeaponGate;
 import com.example.isekai_life.data.PlayerData;
@@ -10,14 +11,19 @@ import com.example.isekai_life.oath.BloodOath;
 import com.example.isekai_life.registry.ModEffects;
 import com.example.isekai_life.skill.WeaponRules.WeaponKind;
 import com.example.isekai_life.skill.WeaponRules.WeaponProfile;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -29,6 +35,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -88,7 +95,7 @@ import java.util.UUID;
  *       事件入口第一件事就是检查受伤者是否已在集合里。</li>
  *   <li><b>剑意余波同样要防递归</b>：额外斩击是在 {@link LivingHurtEvent} 里再发起一次
  *       {@code hurt()}，不拦就会自己触发自己。{@link #IN_AFTERSHOCK} 的用法与上面一致。</li>
- *   <li><b>扫怪必须先过滤友军</b>：荆棘盾击 / 盾反扇形 / 破盾都走 {@link TeamRules#isFriendly}
+ *   <li><b>扫怪必须先过滤友军</b>：荆棘盾击 / 盾反扇形 / 破盾都走 {@link BeastStableHandler#friendly}
  *       的统一口径——漏掉宠物这一条，玩家的狗会被自己的盾反打死。</li>
  * </ol>
  *
@@ -471,6 +478,9 @@ public final class SwordsmanHandler {
         Entity source = pending.sourceEntityId() < 0
                 ? null : player.level().getEntity(pending.sourceEntityId());
 
+        if (source instanceof LivingEntity living && isFriendly(player, living)) {
+            source = null;
+        }
         boolean bulwark = player.hasEffect(ModEffects.BULWARK_VOW.get());
         int hit;
         if (bulwark) {
@@ -492,8 +502,10 @@ public final class SwordsmanHandler {
 
         // 荆棘盾击：消费盾势；盾反本身再叠 1 层
         if (SwordsmanEffects.hasThornShieldBash(learned)) {
+            thornShieldBash(player);
             SHIELD_STACKS.remove(id);
         }
+        feedback(player, SoundEvents.SHIELD_BLOCK, 0.8F, 1.1F, ParticleTypes.CRIT, 12);
         addShieldStack(player, 1);
 
         player.displayClientMessage(Component.translatable(
@@ -674,7 +686,8 @@ public final class SwordsmanHandler {
         List<ServerPlayer> players = victim.getServer().getPlayerList().getPlayers();
         long now = victim.level().getGameTime();
         for (ServerPlayer swordsman : players) {
-            if (swordsman == victim || !isSwordsman(swordsman) || !swordsman.isAlive()) {
+            if (swordsman.level() != victim.level() || swordsman == victim
+                    || !isSwordsman(swordsman) || !swordsman.isAlive()) {
                 continue;
             }
             Set<String> learned = effectiveLearned(swordsman);
@@ -800,7 +813,7 @@ public final class SwordsmanHandler {
         }
         double radius = SwordsmanEffects.BULWARK_VOW_RADIUS;
         for (ServerPlayer swordsman : victim.getServer().getPlayerList().getPlayers()) {
-            if (!swordsman.hasEffect(ModEffects.BULWARK_VOW.get())) {
+            if (swordsman.level() != victim.level() || !swordsman.hasEffect(ModEffects.BULWARK_VOW.get())) {
                 continue;
             }
             if (swordsman.distanceToSqr(victim) > radius * radius) {
@@ -829,8 +842,12 @@ public final class SwordsmanHandler {
             return;
         }
         Entity attacker = event.getSource().getEntity();
-        if (attacker instanceof LivingEntity living) {
-            LAST_ATTACK_TICK.put(living.getUUID(), living.level().getGameTime());
+        if (attacker instanceof LivingEntity living && !living.level().isClientSide) {
+            long now = living.level().getGameTime();
+            LAST_ATTACK_TICK.put(living.getUUID(), now);
+            if (LAST_ATTACK_TICK.size() > 256) {
+                LAST_ATTACK_TICK.values().removeIf(tick -> SwordsmanEffects.attackRecordExpired(tick, now));
+            }
         }
     }
 
@@ -952,7 +969,9 @@ public final class SwordsmanHandler {
         IN_AFTERSHOCK.add(id);
         try {
             target.invulnerableTime = 0;
-            target.hurt(player.damageSources().indirectMagic(player, player), (float) bonus);
+            if (target.hurt(player.damageSources().indirectMagic(player, player), (float) bonus)) {
+                feedback(target, SoundEvents.PLAYER_ATTACK_SWEEP, 0.6F, 1.15F, ParticleTypes.SWEEP_ATTACK, 1);
+            }
         } finally {
             IN_AFTERSHOCK.remove(id);
         }
@@ -1140,6 +1159,10 @@ public final class SwordsmanHandler {
         grantBulwarkShield(player, shield);
         SHIELD_STACKS.remove(player.getUUID());
         startCooldown(BULWARK_READY, player, SwordsmanEffects.BULWARK_VOW_COOLDOWN_TICKS);
+        player.displayClientMessage(Component.translatable("isekai.message.bulwark_vow_started"), true);
+        feedback(player, SoundEvents.SHIELD_BLOCK, 0.8F, 1.0F, ParticleTypes.TOTEM_OF_UNDYING, 14);
+        player.serverLevel().sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getY(0.5D),
+                player.getZ(), 10, 0.55D, 0.45D, 0.55D, 0.02D);
         sendSync(player, learned);
         LOGGER.info("[swordsman] 壁垒誓约 player={} stacks={} shield={}",
                 player.getGameProfile().getName(), stacks, shield);
@@ -1151,15 +1174,11 @@ public final class SwordsmanHandler {
             return;
         }
         player.setAbsorptionAmount((float) (player.getAbsorptionAmount() + shield));
-        if (player.getServer() == null) {
-            return;
-        }
         double radius = SwordsmanEffects.BULWARK_VOW_RADIUS;
-        for (ServerPlayer ally : player.getServer().getPlayerList().getPlayers()) {
-            if (ally == player || !ally.isAlive()) {
-                continue;
-            }
-            if (ally.distanceToSqr(player) > radius * radius) {
+        for (LivingEntity ally : player.level().getEntitiesOfClass(LivingEntity.class,
+                player.getBoundingBox().inflate(radius))) {
+            if (ally == player || !ally.isAlive() || ally.level() != player.level()
+                    || ally.distanceToSqr(player) > radius * radius) {
                 continue;
             }
             if (!isFriendly(player, ally)) {
@@ -1189,6 +1208,8 @@ public final class SwordsmanHandler {
         player.addEffect(new MobEffectInstance(ModEffects.IMMOVABLE_FORTRESS.get(),
                 SwordsmanEffects.FORTRESS_DURATION_TICKS, 0, false, false, true));
         startCooldown(FORTRESS_READY, player, SwordsmanEffects.FORTRESS_COOLDOWN_TICKS);
+        player.displayClientMessage(Component.translatable("isekai.message.immovable_fortress_started"), true);
+        feedback(player, SoundEvents.ANVIL_LAND, 0.6F, 1.0F, ParticleTypes.ELECTRIC_SPARK, 18);
         updateModifiers(player, learned);
         sendSync(player, learned);
         LOGGER.info("[swordsman] 不动要塞 player={} duration={}t",
@@ -1222,6 +1243,8 @@ public final class SwordsmanHandler {
         player.addEffect(new MobEffectInstance(ModEffects.STANCE_BREAKER_THRUST.get(),
                 SwordsmanEffects.THRUST_WINDOW_TICKS, 0, false, false, true));
         startCooldown(THRUST_READY, player, SwordsmanEffects.THRUST_COOLDOWN_TICKS);
+        player.displayClientMessage(Component.translatable("isekai.message.stance_breaker_ready"), true);
+        feedback(player, SoundEvents.PLAYER_ATTACK_SWEEP, 0.7F, 1.0F, ParticleTypes.CRIT, 10);
         sendSync(player, learned);
         LOGGER.info("[swordsman] 破势突刺 player={} window={}t",
                 player.getGameProfile().getName(), SwordsmanEffects.THRUST_WINDOW_TICKS);
@@ -1253,7 +1276,7 @@ public final class SwordsmanHandler {
         if (stacks < 1) {
             // 没有剑势就打不出余波：给「需要先学 / 先叠层」之外的一句明确提示
             player.displayClientMessage(Component.translatable(
-                    SkillNode.BLADE_AFTERSHOCK.nameKey()), true);
+                    "isekai.message.blade_aftershock_no_stacks"), true);
             return;
         }
         BLADE_STACKS.remove(player.getUUID());
@@ -1262,6 +1285,8 @@ public final class SwordsmanHandler {
         player.addEffect(new MobEffectInstance(ModEffects.BLADE_AFTERSHOCK.get(),
                 SwordsmanEffects.AFTERSHOCK_DURATION_TICKS, 0, false, false, true));
         startCooldown(AFTERSHOCK_READY, player, SwordsmanEffects.AFTERSHOCK_COOLDOWN_TICKS);
+        player.displayClientMessage(Component.translatable("isekai.message.blade_aftershock_started"), true);
+        feedback(player, SoundEvents.TRIDENT_THUNDER, 0.5F, 1.0F, ParticleTypes.SWEEP_ATTACK, 4);
         updateModifiers(player, learned);
         sendSync(player, learned);
         LOGGER.info("[swordsman] 剑意余波 player={} consumedStacks={}",
@@ -1324,6 +1349,24 @@ public final class SwordsmanHandler {
         int next = SwordsmanEffects.bladeStacksAfterGain(learned, current, gained);
         BLADE_STACKS.put(id, new StackState(next,
                 now + SwordsmanEffects.bladeIntentDecayTicks(learned)));
+        sendSync(player, learned);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onKill(LivingDeathEvent event) {
+        if (event.getEntity().level().isClientSide
+                || !(event.getSource().getEntity() instanceof ServerPlayer player)
+                || player == event.getEntity() || !usable(player)) {
+            return;
+        }
+        Set<String> learned = effectiveLearned(player);
+        if (!SwordsmanEffects.isBladeSchool(learned) || !SwordsmanEffects.hasPressAdvantage(learned)
+                || !WeaponGate.allows(player, WeaponProfile.SWORDSMAN_BLADE, true)) {
+            return;
+        }
+        refreshBladeStacks(player, now(player));
+        player.heal((float) SwordsmanEffects.pressAdvantageHeal(player.getMaxHealth()));
+        feedback(player, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.35F, 1.4F, ParticleTypes.HEART, 3);
         sendSync(player, learned);
     }
 
@@ -1532,19 +1575,18 @@ public final class SwordsmanHandler {
     // 工具：友军 / 冷却 / 提示
     // ==================================================================
 
-    /**
-     * 友军判定：把 MC 侧的四个布尔喂给 {@link TeamRules}，口径与其它 AOE 完全一致。
-     *
-     * <p>「友方 NPC」这一项先传 {@code false}：整合包没有统一的 NPC 标记，硬猜会把
-     * 中立商人误判成敌人；同队与宠物两条已经覆盖了玩家实际会带进战斗的单位。</p>
-     */
     private static boolean isFriendly(ServerPlayer player, LivingEntity target) {
-        boolean self = target == player;
-        boolean sameTeam = player.isAlliedTo(target);
-        boolean owned = target instanceof OwnableEntity ownable
-                && player.getUUID().equals(ownable.getOwnerUUID());
-        boolean friendlyNpc = false;
-        return TeamRules.isFriendly(self, sameTeam, owned, friendlyNpc);
+        return BeastStableHandler.friendly(player, target);
+    }
+
+    private static void feedback(LivingEntity center, SoundEvent sound, float volume, float pitch,
+                                 SimpleParticleType particles, int count) {
+        if (center.level() instanceof ServerLevel level) {
+            level.playSound(null, center.getX(), center.getY(), center.getZ(),
+                    sound, SoundSource.PLAYERS, volume, pitch);
+            level.sendParticles(particles, center.getX(), center.getY(0.55D), center.getZ(),
+                    count, 0.35D, 0.45D, 0.35D, 0.05D);
+        }
     }
 
     /** 武器门禁：不适配时给该流派的 ActionBar 提示（语言 key 由语言层维护）。 */
@@ -1564,7 +1606,8 @@ public final class SwordsmanHandler {
     }
 
     private static void startCooldown(Map<UUID, Long> table, ServerPlayer player, int ticks) {
-        table.put(player.getUUID(), now(player) + ticks);
+        long duration = SwordsmanEffects.cooldownTicks(ticks, Config.GLOBAL_SKILL_COOLDOWN_MULTIPLIER.get());
+        table.put(player.getUUID(), now(player) + duration);
     }
 
     private static void notifyCooldown(ServerPlayer player, Map<UUID, Long> table) {

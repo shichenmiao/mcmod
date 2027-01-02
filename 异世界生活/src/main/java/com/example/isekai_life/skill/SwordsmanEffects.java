@@ -231,6 +231,14 @@ public final class SwordsmanEffects {
     /** 迅捷突进移速窗口 3 秒 = {@value} tick。 */
     public static final int SWIFT_LUNGE_SPD_TICKS = 60;
 
+    static long cooldownTicks(int ticks, double multiplier) {
+        return Math.max(1L, Math.round(ticks * multiplier));
+    }
+
+    static boolean attackRecordExpired(long tick, long now) {
+        return now - tick > 4L * THRUST_PARRY_RECENT_TICKS;
+    }
+
     private SwordsmanEffects() {
     }
 

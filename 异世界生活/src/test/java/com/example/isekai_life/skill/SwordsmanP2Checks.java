@@ -49,6 +49,7 @@ public final class SwordsmanP2Checks {
 
         System.out.println("=== 异世界生活 · 剑士 P2-1 · 盾卫流 / 剑势流 / 通用树 自检 ===");
 
+        checkFeedbackAndTiming();
         checkSchools();
         checkArmorEfficiency();
         checkShieldGuardTree();
@@ -79,6 +80,35 @@ public final class SwordsmanP2Checks {
     // ==================================================================
     // 流派判定与归一口径
     // ==================================================================
+
+    private static void checkFeedbackAndTiming() {
+        check("冷却倍率四舍五入", SwordsmanEffects.cooldownTicks(101, 0.5D) == 51L, "101 × 0.5");
+        check("冷却至少一刻", SwordsmanEffects.cooldownTicks(100, 0D) == 1L, "0 倍");
+        check("延长冷却", SwordsmanEffects.cooldownTicks(100, 1.5D) == 150L, "1.5 倍");
+        long limit = 4L * SwordsmanEffects.THRUST_PARRY_RECENT_TICKS;
+        check("保留边界出手记录", !SwordsmanEffects.attackRecordExpired(10, 10 + limit), "4 倍窗口");
+        check("清除过期出手记录", SwordsmanEffects.attackRecordExpired(10, 11 + limit), "超过 4 倍窗口");
+        for (String lang : new String[]{"zh_cn", "en_us"}) {
+            String path = "/assets/isekai_life/lang/" + lang + ".json";
+            try (var stream = SwordsmanP2Checks.class.getResourceAsStream(path)) {
+                if (stream == null) {
+                    check("语言文件", false, path);
+                    continue;
+                }
+                var json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(
+                        stream, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                for (String suffix : new String[]{"blade_aftershock_no_stacks", "bulwark_vow_started",
+                        "immovable_fortress_started", "stance_breaker_ready", "blade_aftershock_started"}) {
+                    String key = "isekai.message." + suffix;
+                    var value = json.get(key);
+                    check(lang + " " + key, value != null && value.isJsonPrimitive()
+                            && value.getAsJsonPrimitive().isString() && !value.getAsString().isBlank(), path);
+                }
+            } catch (java.io.IOException | com.google.gson.JsonParseException ex) {
+                check("读取语言文件 " + path, false, ex.toString());
+            }
+        }
+    }
 
     private static void checkSchools() {
         Set<String> none = learned();
