@@ -1,5 +1,6 @@
 package com.example.isekai_life.skill;
 
+import com.example.isekai_life.Config;
 import com.example.isekai_life.IsekaiLife;
 import com.example.isekai_life.compat.WeaponGate;
 import com.example.isekai_life.data.PlayerData;
@@ -7,6 +8,7 @@ import com.example.isekai_life.network.CastSkillPacket;
 import com.example.isekai_life.oath.BloodOath;
 import com.example.isekai_life.registry.ModEffects;
 import com.example.isekai_life.skill.WeaponRules.WeaponProfile;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -19,17 +21,17 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.OwnableEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
 import net.minecraftforge.event.entity.player.ArrowLooseEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -133,7 +135,7 @@ public final class RangerHandler {
     private static final String TAG_SPEED_BUFFED = "isekai:ranger_arrow_speed_buffed";
 
     /** 武器不适配的提示（语言 key 由语言层维护；缺失时只显示 key，不会崩）。 */
-    private static final String MSG_RANGER_WEAPON = "isekai.message.ranger_weapon";
+    private static final String MSG_RANGER_WEAPON = "isekai.message.ranger_weapon_mismatch";
 
     // ==================================================================
     // 运行时状态表（全部由 clearPlayer / reset 统一清理）
@@ -548,6 +550,10 @@ public final class RangerHandler {
             return;
         }
         event.setCanceled(true);
+        player.serverLevel().sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY(0.5D),
+                player.getZ(), 9, 0.32D, 0.22D, 0.32D, 0.06D);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.PHANTOM_FLAP,
+                SoundSource.PLAYERS, 0.5F, 1.4F);
         LOGGER.info("[ranger] 灵巧翻滚免疫弹射物 player={} type={}",
                 player.getGameProfile().getName(), event.getSource().getMsgId());
     }
@@ -594,7 +600,6 @@ public final class RangerHandler {
         UUID id = player.getUUID();
         long now = now(player);
         CompoundTag data = arrow.getPersistentData();
-        double attackDamage = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
         double amount = event.getAmount();
         double extra = 0.0D;
         boolean crit = false;
@@ -604,10 +609,16 @@ public final class RangerHandler {
         if (RangerEffects.hasDeadeyeShot(learned)
                 && player.hasEffect(ModEffects.DEADEYE_READY.get())) {
             player.removeEffect(ModEffects.DEADEYE_READY.get());
+            player.serverLevel().sendParticles(ParticleTypes.CRIT, target.getX(), target.getY(0.5D),
+                    target.getZ(), 24, 0.32D, 0.22D, 0.32D, 0.06D);
+            player.serverLevel().sendParticles(ParticleTypes.FLAME, target.getX(), target.getY(0.5D),
+                    target.getZ(), 12, 0.32D, 0.22D, 0.32D, 0.06D);
+            player.level().playSound(null, target.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT,
+                    SoundSource.PLAYERS, 0.85F, 0.8F);
             amount = RangerEffects.deadeyeCritDamage(amount);
-            // 追加伤害：按目标缺失生命折算，Boss 由 BossDamageRules 封顶「攻击力 × 5」。
+            // 追加伤害：按目标缺失生命折算，Boss 由 BossDamageRules 封顶「远程基准 × 5」。
             double missingHp = Math.max(0.0D, target.getMaxHealth() - target.getHealth());
-            extra += RangerEffects.deadeyeBonusDamage(missingHp, attackDamage,
+            extra += RangerEffects.deadeyeBonusDamage(missingHp, RangerEffects.RANGED_BASE_ATTACK,
                     isBossLike(target),
                     BossDamageRules.DEFAULT_BOSS_PERCENT_MAX_ATTACK_MULT);
             crit = true;
@@ -726,7 +737,7 @@ public final class RangerHandler {
 
     /**
      * 狩猎标记引爆：以<b>被标记的目标</b>为中心，{@value RangerEffects#HUNTING_DETONATE_RADIUS} 格内
-     * 非友军吃「攻击力 × 2」魔法伤害。
+     * 非友军吃「远程基准 × 2」魔法伤害。
      *
      * <p>细节三条，缺一条就会出事故：</p>
      * <ol>
@@ -739,12 +750,17 @@ public final class RangerHandler {
      * </ol>
      */
     private static void detonateHunting(ServerPlayer player, LivingEntity center) {
-        double damage = RangerEffects.huntingDetonateDamage(
-                player.getAttributeValue(Attributes.ATTACK_DAMAGE));
+        double damage = RangerEffects.huntingDetonateDamage(RangerEffects.RANGED_BASE_ATTACK);
         if (damage <= 0.0D) {
             return;
         }
         double radius = RangerEffects.HUNTING_DETONATE_RADIUS;
+        player.serverLevel().sendParticles(ParticleTypes.EXPLOSION, center.getX(), center.getY(0.5D),
+                center.getZ(), 1, 0.32D, 0.22D, 0.32D, 0.06D);
+        player.serverLevel().sendParticles(ParticleTypes.FLAME, center.getX(), center.getY(0.5D),
+                center.getZ(), 18, 0.32D, 0.22D, 0.32D, 0.06D);
+        player.level().playSound(null, center.blockPosition(), SoundEvents.GENERIC_EXPLODE,
+                SoundSource.PLAYERS, 0.65F, 1.0F);
         List<LivingEntity> targets = player.level().getEntitiesOfClass(LivingEntity.class,
                 center.getBoundingBox().inflate(radius),
                 e -> e != player && !e.isRemoved() && !isFriendly(player, e)
@@ -788,16 +804,19 @@ public final class RangerHandler {
     }
 
     /**
-     * 电流标记引爆：{@value RangerEffects#VOLT_CHAIN_RADIUS} 格内非友军吃「攻击力 × 1」
-     * 并进入 2 秒麻痹，之后 30 秒免疫（见 {@link #paralyze}）。
+     * 电流标记引爆：{@value RangerEffects#VOLT_CHAIN_RADIUS} 格内非友军吃「远程基准 × 1」
+     * 并进入 2 秒麻痹，从施加时起 30 秒内免疫重复麻痹（见 {@link #paralyze}）。
      */
     private static void detonateVolt(ServerPlayer player, LivingEntity center, long now) {
-        double damage = RangerEffects.voltDetonateDamage(
-                player.getAttributeValue(Attributes.ATTACK_DAMAGE));
+        double damage = RangerEffects.voltDetonateDamage(RangerEffects.RANGED_BASE_ATTACK);
         if (damage <= 0.0D) {
             return;
         }
         double radius = RangerEffects.VOLT_CHAIN_RADIUS;
+        player.serverLevel().sendParticles(ParticleTypes.ELECTRIC_SPARK, center.getX(), center.getY(0.5D),
+                center.getZ(), 32, 0.32D, 0.22D, 0.32D, 0.06D);
+        player.level().playSound(null, center.blockPosition(), SoundEvents.LIGHTNING_BOLT_THUNDER,
+                SoundSource.PLAYERS, 0.45F, 1.6F);
         List<LivingEntity> targets = player.level().getEntitiesOfClass(LivingEntity.class,
                 center.getBoundingBox().inflate(radius),
                 e -> e != player && !e.isRemoved() && !isFriendly(player, e)
@@ -823,6 +842,8 @@ public final class RangerHandler {
      * 没有免疫它就会被永久锁在缓慢 V 里（对玩家目标尤其恶劣）。</p>
      */
     private static void paralyze(LivingEntity target, long now) {
+        Long until = VOLT_IMMUNITY_UNTIL.get(target.getUUID());
+        if (until != null && now <= until) return;
         target.addEffect(new MobEffectInstance(ModEffects.VOLT_PARALYZE.get(),
                 RangerEffects.VOLT_PARALYZE_TICKS, 0, false, true, true));
         target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
@@ -900,6 +921,12 @@ public final class RangerHandler {
         startCooldown(DEADEYE_COOLDOWN, player, now, RangerEffects.DEADEYE_COOLDOWN_TICKS);
         player.addEffect(new MobEffectInstance(ModEffects.DEADEYE_READY.get(),
                 RangerEffects.DEADEYE_WINDOW_TICKS, 0, false, true, true));
+        player.serverLevel().sendParticles(ParticleTypes.CRIT, player.getX(), player.getEyeY(),
+                player.getZ(), 8, 0.32D, 0.22D, 0.32D, 0.06D);
+        player.serverLevel().sendParticles(ParticleTypes.WAX_ON, player.getX(), player.getEyeY(),
+                player.getZ(), 10, 0.32D, 0.22D, 0.32D, 0.06D);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP,
+                SoundSource.PLAYERS, 0.6F, 1.5F);
         player.displayClientMessage(
                 Component.translatable(SkillNode.DEADEYE_SHOT.nameKey()), true);
         LOGGER.info("[ranger] 致命一箭就绪 player={} window={}t",
@@ -990,6 +1017,8 @@ public final class RangerHandler {
         }
         // 上抬 0.36：既能防「后跃贴着地面卡住」，又不会把玩家抛到半空。
         player.setDeltaMovement(flat.x, 0.36D, flat.z);
+        player.serverLevel().sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY(),
+                player.getZ(), 14, 0.32D, 0.22D, 0.32D, 0.06D);
         player.hurtMarked = true;
 
         spawnExtraArrow(player, 1.0F, 0.0F, RangerEffects.backstepArrowDamage(2.0D),
@@ -1035,6 +1064,10 @@ public final class RangerHandler {
         arrow.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
         if (tag != null) {
             data.putBoolean(tag, true);
+        } else {
+            // 迅捷追加箭在入世前继承松弦状态，保留主箭的待处理记录。
+            data.putDouble(TAG_ARROW_POWER, power);
+            data.putBoolean(TAG_ARROW_STEADY, isSteadyAimReady(player));
         }
         if (baseDamage > 0.0D) {
             arrow.setBaseDamage(baseDamage);
@@ -1216,6 +1249,7 @@ public final class RangerHandler {
         lastMarkPruneTick = now;
         pruneMarks(HUNTING_STACKS, HUNTING_STACK_AT, now);
         pruneMarks(VOLT_STACKS, VOLT_STACK_AT, now);
+        VOLT_IMMUNITY_UNTIL.values().removeIf(until -> now > until);
     }
 
     private static void pruneMarks(Map<UUID, Integer> stacks, Map<UUID, Long> touchedAt, long now) {
@@ -1236,6 +1270,24 @@ public final class RangerHandler {
     // ------------------------------------------------------------------
     // 工具
     // ------------------------------------------------------------------
+
+    @SubscribeEvent
+    public static void onBowUseTick(LivingEntityUseItemEvent.Tick event) {
+        if (event.getEntity() instanceof ServerPlayer player && usable(player)) {
+            advanceBowDraw(event, SkillTreeData.learned(player));
+        }
+    }
+
+    public static void advanceBowDraw(LivingEntityUseItemEvent.Tick event, Set<String> learned) {
+        ItemStack stack = event.getItem();
+        if (!isBowLike(stack) || stack.getItem() instanceof CrossbowItem) return;
+        double bonus = RangerEffects.drawSpeedBonus(learned);
+        int usedTicks = stack.getUseDuration() - event.getDuration();
+        int extra = RangerEffects.drawAdvanceForProgress(usedTicks, bonus);
+        if (extra > 0 && event.getDuration() > 1) {
+            event.setDuration(Math.max(1, event.getDuration() - extra));
+        }
+    }
 
     private static boolean isBowLike(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
@@ -1265,12 +1317,7 @@ public final class RangerHandler {
      * 中立商人误判成敌人；同队与宠物两条已经覆盖了玩家实际会带进战斗的单位。</p>
      */
     private static boolean isFriendly(ServerPlayer player, LivingEntity target) {
-        boolean self = target == player;
-        boolean sameTeam = player.isAlliedTo(target);
-        boolean owned = target instanceof OwnableEntity ownable
-                && player.getUUID().equals(ownable.getOwnerUUID());
-        boolean friendlyNpc = false;
-        return TeamRules.isFriendly(self, sameTeam, owned, friendlyNpc);
+        return BeastStableHandler.friendly(player, target);
     }
 
     /** Boss 口径：与 {@code AssassinRules#isBossByHealth} 同一条血量阈值（BossDamageRules 的注释指定）。 */
@@ -1295,7 +1342,8 @@ public final class RangerHandler {
     }
 
     private static void startCooldown(Map<UUID, Long> table, ServerPlayer player, long now, int ticks) {
-        table.put(player.getUUID(), now + ticks);
+        long duration = Math.max(1L, Math.round(ticks * Config.GLOBAL_SKILL_COOLDOWN_MULTIPLIER.get()));
+        table.put(player.getUUID(), now + duration);
     }
 
     private static void notifyMissing(ServerPlayer player, SkillNode node) {

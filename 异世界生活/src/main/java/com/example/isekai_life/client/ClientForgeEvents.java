@@ -18,10 +18,12 @@ import com.example.isekai_life.skill.AssassinRules;
 import com.example.isekai_life.skill.KeySlotRouter;
 import com.example.isekai_life.skill.KeySlotRouter.Action;
 import com.example.isekai_life.skill.KeySlotRouter.Slot;
+import com.example.isekai_life.skill.RangerHandler;
 import com.example.isekai_life.skill.SkillNode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.client.event.RenderPlayerEvent;
+import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.api.distmarker.Dist;
@@ -55,6 +57,14 @@ import java.util.Set;
 @Mod.EventBusSubscriber(modid = IsekaiLife.MOD_ID, value = Dist.CLIENT,
         bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ClientForgeEvents {
+    @SubscribeEvent
+    public static void onBowUseTick(LivingEntityUseItemEvent.Tick event) {
+        if (event.getEntity().level().isClientSide && event.getEntity() == Minecraft.getInstance().player && !event.getEntity().isSpectator()
+                && ClientBerserkerData.getOath() == BloodOath.RANGER) {
+            RangerHandler.advanceBowDraw(event, ClientSkillTreeData.learned());
+        }
+    }
+
 
     private static final Logger LOGGER = LoggerFactory.getLogger("isekai_life/client");
 

@@ -56,6 +56,7 @@ public final class RangerP2Checks {
         checkDeadeye();
         checkPointBlank();
         checkGaleVolley();
+        checkRangedDraw();
         checkSwiftReloadAndHunting();
         checkVoltArrow();
         checkStormResonance();
@@ -271,6 +272,36 @@ public final class RangerP2Checks {
     // ==================================================================
     // 迅捷流 · 迅捷装填 + 狩猎标记线
     // ==================================================================
+
+    private static void checkRangedDraw() {
+        double base = RangerEffects.RANGED_BASE_ATTACK;
+        check("Ranged base", base == 8.0D && RangerEffects.huntingDetonateDamage(base) == 16.0D
+                && RangerEffects.voltDetonateDamage(base) == 8.0D
+                && RangerEffects.deadeyeBonusDamage(10000, base, true,
+                        BossDamageRules.DEFAULT_BOSS_PERCENT_MAX_ATTACK_MULT) == 40.0D, String.valueOf(base));
+        String point = SkillNode.POINT_BLANK_SHOT.id();
+        String swift = SkillNode.SWIFT_RELOAD.id();
+        check("Draw bonus", RangerEffects.drawSpeedBonus(Set.of()) == 0
+                && RangerEffects.drawSpeedBonus(Set.of(point)) == 0.4D
+                && RangerEffects.drawSpeedBonus(Set.of(swift)) == 0.5D
+                && RangerEffects.drawSpeedBonus(Set.of(point, swift)) == 0.5D, "max bonus");
+        check("Draw bounds", RangerEffects.extraDrawAdvanceTicks(-1, 0.5D) == 0
+                && RangerEffects.extraDrawAdvanceTicks(0, 0.5D) == 0
+                && RangerEffects.extraDrawAdvanceTicks(2, 0) == 0
+                && RangerEffects.extraDrawAdvanceTicks(2, -0.5D) == 0, "invalid input");
+        for (double bonus : new double[]{0.4D, 0.5D}) {
+            int total = 0;
+            int progress = 0;
+            for (int tick = 0; tick <= 100; tick++) {
+                int step = RangerEffects.extraDrawAdvanceTicks(tick, bonus);
+                total += step;
+                int advance = RangerEffects.drawAdvanceForProgress(progress, bonus);
+                check("Draw step", step == advance && total == (int) Math.floor(tick * bonus),
+                        "bonus=" + bonus + " tick=" + tick + " total=" + total);
+                progress += 1 + advance;
+            }
+        }
+    }
 
     private static void checkSwiftReloadAndHunting() {
         check("迅捷装填拉弓加成 0.50",
@@ -623,6 +654,8 @@ public final class RangerP2Checks {
                 }
                 var json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(
                         stream, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                String mismatch = "isekai.message.ranger_weapon_mismatch";
+                check(lang + " " + mismatch, json.has(mismatch) && !json.get(mismatch).getAsString().isBlank(), path);
                 for (String suffix : new String[]{"selected", "cooldown", "deployed", "need_ground"}) {
                     String key = "isekai.message.ranger_trap_" + suffix;
                     String value = json.has(key) ? json.get(key).getAsString() : "";

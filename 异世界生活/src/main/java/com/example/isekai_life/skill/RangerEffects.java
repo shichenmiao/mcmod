@@ -36,6 +36,25 @@ import java.util.Set;
  * 迅捷流派把这两个窗口一起翻倍，这就是「闪避/完美闪避窗口翻倍」的落点。
  */
 public final class RangerEffects {
+    /** 两种引爆和致命一箭 Boss 附伤上限共用的远程基准。 */
+    public static final double RANGED_BASE_ATTACK = 8.0D;
+
+    public static double drawSpeedBonus(Set<String> learned) {
+        return Math.max(hasPointBlankShot(learned) ? POINT_BLANK_DRAW_BONUS : 0.0D,
+                hasSwiftReload(learned) ? SWIFT_RELOAD_DRAW_BONUS : 0.0D);
+    }
+
+    public static int extraDrawAdvanceTicks(int usedTicks, double bonus) {
+        if (usedTicks <= 0 || bonus <= 0.0D) return 0;
+        return (int) Math.floor(usedTicks * bonus) - (int) Math.floor((usedTicks - 1) * bonus);
+    }
+
+    // Forge 会写回剩余时长。第 t 刻（t > 0）回调前，progress = t + floor((t - 1) * bonus).
+    static int drawAdvanceForProgress(int progress, double bonus) {
+        int elapsed = (int) Math.ceil(progress / (1.0D + bonus));
+        return extraDrawAdvanceTicks(elapsed, bonus);
+    }
+
 
     /** 极限流派：护甲效率（0 = 护甲完全不生效）。 */
     public static final double EXTREME_ARMOR_EFFICIENCY = 0.0D;
@@ -138,7 +157,6 @@ public final class RangerEffects {
 
     // ---- 极限流 B 线 · 抵近射击（POINT_BLANK_SHOT）----
 
-    /** 抵近射击：拉弓速度加成（50%）——本波只落数值口径，拉弓计时需要 mixin，暂不改。 */
     public static final double POINT_BLANK_DRAW_BONUS = 0.40D;
 
     /** 抵近射击：判「贴脸」的半径（8 格）。 */
@@ -163,7 +181,6 @@ public final class RangerEffects {
 
     // ---- 迅捷流 · 迅捷装填（SWIFT_RELOAD）----
 
-    /** 迅捷装填：拉弓速度加成（50%）。与抵近射击同为「数值口径先落、拉弓计时待 mixin」。 */
     public static final double SWIFT_RELOAD_DRAW_BONUS = 0.50D;
 
     // ---- 迅捷流 A 线 · 箭矢爆破（ARROW_DETONATION）----
