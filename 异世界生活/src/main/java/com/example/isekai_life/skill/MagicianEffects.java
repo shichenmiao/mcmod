@@ -35,6 +35,12 @@ import java.util.Set;
  * 具体乘多少一律读本类。这样 {@code MagicianP2Checks} 不加载任何 MC 类就能把公式钉死。</p>
  */
 public final class MagicianEffects {
+    public static final double SPELL_BASE_ATTACK = 8.0D;
+
+    public static long cooldownTicks(int ticks, double multiplier) {
+        return Math.max(1L, Math.round(ticks * multiplier));
+    }
+
 
     /**
      * 「魔符铭刻」：新生魔艺的法术伤害倍率。

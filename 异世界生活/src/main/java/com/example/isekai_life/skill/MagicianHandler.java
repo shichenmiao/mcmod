@@ -1,5 +1,6 @@
 package com.example.isekai_life.skill;
 
+import com.example.isekai_life.Config;
 import com.example.isekai_life.IsekaiLife;
 import com.example.isekai_life.compat.WeaponGate;
 import com.example.isekai_life.data.PlayerData;
@@ -8,17 +9,21 @@ import com.example.isekai_life.network.CastSkillPacket;
 import com.example.isekai_life.oath.BloodOath;
 import com.example.isekai_life.registry.ModEffects;
 import com.example.isekai_life.skill.WeaponRules.WeaponProfile;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -259,7 +264,7 @@ public final class MagicianHandler {
      * @param remaining 还剩几次（含当前这次）
      * @param nextTick  下一次引爆的刻
      */
-    private record MatrixBurst(Vec3 center, double damage, boolean overload, int remaining, long nextTick) {
+    private record MatrixBurst(ResourceKey<Level> dimension, Vec3 center, double damage, boolean overload, int remaining, long nextTick) {
     }
 
     /**
@@ -270,7 +275,7 @@ public final class MagicianHandler {
      * @param nextPullTick 下一次牵引的刻
      * @param overload     是否吃过过载铭文（范围 +50% / 伤害 +60%）
      */
-    private record Singularity(Vec3 center, long expireAt, long nextPullTick, boolean overload) {
+    private record Singularity(ResourceKey<Level> dimension, Vec3 center, long expireAt, long nextPullTick, boolean overload) {
     }
 
     private static final double BEAM_MIN_DOT = Math.cos(Math.toRadians(SWORD_STORM_BEAM_ANGLE_DEGREES));
@@ -318,14 +323,8 @@ public final class MagicianHandler {
         return player.level().getGameTime();
     }
 
-    /** 友军判定：把 MC 侧的四个布尔喂给 {@link TeamRules}，与其它 AOE 同一口径。 */
     private static boolean isFriendly(ServerPlayer player, LivingEntity target) {
-        boolean self = target == player;
-        boolean sameTeam = player.isAlliedTo(target);
-        boolean owned = target instanceof OwnableEntity ownable
-                && player.getUUID().equals(ownable.getOwnerUUID());
-        boolean friendlyNpc = false;
-        return TeamRules.isFriendly(self, sameTeam, owned, friendlyNpc);
+        return BeastStableHandler.friendly(player, target);
     }
 
     private static boolean ready(Map<UUID, Long> table, ServerPlayer player) {
@@ -334,7 +333,8 @@ public final class MagicianHandler {
     }
 
     private static void startCooldown(Map<UUID, Long> table, ServerPlayer player, int ticks) {
-        table.put(player.getUUID(), now(player) + ticks);
+        table.put(player.getUUID(), now(player) + MagicianEffects.cooldownTicks(
+                ticks, Config.GLOBAL_SKILL_COOLDOWN_MULTIPLIER.get()));
     }
 
     private static void notifyCooldown(ServerPlayer player, Map<UUID, Long> table) {
@@ -475,6 +475,11 @@ public final class MagicianHandler {
         player.addEffect(new MobEffectInstance(ModEffects.ARCANE_MATRIX.get(),
                 ARCANE_MATRIX_WINDOW_TICKS, 0, false, false, true));
         startCooldown(MATRIX_READY, player, MagicianEffects.ARCANE_MATRIX_CD_TICKS);
+        player.displayClientMessage(Component.translatable("isekai.message.arcane_matrix_ready"), true);
+        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE,
+                SoundSource.PLAYERS, 0.8F, 1.1F);
+        player.serverLevel().sendParticles(ParticleTypes.ENCHANT, player.getX(), player.getY() + 1, player.getZ(),
+                26, 0.85, 0.6, 0.85, 0.1);
         LOGGER.info("[magician] 奥术法阵蓄势 player={} window={}t",
                 player.getGameProfile().getName(), ARCANE_MATRIX_WINDOW_TICKS);
     }
@@ -497,7 +502,7 @@ public final class MagicianHandler {
             return;
         }
         MATRIX_BURSTS.computeIfAbsent(player.getUUID(), key -> new ArrayList<>())
-                .add(new MatrixBurst(center, damage, overload,
+                .add(new MatrixBurst(player.level().dimension(), center, damage, overload,
                         MagicianEffects.ARCANE_MATRIX_BURSTS, now(player)));
         LOGGER.info("[magician] 奥术法阵铺开 player={} center={} damage={} bursts={}",
                 player.getGameProfile().getName(), center, damage,
@@ -514,6 +519,10 @@ public final class MagicianHandler {
         long current = now(player);
         for (int i = 0; i < bursts.size(); i++) {
             MatrixBurst burst = bursts.get(i);
+            if (!player.level().dimension().equals(burst.dimension())) {
+                bursts.remove(i--);
+                continue;
+            }
             if (current < burst.nextTick()) {
                 continue;
             }
@@ -523,7 +532,7 @@ public final class MagicianHandler {
                 bursts.remove(i);
                 i--;
             } else {
-                bursts.set(i, new MatrixBurst(burst.center(), burst.damage(), burst.overload(),
+                bursts.set(i, new MatrixBurst(burst.dimension(), burst.center(), burst.damage(), burst.overload(),
                         remaining, current + MagicianEffects.ARCANE_MATRIX_INTERVAL_TICKS));
             }
         }
@@ -537,6 +546,13 @@ public final class MagicianHandler {
         if (burst.damage() <= 0.0D) {
             return;
         }
+        Vec3 center = burst.center();
+        player.serverLevel().sendParticles(ParticleTypes.WITCH, center.x, center.y, center.z,
+                18, 1.1, 0.65, 1.1, 0.15);
+        player.serverLevel().sendParticles(ParticleTypes.EXPLOSION, center.x, center.y, center.z,
+                3, 0.55, 0.4, 0.55, 0);
+        player.serverLevel().playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE,
+                SoundSource.PLAYERS, 0.45F, 0.75F);
         AABB box = new AABB(burst.center(), burst.center()).inflate(ARCANE_MATRIX_RADIUS);
         List<LivingEntity> targets = player.level().getEntitiesOfClass(LivingEntity.class, box,
                 candidate -> candidate.isAlive() && !isFriendly(player, candidate));
@@ -584,12 +600,14 @@ public final class MagicianHandler {
         Vec3 center = singularityCenter(player);
         boolean overload = MagicianEffects.hasOverloadGlyph(learned);
         long current = now(player);
-        SINGULARITIES.put(player.getUUID(), new Singularity(
-                center,
+        SINGULARITIES.put(player.getUUID(), new Singularity(player.level().dimension(), center,
                 current + MagicianEffects.SINGULARITY_DURATION_TICKS,
                 current,
                 overload));
         startCooldown(SINGULARITY_READY, player, MagicianEffects.SINGULARITY_CD_TICKS);
+        player.displayClientMessage(Component.translatable("isekai.message.singularity_collapse_cast"), true);
+        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.PORTAL_TRIGGER,
+                SoundSource.PLAYERS, 0.5F, 0.8F);
         LOGGER.info("[magician] 奇点坍缩 player={} center={} radius={} overload={}",
                 player.getGameProfile().getName(), center,
                 MagicianEffects.singularityRadius(overload), overload);
@@ -618,6 +636,10 @@ public final class MagicianHandler {
         if (singularity == null) {
             return;
         }
+        if (!player.level().dimension().equals(singularity.dimension())) {
+            SINGULARITIES.remove(id);
+            return;
+        }
         long current = now(player);
         if (current >= singularity.expireAt()) {
             detonateSingularity(player, singularity);
@@ -626,7 +648,7 @@ public final class MagicianHandler {
         }
         if (current >= singularity.nextPullTick()) {
             pullTowardSingularity(player, singularity);
-            SINGULARITIES.put(id, new Singularity(singularity.center(),
+            SINGULARITIES.put(id, new Singularity(singularity.dimension(), singularity.center(),
                     singularity.expireAt(),
                     current + SINGULARITY_PULL_INTERVAL_TICKS,
                     singularity.overload()));
@@ -636,6 +658,9 @@ public final class MagicianHandler {
     /** 把半径内的非友军朝中心拉：只改速度 + 标记同步，不改 position（避免穿墙/掉虚空）。 */
     private static void pullTowardSingularity(ServerPlayer player, Singularity singularity) {
         double radius = MagicianEffects.singularityRadius(singularity.overload());
+        Vec3 center = singularity.center();
+        player.serverLevel().sendParticles(ParticleTypes.PORTAL, center.x, center.y, center.z,
+                14, 0.6, 0.6, 0.6, 0.8);
         AABB box = new AABB(singularity.center(), singularity.center()).inflate(radius);
         List<LivingEntity> targets = player.level().getEntitiesOfClass(LivingEntity.class, box,
                 candidate -> candidate.isAlive() && !isFriendly(player, candidate));
@@ -654,11 +679,19 @@ public final class MagicianHandler {
 
     /** 奇点结束：半径内非友军吃一次高额奥术坍缩伤害。 */
     private static void detonateSingularity(ServerPlayer player, Singularity singularity) {
-        double base = player.getAttributeValue(Attributes.ATTACK_DAMAGE) * SINGULARITY_ATTACK_RATIO;
+        double base = Math.max(player.getAttributeValue(Attributes.ATTACK_DAMAGE),
+                MagicianEffects.SPELL_BASE_ATTACK) * SINGULARITY_ATTACK_RATIO;
         double damage = MagicianEffects.singularityDamage(base, singularity.overload());
         if (damage <= 0.0D) {
             return;
         }
+        Vec3 center = singularity.center();
+        player.serverLevel().sendParticles(ParticleTypes.DRAGON_BREATH, center.x, center.y, center.z,
+                46, 1.1, 0.65, 1.1, 0.15);
+        player.serverLevel().sendParticles(ParticleTypes.EXPLOSION, center.x, center.y, center.z,
+                3, 0.55, 0.4, 0.55, 0);
+        player.serverLevel().playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE,
+                SoundSource.PLAYERS, 0.95F, 0.55F);
         double radius = MagicianEffects.singularityRadius(singularity.overload());
         AABB box = new AABB(singularity.center(), singularity.center()).inflate(radius);
         List<LivingEntity> targets = player.level().getEntitiesOfClass(LivingEntity.class, box,
@@ -701,6 +734,9 @@ public final class MagicianHandler {
         player.addEffect(new MobEffectInstance(ModEffects.ARCANE_SWORD_STORM.get(),
                 MagicianEffects.SWORD_STORM_DURATION_TICKS, 0, false, false, true));
         startCooldown(STORM_READY, player, MagicianEffects.SWORD_STORM_CD_TICKS);
+        player.displayClientMessage(Component.translatable("isekai.message.arcane_sword_storm_cast"), true);
+        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.TRIDENT_RIPTIDE_1,
+                SoundSource.PLAYERS, 0.8F, 1.1F);
         LOGGER.info("[magician] 剑刃风暴 player={} duration={}t",
                 player.getGameProfile().getName(), MagicianEffects.SWORD_STORM_DURATION_TICKS);
     }
@@ -709,6 +745,13 @@ public final class MagicianHandler {
     private static void swordStormBeam(ServerPlayer player) {
         Vec3 look = player.getLookAngle().normalize();
         Vec3 eye = player.getEyePosition();
+        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP,
+                SoundSource.PLAYERS, 0.65F, 1.25F);
+        for (int step = 1; step <= MagicianEffects.SWORD_STORM_RANGE; step++) {
+            Vec3 point = eye.add(look.scale(step));
+            player.serverLevel().sendParticles(step % 3 == 0 ? ParticleTypes.SWEEP_ATTACK : ParticleTypes.ELECTRIC_SPARK,
+                    point.x, point.y, point.z, 1, 0.08, 0.08, 0.08, 0.02);
+        }
         AABB box = player.getBoundingBox().inflate(MagicianEffects.SWORD_STORM_RANGE);
         List<LivingEntity> targets = player.level().getEntitiesOfClass(LivingEntity.class, box,
                 candidate -> candidate.isAlive()
@@ -796,6 +839,13 @@ public final class MagicianHandler {
             });
         }
         startCooldown(JUDGMENT_READY, player, MagicianEffects.JUDGMENT_CD_TICKS);
+        player.displayClientMessage(Component.translatable("isekai.message.spellblade_judgment_cast"), true);
+        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.TRIDENT_THUNDER,
+                SoundSource.PLAYERS, 0.55F, 0.9F);
+        player.serverLevel().sendParticles(ParticleTypes.CRIT, player.getX(), player.getY() + 1, player.getZ(),
+                26, 0.85, 0.6, 0.85, 0.1);
+        player.serverLevel().sendParticles(ParticleTypes.ENCHANTED_HIT, player.getX(), player.getY() + 1, player.getZ(),
+                26, 0.85, 0.6, 0.85, 0.1);
 
         // 依次触发双魔纹：只在有真实目标、且副手有法术书时才有意义
         LivingEntity primary = targets.isEmpty() ? null : targets.get(0);

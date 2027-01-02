@@ -44,6 +44,10 @@ import java.util.Set;
  * </ol>
  */
 public final class PriestEffects {
+    public static long cooldownTicks(int ticks, double multiplier) {
+        return Math.max(1L, Math.round(ticks * multiplier));
+    }
+
 
     /** 治愈流派：治疗效力倍率（1.5 = +50%）。 */
     public static final double HEAL_POWER_MULTIPLIER = 1.5D;

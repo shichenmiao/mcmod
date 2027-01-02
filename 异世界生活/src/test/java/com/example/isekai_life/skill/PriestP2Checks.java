@@ -50,6 +50,7 @@ public final class PriestP2Checks {
     public static int run() {
         total = 0;
         failures = 0;
+        checkCastRules();
 
         System.out.println("=== 异世界生活 · 牧师 P2-3 · 光牧 / 暗牧 / 通用树 自检 ===");
 
@@ -780,6 +781,34 @@ public final class PriestP2Checks {
 
     private static boolean close(double actual, double expected) {
         return Math.abs(actual - expected) < EPS;
+    }
+
+    private static void checkCastRules() {
+        check("冷却下限", PriestEffects.cooldownTicks(100, 0D) == 1L, "0x");
+        check("缩短并四舍五入", PriestEffects.cooldownTicks(101, 0.5D) == 51L, "0.5x");
+        check("延长冷却", PriestEffects.cooldownTicks(100, 1.5D) == 150L, "1.5x");
+        for (String lang : new String[]{"zh_cn", "en_us"}) {
+            String path = "/assets/isekai_life/lang/" + lang + ".json";
+            try (var stream = PriestP2Checks.class.getResourceAsStream(path)) {
+                if (stream == null) {
+                    check("语言文件", false, path);
+                    continue;
+                }
+                var json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(
+                        stream, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                for (String suffix : new String[]{"divine_intervention_cast",
+                        "holy_baptism_cast",
+                        "domain_of_despair_cast",
+                        "fanatic_sacrifice_cast"}) {
+                    String key = "isekai.message." + suffix;
+                    var value = json.get(key);
+                    check(lang + " " + key, value != null && value.isJsonPrimitive()
+                            && value.getAsJsonPrimitive().isString() && !value.getAsString().isBlank(), path);
+                }
+            } catch (java.io.IOException | com.google.gson.JsonParseException ex) {
+                check("读取语言文件 " + path, false, ex.toString());
+            }
+        }
     }
 
     private static void check(String name, boolean ok, String detail) {

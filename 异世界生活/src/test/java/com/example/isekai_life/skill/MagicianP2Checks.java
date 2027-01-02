@@ -45,6 +45,7 @@ public final class MagicianP2Checks {
     public static int run() {
         total = 0;
         failures = 0;
+        checkCastRules();
 
         System.out.println("=== 异世界生活 · 魔法师 P2-3 · 秘法魔符 / 魔纹剑士 / 通用树 自检 ===");
 
@@ -755,6 +756,35 @@ public final class MagicianP2Checks {
 
     private static boolean close(double actual, double expected) {
         return Math.abs(actual - expected) < EPS;
+    }
+
+    private static void checkCastRules() {
+        check("奇点法术基准", MagicianEffects.SPELL_BASE_ATTACK == 8.0D, "8.0");
+        check("冷却下限", MagicianEffects.cooldownTicks(100, 0D) == 1L, "0x");
+        check("缩短并四舍五入", MagicianEffects.cooldownTicks(101, 0.5D) == 51L, "0.5x");
+        check("延长冷却", MagicianEffects.cooldownTicks(100, 1.5D) == 150L, "1.5x");
+        for (String lang : new String[]{"zh_cn", "en_us"}) {
+            String path = "/assets/isekai_life/lang/" + lang + ".json";
+            try (var stream = MagicianP2Checks.class.getResourceAsStream(path)) {
+                if (stream == null) {
+                    check("语言文件", false, path);
+                    continue;
+                }
+                var json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(
+                        stream, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                for (String suffix : new String[]{"arcane_matrix_ready",
+                        "singularity_collapse_cast",
+                        "arcane_sword_storm_cast",
+                        "spellblade_judgment_cast"}) {
+                    String key = "isekai.message." + suffix;
+                    var value = json.get(key);
+                    check(lang + " " + key, value != null && value.isJsonPrimitive()
+                            && value.getAsJsonPrimitive().isString() && !value.getAsString().isBlank(), path);
+                }
+            } catch (java.io.IOException | com.google.gson.JsonParseException ex) {
+                check("读取语言文件 " + path, false, ex.toString());
+            }
+        }
     }
 
     private static void check(String name, boolean ok, String detail) {

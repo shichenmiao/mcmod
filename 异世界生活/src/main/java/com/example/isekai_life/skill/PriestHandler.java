@@ -1,5 +1,6 @@
 package com.example.isekai_life.skill;
 
+import com.example.isekai_life.Config;
 import com.example.isekai_life.IsekaiLife;
 import com.example.isekai_life.compat.WeaponGate;
 import com.example.isekai_life.data.PlayerData;
@@ -7,7 +8,10 @@ import com.example.isekai_life.network.CastSkillPacket;
 import com.example.isekai_life.oath.BloodOath;
 import com.example.isekai_life.registry.ModEffects;
 import com.example.isekai_life.skill.WeaponRules.WeaponProfile;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
@@ -16,12 +20,10 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
@@ -81,7 +83,7 @@ import java.util.UUID;
  *   <li><b>DoT 走 {@code indirectMagic(player, player)}</b> 而不是 {@code magic()}：
  *       前者带施法者（{@code getEntity()} 是牧师），「击杀归属」与后续吸血/回溯才认得出来；</li>
  *   <li><b>扫怪必须先过滤友军</b>：领域叠诅咒 / 洗礼的致盲击退 / 队友治疗全部走
- *       {@link TeamRules#isFriendly} 的统一口径——漏掉宠物这一条，玩家的狗会被自己的领域诅咒死。</li>
+ *       {@link BeastStableHandler#friendly} 的统一口径——漏掉宠物这一条，玩家的狗会被自己的领域诅咒死。</li>
  * </ol>
  *
  * <h2>状态为什么放内存</h2>
@@ -656,10 +658,14 @@ public final class PriestHandler {
         AABB box = player.getBoundingBox().inflate(PriestEffects.DIVINE_INTERVENTION_RADIUS);
         for (LivingEntity ally : player.serverLevel().getEntitiesOfClass(LivingEntity.class, box,
                 e -> e != player && e.isAlive() && isFriendly(player, e))) {
-            ally.addEffect(new MobEffectInstance(ModEffects.DIVINE_INTERVENTION.get(),
-                    ticks, 0, false, true, true));
+            applyDivineProtection(ally, ticks);
         }
         startCooldown(DIVINE_READY, player, PriestEffects.DIVINE_INTERVENTION_CD_TICKS);
+        player.displayClientMessage(Component.translatable("isekai.message.divine_intervention_cast"), true);
+        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE,
+                SoundSource.PLAYERS, 0.7F, 1.2F);
+        player.serverLevel().sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1, player.getZ(),
+                26, 0.85, 0.6, 0.85, 0.1);
         LOGGER.info("[priest] 神圣干预 player={} ticks={}", player.getGameProfile().getName(), ticks);
     }
 
@@ -709,9 +715,17 @@ public final class PriestHandler {
             double dz = enemy.getZ() - player.getZ();
             double length = Math.max(1.0E-4D, Math.sqrt(dx * dx + dz * dz));
             enemy.push(dx / length * 0.6D, 0.35D, dz / length * 0.6D);
+            enemy.hurtMarked = true;
         }
 
         startCooldown(BAPTISM_READY, player, PriestEffects.HOLY_BAPTISM_CD_TICKS);
+        player.displayClientMessage(Component.translatable("isekai.message.holy_baptism_cast"), true);
+        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP,
+                SoundSource.PLAYERS, 0.7F, 1.1F);
+        player.serverLevel().sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1, player.getZ(),
+                26, 0.85, 0.6, 0.85, 0.1);
+        player.serverLevel().sendParticles(ParticleTypes.HEART, player.getX(), player.getY() + 1, player.getZ(),
+                8, 0.85, 0.6, 0.85, 0.1);
         LOGGER.info("[priest] 圣光洗礼 player={}", player.getGameProfile().getName());
     }
 
@@ -755,6 +769,13 @@ public final class PriestHandler {
             affected++;
         }
         startCooldown(DOMAIN_READY, player, PriestEffects.DOMAIN_DESPAIR_CD_TICKS);
+        player.displayClientMessage(Component.translatable("isekai.message.domain_of_despair_cast"), true);
+        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.WITHER_AMBIENT,
+                SoundSource.PLAYERS, 0.6F, 0.7F);
+        player.serverLevel().sendParticles(ParticleTypes.SOUL, player.getX(), player.getY() + 1, player.getZ(),
+                26, 0.85, 0.6, 0.85, 0.1);
+        player.serverLevel().sendParticles(ParticleTypes.WITCH, player.getX(), player.getY() + 1, player.getZ(),
+                26, 0.85, 0.6, 0.85, 0.1);
         LOGGER.info("[priest] 绝望领域 player={} enemies={}",
                 player.getGameProfile().getName(), affected);
     }
@@ -793,6 +814,13 @@ public final class PriestHandler {
         player.addEffect(new MobEffectInstance(ModEffects.FANATIC_SACRIFICE.get(),
                 ticks, 0, false, true, true));
         startCooldown(FANATIC_READY, player, PriestEffects.FANATIC_SACRIFICE_CD_TICKS);
+        player.displayClientMessage(Component.translatable("isekai.message.fanatic_sacrifice_cast"), true);
+        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.BLAZE_SHOOT,
+                SoundSource.PLAYERS, 0.6F, 0.9F);
+        player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE, player.getX(), player.getY() + 1, player.getZ(),
+                26, 0.85, 0.6, 0.85, 0.1);
+        player.serverLevel().sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getY() + 1, player.getZ(),
+                26, 0.85, 0.6, 0.85, 0.1);
         LOGGER.info("[priest] 狂热献祭 player={} cost={} hp={}",
                 player.getGameProfile().getName(), cost, player.getHealth());
     }
@@ -817,6 +845,14 @@ public final class PriestHandler {
         if (tick % 10L != 0L) {
             return;
         }
+        if (tick % 200L == 0L) {
+            long now = server.overworld().getGameTime();
+            HEAL_BOOST.values().removeIf(until -> now > until);
+            HERETIC_VULN.values().removeIf(until -> now >= until);
+            FANATIC_VULN.values().removeIf(until -> now >= until);
+            DOMAIN_UNTIL.values().removeIf(until -> now >= until);
+            FANATIC_UNTIL.values().removeIf(until -> now >= until);
+        }
         tickCurses(server);
         if (tick % 20L == 0L) {
             expireShields(server);
@@ -833,7 +869,9 @@ public final class PriestHandler {
      * 事件里挂等于每次施法都要查一遍学习表。</p>
      */
     private static void refreshPassives(ServerPlayer player) {
-        if (player == null || player.isSpectator() || player.isDeadOrDying()) {
+        if (!usable(player)) {
+            removeModifier(player, Attributes.ARMOR, ARMOR_EFFICIENCY_ID);
+            removeModifier(player, Attributes.KNOCKBACK_RESISTANCE, DIVINE_KB_ID);
             return;
         }
         Set<String> learned = effectiveLearned(player);
@@ -903,19 +941,8 @@ public final class PriestHandler {
     // 工具：友军 / 治疗分摊 / 冷却 / 提示 / 修饰器
     // ==================================================================
 
-    /**
-     * 友军判定：把 MC 侧的四个布尔喂给 {@link TeamRules}，口径与其它 AOE 完全一致。
-     *
-     * <p>「友方 NPC」这一项先传 {@code false}：整合包没有统一的 NPC 标记，硬猜会把
-     * 中立商人误判成敌人；同队与宠物两条已经覆盖了玩家实际会带进战斗的单位。</p>
-     */
     private static boolean isFriendly(ServerPlayer player, LivingEntity target) {
-        boolean self = target == player;
-        boolean sameTeam = player.isAlliedTo(target);
-        boolean owned = target instanceof OwnableEntity ownable
-                && player.getUUID().equals(ownable.getOwnerUUID());
-        boolean friendlyNpc = false;
-        return TeamRules.isFriendly(self, sameTeam, owned, friendlyNpc);
+        return BeastStableHandler.friendly(player, target);
     }
 
     /** 治疗半径内的友军玩家与宠物，每个回复 {@code amount}。 */
@@ -926,7 +953,6 @@ public final class PriestHandler {
         AABB box = priest.getBoundingBox().inflate(Math.max(0.0D, radius));
         List<LivingEntity> allies = priest.serverLevel().getEntitiesOfClass(LivingEntity.class, box,
                 e -> e.isAlive()
-                        && (e instanceof Player || e instanceof OwnableEntity)
                         && isFriendly(priest, e));
         for (LivingEntity ally : allies) {
             ally.heal((float) amount);
@@ -950,9 +976,13 @@ public final class PriestHandler {
         return toRemove.size();
     }
 
-    private static void applyDivineProtection(ServerPlayer player, int ticks) {
-        player.addEffect(new MobEffectInstance(ModEffects.DIVINE_INTERVENTION.get(),
+    private static void applyDivineProtection(LivingEntity target, int ticks) {
+        target.addEffect(new MobEffectInstance(ModEffects.DIVINE_INTERVENTION.get(),
                 ticks, 0, false, true, true));
+        if (target instanceof ServerPlayer player && player.hasEffect(ModEffects.DIVINE_INTERVENTION.get())) {
+            applyModifier(player, Attributes.KNOCKBACK_RESISTANCE, DIVINE_KB_ID, NAME_DIVINE_KB,
+                    1.0D, AttributeModifier.Operation.ADDITION);
+        }
     }
 
     private static LivingEntity findEntity(ServerPlayer priest, UUID targetId) {
@@ -982,7 +1012,8 @@ public final class PriestHandler {
     }
 
     private static void startCooldown(Map<UUID, Long> table, ServerPlayer player, int ticks) {
-        table.put(player.getUUID(), now(player) + ticks);
+        table.put(player.getUUID(), now(player) + PriestEffects.cooldownTicks(
+                ticks, Config.GLOBAL_SKILL_COOLDOWN_MULTIPLIER.get()));
     }
 
     private static void notifyCooldown(ServerPlayer player, Map<UUID, Long> table) {
@@ -1045,7 +1076,15 @@ public final class PriestHandler {
             return;
         }
         if (!hasSchool(player)) {
-            HEAL_BOOST.remove(player.getUUID());
+            if (DIVINE_READY.containsKey(player.getUUID())) {
+                player.removeEffect(ModEffects.DIVINE_INTERVENTION.get());
+            }
+            player.removeEffect(ModEffects.DOMAIN_OF_DESPAIR.get());
+            player.removeEffect(ModEffects.FANATIC_SACRIFICE.get());
+            ShieldState shield = OUR_SHIELD.remove(player.getUUID());
+            if (shield != null) {
+                player.setAbsorptionAmount((float) Math.max(0, player.getAbsorptionAmount() - shield.amount()));
+            }
             removeModifier(player, Attributes.ARMOR, ARMOR_EFFICIENCY_ID);
             removeModifier(player, Attributes.KNOCKBACK_RESISTANCE, DIVINE_KB_ID);
             clearPlayer(player.getUUID());
