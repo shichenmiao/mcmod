@@ -7,20 +7,22 @@ import com.example.isekai_life.data.PlayerData;
 import com.example.isekai_life.network.CastSkillPacket;
 import com.example.isekai_life.oath.BloodOath;
 import com.example.isekai_life.registry.ModEffects;
+import com.example.isekai_life.skill.AssassinComboHandler;
 import com.example.isekai_life.skill.AssassinHandler;
 import com.example.isekai_life.skill.KeySlotRouter;
 import com.example.isekai_life.skill.SkillNode;
 import com.example.isekai_life.skill.SkillTreeData;
 import com.example.isekai_life.skill.SkillTreeRules;
-import com.example.isekai_life.skill.TeamRules;
 import com.example.isekai_life.skill.WeaponRules.WeaponProfile;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -61,7 +63,7 @@ import java.util.UUID;
  *
  * <h2>⚠ 三条硬约束（会直接导致玩家感到「技能坏了」）</h2>
  * <ol>
- *   <li><b>范围伤害必须先过滤友军</b>：走 {@link TeamRules#isFriendly} 的统一口径，
+ *   <li><b>范围伤害必须先过滤友军</b>：走 兽栏 的统一口径，
  *       自己、同队、自己的宠物都不打。漏掉宠物这条，玩家的狗会被自己的痛苦壁垒炸死；</li>
  *   <li><b>结算前必须清零 {@code invulnerableTime}</b>：MC 的 {@code hurt()} 在无敌帧内只补差额，
  *       不清零会让 AOE 打出 0.2 / 1.0 这类碎数字，日志里看不出原因；</li>
@@ -203,6 +205,10 @@ public final class BerserkerP1Handler {
         startCooldown(PAIN_BARRIER_READY, player, BerserkerP1Rules.PAIN_BARRIER_COOLDOWN_TICKS);
 
         player.displayClientMessage(Component.translatable(MSG_PAIN_BARRIER_STARTED), true);
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.8F, 1F);
+        player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE, player.getX(), player.getY(0.5D), player.getZ(),
+                24, 0.5, 0.6, 0.5, 0.02);
         LOGGER.info("[p1/pain-barrier] cast player={} cost={} shield={} absorption={}",
                 player.getGameProfile().getName(), cost, shield, player.getAbsorptionAmount());
     }
@@ -314,6 +320,12 @@ public final class BerserkerP1Handler {
         }
 
         player.displayClientMessage(Component.translatable(SkillNode.BLOOD_BURST.nameKey()), true);
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 0.75F, 0.9F);
+        player.serverLevel().sendParticles(ParticleTypes.EXPLOSION, player.getX(), player.getY(0.5D), player.getZ(),
+                3, 0.8, 0.4, 0.8, 0.02);
+        player.serverLevel().sendParticles(ParticleTypes.DAMAGE_INDICATOR, player.getX(), player.getY(0.5D), player.getZ(),
+                18, 1, 0.5, 1, 0.15);
         LOGGER.info("[p1/blood-burst] cast player={} pool={} hit={} invuln={}t",
                 player.getGameProfile().getName(), pool, hit,
                 BerserkerP1Rules.BLOOD_BURST_INVULN_TICKS);
@@ -344,6 +356,12 @@ public final class BerserkerP1Handler {
                 BerserkerP1Rules.GLUTTONOUS_BLOOD_DURATION_TICKS, 0, false, false, true));
         startCooldown(GLUTTONOUS_READY, player, BerserkerP1Rules.GLUTTONOUS_BLOOD_COOLDOWN_TICKS);
         player.displayClientMessage(Component.translatable(MSG_GLUTTONOUS_STARTED), true);
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 0.35F, 1.4F);
+        player.serverLevel().sendParticles(ParticleTypes.HEART, player.getX(), player.getY(0.5D), player.getZ(),
+                6, 0.4, 0.5, 0.4, 0.02);
+        player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE, player.getX(), player.getY(0.5D), player.getZ(),
+                24, 0.6, 0.6, 0.6, 0.02);
         LOGGER.info("[p1/gluttonous] cast player={} duration={}t",
                 player.getGameProfile().getName(), BerserkerP1Rules.GLUTTONOUS_BLOOD_DURATION_TICKS);
     }
@@ -387,6 +405,12 @@ public final class BerserkerP1Handler {
                 BerserkerP1Rules.crimsonShockwaveDamage(shield),
                 BerserkerP1Rules.CRIMSON_SHOCKWAVE_WEAKNESS_TICKS);
         player.displayClientMessage(Component.translatable(SkillNode.CRIMSON_SHOCKWAVE.nameKey()), true);
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.65F, 0.9F);
+        player.serverLevel().sendParticles(ParticleTypes.SWEEP_ATTACK, player.getX(), player.getY(0.5D), player.getZ(),
+                6, 1, 0.2, 1, 0);
+        player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE, player.getX(), player.getY(0.5D), player.getZ(),
+                36, 1.4, 0.3, 1.4, 0.04);
         LOGGER.info("[p1/crimson-shockwave] cast player={} shield={} hit={}",
                 player.getGameProfile().getName(), shield, hit);
     }
@@ -546,6 +570,10 @@ public final class BerserkerP1Handler {
                 player.addEffect(new MobEffectInstance(ModEffects.BLOOD_FOR_BLOOD.get(),
                         BerserkerP1Rules.BLOOD_FOR_BLOOD_DURATION_TICKS, 0, false, true, true));
                 player.displayClientMessage(Component.translatable(MSG_BLOOD_FOR_BLOOD), true);
+                player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 0.55F, 0.8F);
+                player.serverLevel().sendParticles(ParticleTypes.CRIMSON_SPORE, player.getX(), player.getY(0.5D), player.getZ(),
+                        36, 0.5, 0.8, 0.5, 0.03);
                 LOGGER.info("[p1/blood-for-blood] trigger player={} incoming={} health={} debt={}",
                         player.getGameProfile().getName(), amount, health, debt);
             }
@@ -948,19 +976,8 @@ public final class BerserkerP1Handler {
         return hit;
     }
 
-    /**
-     * 友军判定：把 MC 侧的四个布尔喂给 {@link TeamRules}，口径与其它 AOE 完全一致。
-     *
-     * <p>「友方 NPC」这一项先传 {@code false}：整合包没有统一的 NPC 标记，硬猜会把
-     * 中立商人误判成敌人；同队与宠物两条已经覆盖了玩家实际会带进战斗的单位。</p>
-     */
     private static boolean isFriendly(ServerPlayer player, LivingEntity target) {
-        boolean self = target == player;
-        boolean sameTeam = player.isAlliedTo(target);
-        boolean owned = target instanceof OwnableEntity ownable
-                && player.getUUID().equals(ownable.getOwnerUUID());
-        boolean friendlyNpc = false;
-        return TeamRules.isFriendly(self, sameTeam, owned, friendlyNpc);
+        return AssassinComboHandler.isStableFriendly(player, target);
     }
 
     /** 当前职业为狂战士时，按互斥组归一后的有效节点集合；否则空集。 */
@@ -1008,7 +1025,8 @@ public final class BerserkerP1Handler {
     }
 
     private static void startCooldown(Map<UUID, Long> table, ServerPlayer player, int ticks) {
-        table.put(player.getUUID(), player.level().getGameTime() + ticks);
+        long duration = BerserkerP1Rules.scaledCooldown(ticks, Config.GLOBAL_SKILL_COOLDOWN_MULTIPLIER.get());
+        table.put(player.getUUID(), player.level().getGameTime() + duration);
     }
 
     private static void notifyCooldown(ServerPlayer player, Map<UUID, Long> table) {

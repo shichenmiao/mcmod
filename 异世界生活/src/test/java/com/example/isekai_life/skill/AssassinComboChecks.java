@@ -24,9 +24,6 @@ import java.util.Set;
  *   <li>通用树的敏锐感知 / 影步·遁 / 伺机而动数值；</li>
  *   <li>节点前置与互斥：三根并列根、连击流 A/B 线互斥、通用树两分支互斥。</li>
  * </ul>
- *
- * <p>⚠ 这个类<b>不</b>由 {@code SelfCheck} 自动调用（那个文件属于别的会话），
- * 需要主会话在集成时把 {@code AssassinComboChecks.run()} 加进自检清单。</p>
  */
 public final class AssassinComboChecks {
 
@@ -39,10 +36,31 @@ public final class AssassinComboChecks {
     private AssassinComboChecks() {
     }
 
+    private static void checkNoPointsMessage() {
+        String key = "isekai.message.assassin_combo_no_points";
+        for (String lang : new String[]{"zh_cn", "en_us"}) {
+            String path = "/assets/isekai_life/lang/" + lang + ".json";
+            try (var stream = AssassinComboChecks.class.getResourceAsStream(path)) {
+                if (stream == null) {
+                    check("语言文件", false, path);
+                    continue;
+                }
+                var json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(
+                        stream, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                var value = json.get(key);
+                check(lang + " " + key, value != null && value.isJsonPrimitive()
+                        && value.getAsJsonPrimitive().isString() && !value.getAsString().isBlank(), path);
+            } catch (java.io.IOException | com.google.gson.JsonParseException ex) {
+                check("读取语言文件 " + path, false, ex.toString());
+            }
+        }
+    }
+
     public static int run() {
         failures = 0;
         total = 0;
 
+        checkNoPointsMessage();
         checkShadowPoints();
         checkDecay();
         checkWeaknessCleave();

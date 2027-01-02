@@ -162,6 +162,10 @@ public final class BerserkerP1Rules {
     /** 血债血偿冷却：6000 tick = 300 秒。 */
     public static final int BLOOD_FOR_BLOOD_COOLDOWN_TICKS = 6000;
 
+    public static long scaledCooldown(int ticks, double multiplier) {
+        return Math.max(1L, Math.round(ticks * multiplier));
+    }
+
     private BerserkerP1Rules() {
     }
 

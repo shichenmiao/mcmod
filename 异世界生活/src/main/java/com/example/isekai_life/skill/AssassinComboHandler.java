@@ -8,8 +8,11 @@ import com.example.isekai_life.network.NetworkHandler;
 import com.example.isekai_life.network.SyncAssassinComboPacket;
 import com.example.isekai_life.oath.BloodOath;
 import com.example.isekai_life.registry.ModEffects;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -82,9 +85,14 @@ public final class AssassinComboHandler {
     // ==================================================================
 
     /** 影点攻击力修饰器。 */
-    public static final UUID SHADOW_ATTACK_ID = UUID.fromString("4a1b2c3d-0004-4000-8000-00000000beef");
+    public static final UUID SHADOW_ATTACK_ID = UUID.fromString("4a1b2c3d-1004-4000-8000-00000000cafe");
     /** 影点攻速修饰器。 */
-    public static final UUID SHADOW_SPEED_ID = UUID.fromString("4a1b2c3d-0005-4000-8000-00000000beef");
+    public static final UUID SHADOW_SPEED_ID = UUID.fromString("4a1b2c3d-1005-4000-8000-00000000cafe");
+
+    /** 供跨包技能复用包内兽栏判定，不附加刺客的非敌对过滤。 */
+    public static boolean isStableFriendly(ServerPlayer player, LivingEntity target) {
+        return BeastStableHandler.friendly(player, target);
+    }
 
     private static final String SHADOW_ATTACK_NAME = "isekai_combo_shadow_attack";
     private static final String SHADOW_SPEED_NAME = "isekai_combo_shadow_speed";
@@ -235,6 +243,7 @@ public final class AssassinComboHandler {
         }
         int points = points(player);
         if (points < 1) {
+            player.displayClientMessage(Component.translatable("isekai.message.assassin_combo_no_points"), true);
             return;
         }
         LivingEntity target = findNearestInSight(player, AssassinComboRules.WEAKNESS_CLEAVE_RANGE);
@@ -248,6 +257,13 @@ public final class AssassinComboHandler {
         target.addEffect(new MobEffectInstance(ModEffects.WEAKNESS_CLEAVE.get(),
                 AssassinComboRules.WEAKNESS_CLEAVE_DURATION_TICKS, 0, false, false, true));
         WEAKNESS_READY.put(player.getUUID(), now + scaledCooldown(AssassinComboRules.WEAKNESS_CLEAVE_COOLDOWN_TICKS));
+        player.displayClientMessage(Component.translatable(SkillNode.WEAKNESS_CLEAVE.nameKey()), true);
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.8F, 1F);
+        player.serverLevel().sendParticles(ParticleTypes.CRIT, target.getX(), target.getY(0.5D), target.getZ(),
+                16, 0.35, 0.5, 0.35, 0.15);
+        player.serverLevel().sendParticles(ParticleTypes.WITCH, target.getX(), target.getY(0.5D), target.getZ(),
+                10, 0.3, 0.4, 0.3, 0.05);
         sync(player);
     }
 
@@ -264,6 +280,7 @@ public final class AssassinComboHandler {
         }
         int points = points(player);
         if (points < 1) {
+            player.displayClientMessage(Component.translatable("isekai.message.assassin_combo_no_points"), true);
             return;
         }
         int mirages = Math.min(points, AssassinComboRules.SHADOW_DANCE_MAX_MIRAGES);
@@ -274,6 +291,13 @@ public final class AssassinComboHandler {
         player.addEffect(new MobEffectInstance(ModEffects.SHADOW_DANCE.get(),
                 AssassinComboRules.SHADOW_DANCE_DURATION_TICKS, 0, false, false, true));
         DANCE_READY.put(player.getUUID(), now + scaledCooldown(AssassinComboRules.SHADOW_DANCE_COOLDOWN_TICKS));
+        player.displayClientMessage(Component.translatable(SkillNode.SHADOW_DANCE.nameKey()), true);
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.PLAYERS, 0.8F, 1F);
+        player.serverLevel().sendParticles(ParticleTypes.PORTAL, player.getX(), player.getY(0.5D), player.getZ(),
+                36, 0.6, 0.6, 0.6, 0.4);
+        player.serverLevel().sendParticles(ParticleTypes.WITCH, player.getX(), player.getY(0.5D), player.getZ(),
+                16, 0.5, 0.6, 0.5, 0.05);
         sync(player);
     }
 
@@ -293,6 +317,7 @@ public final class AssassinComboHandler {
         }
         int points = points(player);
         if (points < 1) {
+            player.displayClientMessage(Component.translatable("isekai.message.assassin_combo_no_points"), true);
             return;
         }
         setPoints(player, 0);
@@ -321,6 +346,17 @@ public final class AssassinComboHandler {
                     AssassinComboRules.SHADOW_STEP_VULN_TICKS, 0, false, false, true));
         }
         STEP_READY.put(player.getUUID(), now + scaledCooldown(AssassinComboRules.SHADOW_STEP_COOLDOWN_TICKS));
+        player.displayClientMessage(Component.translatable(SkillNode.SHADOW_STEP_EXECUTION.nameKey()), true);
+        player.serverLevel().playSound(null, start.x, start.y, start.z,
+                SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8F, 1F);
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.8F, 1F);
+        for (Vec3 point : new Vec3[]{start, destination}) {
+            player.serverLevel().sendParticles(ParticleTypes.DRAGON_BREATH, point.x, point.y + 0.9D, point.z,
+                    14, 0.35, 0.45, 0.35, 0.06);
+            player.serverLevel().sendParticles(ParticleTypes.SWEEP_ATTACK, point.x, point.y + 0.9D, point.z,
+                    1, 0, 0, 0, 0);
+        }
         sync(player);
     }
 
@@ -925,7 +961,7 @@ public final class AssassinComboHandler {
         if (candidate == null || candidate == player) {
             return true;
         }
-        if (candidate instanceof Player) {
+        if (candidate instanceof Player || isStableFriendly(player, candidate)) {
             return true;
         }
         boolean sameTeam = candidate.isAlliedTo(player) || player.isAlliedTo(candidate);

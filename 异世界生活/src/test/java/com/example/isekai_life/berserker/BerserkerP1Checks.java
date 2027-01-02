@@ -65,6 +65,9 @@ public final class BerserkerP1Checks {
     // ------------------------------------------------------------------
 
     private static void checkTankConstants() {
+        check("主动冷却缩短", BerserkerP1Rules.scaledCooldown(500, 0.5D) == 250L, "500 × 0.5");
+        check("主动冷却延长并四舍五入", BerserkerP1Rules.scaledCooldown(501, 1.5D) == 752L, "501 × 1.5");
+        check("主动冷却至少一刻", BerserkerP1Rules.scaledCooldown(500, 0D) == 1L, "500 × 0");
         check("痛苦壁垒：消耗 20% 当前生命",
                 close(BerserkerP1Rules.PAIN_BARRIER_HP_COST_RATIO, 0.20D),
                 String.valueOf(BerserkerP1Rules.PAIN_BARRIER_HP_COST_RATIO));
